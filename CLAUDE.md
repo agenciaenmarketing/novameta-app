@@ -12,7 +12,8 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 |---|---|---|
 | `/` (index.html) | Portal: escolha da BU | pronto (estático) |
 | `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 pronto, em modo demonstração; falta backend. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
-| `passeios/` | Passeios e eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | código trazido (React + Vite + TS, Supabase); ainda no ar no Vercel; falta migrar para API PHP + MySQL |
+| `passeios/` | Nova Meta Eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | React + Vite + TS rodando na API PHP + MySQL (`npm run build:hostinger`); Vercel + Supabase antigos ainda no ar até a importação |
+| `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios; ver `api/README.md` |
 | `limpeza-manutencao/` | Higienização, checklist por QR Code, estoque de limpeza e compras | Fase 0 (fundação) em Google Apps Script + Sheets; migrar para API PHP + MySQL |
 | `cantina/` | Cantina | planejado |
 | `cursos/` | Cursos extras | planejado |
@@ -29,6 +30,14 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 - **Base comum:** alunos, turmas e responsáveis existem uma vez só, importados do SophiA (CSV/XLSX) e deduplicados por matrícula. Nenhuma BU cria tabela própria de alunos.
 - **Auditoria:** toda alteração grava quem fez e quando. Ações forçadas da Direção (excluir, desfazer) exigem motivo.
 - **Repositório público (por enquanto):** nunca versionar custos reais, planilhas, dados de alunos, senhas ou `.env`. O catálogo do Uniforme no repo tem custos fictícios.
+
+## API comum (`api/`)
+
+- PHP 8.3 sem framework, PDO MySQL. Entrada única `api/index.php`; `.htaccess` bloqueia as pastas internas.
+- Config fora do repositório: `domains/novameta.app/config/novameta.php` no servidor (banco, `admin_email`, e-mail remetente, chave da IA). Em dev: `api/config.local.php` (ignorado pelo git).
+- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios).
+- Login único: cookie `nm_sessao` (HttpOnly, 30 dias). Primeiro cadastro só com o `admin_email` (vira Direção em todas as BUs); os demais entram por convite. Pedidos que alteram dados exigem o cabeçalho `X-Requested-With: novameta`.
+- Testes: `api/testes/rodar.sh` (MySQL/MariaDB local).
 
 ## Design system Nova Meta
 
@@ -56,7 +65,7 @@ SophiA (ERP escolar), Layers (app dos pais; comunicados via copiar e colar), Cre
 - Uma sessão por BU ou tarefa. Mexa só na pasta da BU.
 - Mudança em parte comum (este arquivo, portal, usuários, alunos, schema comum, design system): diga no commit e atualize este arquivo.
 - Ao fechar uma etapa, atualize `docs/historico/<bu>.md` (decisões e pendências, não o passo a passo).
-- Deploy: `hostinger up . --domain novameta.app --format json`. Ele sobrescreve o site: confirme com o usuário antes.
+- Deploy: ver `api/README.md`. Não usar `hostinger up .` no site inteiro: ele sobrescreve tudo, e a pasta `cronograma-pedagogico/` do servidor não está no repositório. Confirme com o usuário antes de qualquer publicação.
 
 ## Ordem de trabalho combinada
 
@@ -73,4 +82,5 @@ Em 12/12/2026 todo o código do repositório antigo `agenciaenmarketing/colegion
 
 - Repositório: passar para privado.
 - Uniforme: ver "Perguntas sem resposta" em `docs/historico/uniforme.md`.
-- Passeios: exportar os dados do Supabase (CSV por tabela) antes de desligá-lo; escrever `passeios/src/data/apiBackend.ts` para a API PHP.
+- Passeios: publicar no Hostinger, importar os dados do Supabase (Configurações → Trazer os dados do sistema antigo) e depois desligar Vercel e Supabase.
+- Uniforme e limpeza: ainda não usam a API comum.

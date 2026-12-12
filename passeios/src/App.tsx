@@ -17,7 +17,7 @@ import Configuracoes from "./pages/Configuracoes";
 import Simulador from "./pages/Simulador";
 import { useState, type ReactNode } from "react";
 import DefinirSenha from "./pages/DefinirSenha";
-import { precisaDefinirSenha } from "./data/supabaseBackend";
+import { precisaDefinirSenha } from "./data/senha";
 
 function Protegido({ children, direcao, professor }: { children: ReactNode; direcao?: boolean; professor?: boolean }) {
   const { usuario, carregando, pode } = useAuth();
@@ -41,11 +41,13 @@ function Protegido({ children, direcao, professor }: { children: ReactNode; dire
 
 // Hospedagem estática sem reescrita de rotas (ex.: demo publicada): VITE_HASH_ROUTER=1.
 const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
+// Publicado em subpasta (ex.: novameta.app/passeios/): as rotas partem dela.
+const basename = import.meta.env.VITE_HASH_ROUTER ? undefined : import.meta.env.BASE_URL.replace(/\/$/, "") || undefined;
 
 export default function App() {
   return (
     <AuthProvider>
-      <Router>
+      <Router basename={basename}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/passeios/:id/presenca" element={<Protegido professor><ModoPresenca /></Protegido>} />

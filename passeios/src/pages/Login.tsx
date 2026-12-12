@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/auth/AuthContext";
@@ -17,6 +17,13 @@ export default function Login() {
   const [senha, setSenha] = useState("");
   const [nome, setNome] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // Link de convite/recuperação vencido ou já usado (ver apiBackend).
+  useEffect(() => {
+    try {
+      const erro = sessionStorage.getItem("novameta-erro-link");
+      if (erro) { sessionStorage.removeItem("novameta-erro-link"); toast.error(erro); }
+    } catch { /* */ }
+  }, []);
 
   if (!carregando && usuario) return <Navigate to="/" replace />;
 
@@ -27,7 +34,7 @@ export default function Login() {
       if (modo === "entrar") await db.entrar(email, senha);
       else {
         await db.cadastrar(email, senha, nome);
-        toast.success("Conta criada. Verifique seu e-mail para confirmar o acesso.");
+        toast.success(db.modo === "api" ? "Conta criada." : "Conta criada. Verifique seu e-mail para confirmar o acesso.");
       }
     } catch (err) {
       toast.error((err as Error).message);
@@ -69,7 +76,7 @@ export default function Login() {
                 <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
               </Campo>
               <Campo rotulo="Senha">
-                <Input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={6} autoComplete={modo === "entrar" ? "current-password" : "new-password"} />
+                <Input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={db.modo === "api" && modo === "cadastrar" ? 8 : 6} autoComplete={modo === "entrar" ? "current-password" : "new-password"} />
               </Campo>
               <Button type="submit" variant="marca" className="w-full" disabled={enviando}>
                 {modo === "entrar" ? "Entrar" : "Criar conta"}
@@ -91,7 +98,7 @@ export default function Login() {
                 {modo === "entrar" ? "Primeiro acesso? Criar conta" : "Já tenho conta"}
               </button>
               {modo === "cadastrar" && (
-                <p className="text-xs text-muted-foreground">O primeiro cadastro do sistema vira Direção. Os demais precisam ter o perfil liberado pela Direção.</p>
+                <p className="text-xs text-muted-foreground">O primeiro cadastro do sistema vira Direção. As demais pessoas entram pelo link do convite que a Direção envia.</p>
               )}
             </form>
           )}

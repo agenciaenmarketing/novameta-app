@@ -79,7 +79,16 @@ export default function Usuarios() {
     try {
       const novoId = await db.convidarUsuario(convite.email.trim(), convite.nome.trim(), convite.papel);
       if (convite.papel === "professor" && novoId) await salvarTurmas(novoId, convite.turmas);
-      toast.success(db.modo === "demo" ? "Usuário criado (demonstração)." : "Convite enviado por e-mail.");
+      const link = db.ultimoConvite?.();
+      if (link) {
+        toast.success("Convite enviado por e-mail.", {
+          description: "Se não chegar, copie o link e mande por outro canal (vale 7 dias, uso único).",
+          duration: 20000,
+          action: { label: "Copiar link", onClick: () => navigator.clipboard?.writeText(link).then(() => toast.success("Link copiado.")) },
+        });
+      } else {
+        toast.success(db.modo === "demo" ? "Usuário criado (demonstração)." : db.modo === "api" ? "Perfil liberado (a pessoa já tem acesso ao portal)." : "Convite enviado por e-mail.");
+      }
       setConvite(null);
       mudou();
     } catch (e) {

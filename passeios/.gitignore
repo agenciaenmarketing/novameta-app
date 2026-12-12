@@ -4,3 +4,5 @@ dist/
 .env.local
 *.log
 dist-demo/
+dist-hostinger/
+tsconfig.tsbuildinfo

@@ -1,0 +1,12 @@
+# Hostinger (Apache): rotas do app caem no index.html.
+Options -Indexes
+RewriteEngine On
+RewriteBase /passeios/
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+RewriteRule ^ index.html [L]
+
+<FilesMatch "index\.html$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>

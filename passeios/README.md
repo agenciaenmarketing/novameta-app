@@ -3,16 +3,16 @@
 **Nova Meta Eventos**: passeios, festas, eventos pedagógicos, formaturas e cursos (ex.: curso de férias) do Colégio Nova Meta: adesão por aluno, cobrança e pagamento, precificação, fechamento financeiro, comunicado oficial com régua de lembretes e avaliação por sala.
 
 ## Situação
-- **Código trazido** da sessão anterior do Claude Code (repositório `colegionovameta-limpeza`, pasta `passeios/`) em 12/12/2026. Hoje roda no Vercel + Supabase (passeios-nova-meta.vercel.app).
-- **Decisão (12/12/2026):** sair do Vercel e do Supabase. O Passeios passa a rodar no Hostinger, em `novameta.app/passeios`, com o MySQL e o login único da base comum (ver `CLAUDE.md` na raiz).
-- A camada de dados já é isolada: `src/data/backend.ts` define a interface; `supabaseBackend.ts` e `localBackend.ts` (modo demonstração) a implementam. A migração é escrever um `apiBackend.ts` para a API PHP.
+- Roda na API PHP + MySQL da base comum (`../api`), em `novameta.app/passeios`. A versão antiga (Vercel + Supabase) fica no ar até a importação dos dados.
+- Camada de dados: `src/data/backend.ts` define a interface; `apiBackend.ts` (produção), `supabaseBackend.ts` (antigo) e `localBackend.ts` (demonstração) a implementam. `VITE_BACKEND=api` escolhe a API.
+- Build para o Hostinger: `npm run build:hostinger` → `dist-hostinger/` (base `/passeios/`).
 
 ## Migração
 - [x] Trazer o código da sessão atual para esta pasta.
-- [ ] Exportar os dados de cada tabela do Supabase em CSV (passeios, alunos, turmas, participações, cobranças, custos, comunicados, histórico, usuários). Não versionar os CSVs.
-- [ ] Trocar Supabase (auth e banco) pela API PHP + MySQL da base comum (`apiBackend.ts`); as regras de `supabase/migrations` (RLS, guardas, histórico, auditoria) passam para a API.
-- [ ] Usar alunos e turmas da base comum, sem tabela própria.
-- [ ] Build com `base: "/passeios/"` e publicar em `/passeios`; desligar Vercel e Supabase.
+- [x] Trocar Supabase (auth e banco) pela API PHP + MySQL (`apiBackend.ts`; regras em `api/passeios/regras.php`).
+- [x] Usar alunos e turmas da base comum.
+- [x] Importação dos dados do Supabase pela tela Configurações (consulta pronta, CSV, mesmas senhas). Não versionar o arquivo.
+- [ ] Publicar em `/passeios`, importar os dados, desligar Vercel e Supabase.
 
 ## Atualização de 12/12/2026 (antes da migração)
 - Nome: **Nova Meta Eventos**. Categoria fixa (Passeio, Festa, Evento pedagógico, Formatura, Curso) + etiquetas livres; filtros por ano, categoria e etiqueta na lista de eventos.

@@ -2,11 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Backend } from "./backend";
 import { criarSupabaseBackend } from "./supabaseBackend";
 import { criarLocalBackend } from "./localBackend";
+import { criarApiBackend } from "./apiBackend";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
 
-export const db: Backend = url && chave ? criarSupabaseBackend(url, chave) : criarLocalBackend();
+// VITE_BACKEND=api → API PHP + MySQL do novameta.app (produção no Hostinger).
+const api = import.meta.env.VITE_BACKEND === "api";
+export const db: Backend = api
+  ? criarApiBackend((import.meta.env.VITE_API_URL as string | undefined) ?? "/api")
+  : url && chave ? criarSupabaseBackend(url, chave) : criarLocalBackend();
 
 // Barramento simples: toda gravação chama mudou() e as telas abertas recarregam.
 const ouvintes = new Set<() => void>();

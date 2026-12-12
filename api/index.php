@@ -1,0 +1,30 @@
+<?php
+// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*.
+declare(strict_types=1);
+
+require __DIR__ . '/nucleo/base.php';
+require __DIR__ . '/nucleo/migrar.php';
+require __DIR__ . '/nucleo/sessao.php';
+
+set_exception_handler(function (Throwable $e) {
+    if ($e instanceof ErroApi) responder(['error' => $e->getMessage()], $e->status);
+    error_log('[novameta] ' . $e);
+    responder(['error' => 'Erro interno. Tente de novo.'], 500);
+});
+
+$metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$caminho = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+$caminho = preg_replace('#^api/?#', '', $caminho);
+[$modulo, $acao] = array_pad(explode('/', $caminho, 2), 2, '');
+
+// Contra CSRF: escrita só com o cabeçalho do app (formulários de outros sites não conseguem enviá-lo).
+if ($metodo !== 'GET' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'novameta') throw new ErroApi('Requisição recusada.', 403);
+
+migrar();
+
+match ($modulo) {
+    'auth' => rotas_auth($acao, $metodo),
+    'passeios' => (function () use ($acao, $metodo) { require __DIR__ . '/passeios/rotas.php'; rotas_passeios($acao, $metodo); })(),
+    'saude' => responder(['ok' => true]),
+    default => throw new ErroApi('Rota não encontrada.', 404),
+};

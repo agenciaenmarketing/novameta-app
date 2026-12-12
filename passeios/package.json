@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "seed:sql": "vite-node scripts/gerar-seed.ts > supabase/seed.sql"
+    "seed:sql": "vite-node scripts/gerar-seed.ts > supabase/seed.sql",
+    "build:hostinger": "tsc -b && VITE_BACKEND=api vite build --base /passeios/ --outDir dist-hostinger"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.2.0",

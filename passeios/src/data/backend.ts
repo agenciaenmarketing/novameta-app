@@ -17,7 +17,7 @@ export type TarefaIA =
   | "insights_direcao";
 
 export interface Backend {
-  modo: "supabase" | "demo";
+  modo: "api" | "supabase" | "demo";
   select<K extends NomeTabela>(tabela: K, filtro?: Filtro): Promise<Tabelas[K][]>;
   insert<K extends NomeTabela>(tabela: K, linhas: Partial<Tabelas[K]>[]): Promise<Tabelas[K][]>;
   update<K extends NomeTabela>(tabela: K, filtro: Filtro, patch: Partial<Tabelas[K]>): Promise<Tabelas[K][]>;
@@ -46,6 +46,11 @@ export interface Backend {
   convidarUsuario(email: string, nome: string, papel: Papel): Promise<string | null>;
   definirPapeis(userId: string, papeis: Papel[]): Promise<void>;
   ativarUsuario(userId: string, ativo: boolean): Promise<void>;
+
+  /** Só API: link do último convite (para copiar se o e-mail não chegar). */
+  ultimoConvite?(): string | null;
+  /** Só API: migração única dos dados exportados do Supabase. */
+  importar?(dados: unknown): Promise<Record<string, number>>;
 
   /** Só modo demo: troca de usuário sem senha. */
   trocarUsuarioDemo?(userId: string): void;

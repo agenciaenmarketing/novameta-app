@@ -16,20 +16,10 @@ function erro(e: { message: string } | null) {
   if (e) throw new Error(e.message);
 }
 
-const CHAVE_SENHA = "novameta-precisa-senha";
-function marcarPrecisaSenha() {
-  try { sessionStorage.setItem(CHAVE_SENHA, "1"); } catch { /* sem storage */ }
-}
-/** Convite e recuperação chegam com "type=invite|recovery" no endereço: a pessoa precisa criar a senha. */
-export function precisaDefinirSenha(): boolean {
-  try { return sessionStorage.getItem(CHAVE_SENHA) === "1"; } catch { return false; }
-}
-export function senhaDefinida() {
-  try { sessionStorage.removeItem(CHAVE_SENHA); } catch { /* */ }
-}
-if (typeof window !== "undefined" && /type=(invite|recovery)/.test(window.location.hash + window.location.search)) marcarPrecisaSenha();
+import { marcarPrecisaSenha } from "./senha";
 
 export function criarSupabaseBackend(url: string, chave: string): Backend {
+  if (typeof window !== "undefined" && /type=(invite|recovery)/.test(window.location.hash + window.location.search)) marcarPrecisaSenha();
   const sb: SupabaseClient = createClient(url, chave, {
     auth: { persistSession: true, autoRefreshToken: true, storage: localStorage },
   });

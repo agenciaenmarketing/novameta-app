@@ -1,0 +1,13 @@
+# API novameta.app: tudo passa por index.php; pastas internas bloqueadas.
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /api/
+  RewriteRule ^(nucleo|passeios|sql|testes|vendor|ferramentas)(/|$) - [F,L]
+  RewriteRule ^(composer\.(json|lock)|config\.local\.php)$ - [F,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ index.php [QSA,L]
+</IfModule>
+<FilesMatch "\.(sql|md|lock|json)$">
+  Require all denied
+</FilesMatch>

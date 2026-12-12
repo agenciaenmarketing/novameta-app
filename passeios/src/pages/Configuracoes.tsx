@@ -7,6 +7,7 @@ import { FORMAS } from "@/lib/rotulos";
 import { TAXAS_PADRAO } from "@/lib/precificacao";
 import type { FormaPagamento, TaxasPagamento } from "@/lib/types";
 import { Num } from "./passeio/AbaPrecificacao";
+import ImportarSupabase from "./ImportarSupabase";
 import { Cabecalho, Carregando, useConfirmar } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -101,6 +102,7 @@ export default function Configuracoes() {
           </CardContent>
         </Card>
       </div>
+      {db.modo === "api" && db.importar && <ImportarSupabase />}
       <Card className="mt-4">
         <CardHeader><CardTitle>Auditoria</CardTitle><CardDescription>Últimas 100 alterações: quem alterou o quê e quando.</CardDescription></CardHeader>
         <CardContent className="overflow-x-auto">

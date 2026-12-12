@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { db } from "@/data";
-import { senhaDefinida } from "@/data/supabaseBackend";
+import { senhaDefinida } from "@/data/senha";
 import { useAuth } from "@/auth/AuthContext";
 import { Logo } from "@/components/comum";
 import { Button } from "@/components/ui/button";

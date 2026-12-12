@@ -16,7 +16,11 @@
 
 - Atualização antes da migração (validada com a usuária): nome **Nova Meta Eventos**; categorias fixas + etiquetas; planos com preço próprio (resposta Sim + plano); precificação por plano com cenários e modelos de custo; ficha de respostas por turma com pagamento (sai o embarque geral); botão "Listas e PDFs"; régua com 3 e 1 dia antes do prazo e 3 dias antes do vencimento, criada junto com o evento; relatório geral ao fechar; Relatórios com DRE anual (a partir de 2027); design system 2027 com tema escuro. Migração `20261212000001_categorias_planos.sql`.
 
+- API PHP + MySQL (`api/`) com login único; regras do Supabase (RLS, guardas, histórico, cobrança automática, auditoria) passaram para `api/passeios/regras.php`. Front ganhou `apiBackend.ts` e `npm run build:hostinger` (publica em `/passeios`).
+- Migração dos dados: a Direção roda uma consulta no SQL Editor do Supabase, baixa o CSV e envia em Configurações. Traz usuários com as mesmas senhas. Só funciona com o sistema novo vazio.
+- Alunos e turmas já ficam nas tabelas comuns (`alunos`, `turmas`).
+- IA (justificativa, comunicados, insights) pelo SDK oficial da Anthropic em PHP; sem chave, o app usa os textos padrão.
+
 ## Pendências
-- Exportar dados do Supabase antes de desligar.
-- `apiBackend.ts` + regras do banco na API PHP.
-- Usar alunos/turmas da base comum.
+- Publicar no Hostinger, importar os dados e desligar Vercel e Supabase.
+- Planos criados no Supabase depois da migração `20261212000001` não entram na importação (a consulta não inclui `planos`).
