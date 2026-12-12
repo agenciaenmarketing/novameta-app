@@ -1,0 +1,17 @@
+const { chromium } = require(process.env.PLAYWRIGHT||'playwright');
+const fs=require('fs'); const path=require('path'); const T=path.join(__dirname,'out'); require('fs').mkdirSync(T+'/shots',{recursive:true}); const L=process.env.LIBS||path.join(__dirname,'libs');
+const files={'htm@3.1.1':L+'/htm-3.1.1/preact/standalone.umd.js','jspdf/2.5.1':L+'/jspdf-2.5.1/dist/jspdf.umd.min.js','xlsx/0.18.5':L+'/xlsx-0.18.5/dist/xlsx.full.min.js'};
+const route=r=>{ const u=r.request().url(); for (const k in files) if (u.includes(k)) return r.fulfill({path:files[k], contentType:'application/javascript'}); if (u.startsWith('file:')) return r.continue(); return r.abort(); };
+(async()=>{ const b=await chromium.launch(); const errs=[];
+ const c=await b.newContext({viewport:{width:1366,height:900},acceptDownloads:true}); await c.route('**/*',route); const p=await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror',e=>errs.push(e.message));
+ await p.goto('file://'+path.resolve(__dirname,'../index.html')); await p.click('.gopt >> text=Direção'); await p.click('.navb >> text=Precificação');
+ const [d]=await Promise.all([p.waitForEvent('download'),p.click('text=Tabela de valores (PDF)')]); await d.saveAs(T+'/tabela.pdf');
+ await p.click('text=Novo produto'); await p.fill('#pr-nome','Bermuda Saia Nova'); await p.fill('input[placeholder="2, 4, 6, 8"]','3, 5, 7'); await p.fill('input[placeholder="não vende"]','59,90'); await p.click('.mdl-f >> text=Salvar'); await p.waitForTimeout(300);
+ await p.click('.navb >> text=Estoque'); console.log('col 3?', await p.$$eval('.stk th',ths=>ths.map(t=>t.textContent).join(',')));
+ await p.click('.navb >> text=Cadastros'); await p.click('text=Configurações e acessos'); const [d2]=await Promise.all([p.waitForEvent('download'),p.click('text=Etiqueta de teste')]); await d2.saveAs(T+'/teste.pdf');
+ const m=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2}); await m.route('**/*',route); const mp=await m.newPage(); mp.setDefaultTimeout(8000); mp.on('pageerror',e=>errs.push('M '+e.message));
+ await mp.goto('file://'+path.resolve(__dirname,'../index.html')); await mp.click('.gopt >> text=Vendedor'); await mp.waitForSelector('h1'); await mp.screenshot({path:T+'/shots/m1.png'});
+ await mp.fill('#aluno-busca','Ana'); await mp.click('.picker-it >> nth=0'); await mp.click('.prow-h >> nth=0'); await mp.click('.size >> nth=0'); await mp.screenshot({path:T+'/shots/m2.png'});
+ await mp.click('.cart-fab'); await mp.screenshot({path:T+'/shots/m3.png'}); await mp.click('.cart-close');
+ await mp.click('.menu-btn'); await mp.screenshot({path:T+'/shots/m4.png'}); console.log('sw',await mp.evaluate(()=>document.documentElement.scrollWidth));
+ console.log('ERR',errs.join('|')||'none'); await b.close(); })();

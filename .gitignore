@@ -1,0 +1,8 @@
+node_modules/
+uniforme/tests/out/
+uniforme/tests/libs/
+uniforme/check.js
+dados/
+*.xlsx
+*.csv
+.env*
