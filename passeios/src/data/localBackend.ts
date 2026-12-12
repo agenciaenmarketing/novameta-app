@@ -140,12 +140,25 @@ export function criarLocalBackend(): Backend {
       const pid = (novo ?? antigo).passeio_id;
       if (!passeioEditavel(pid)) negar("Passeio fechado: somente leitura.");
     }
+    if (t === "passeios" && novo) {
+      // Evento gratuito: valor zero e adesão liberada sem precificação (mesma regra da API).
+      if (novo.gratuito) {
+        novo.valor_final = 0;
+        if (novo.status === "rascunho" || novo.status === "precificacao") novo.status = "aberto";
+      } else novo.sem_custo = false;
+      if (op === "update" && antigo?.gratuito && !novo.gratuito) {
+        if (banco.participacoes.some((x) => x.passeio_id === antigo.id && x.resposta === "sim")) negar("Já há famílias com resposta Sim: o evento não pode deixar de ser gratuito.");
+        novo.valor_final = null;
+        if (novo.status === "aberto") novo.status = "precificacao";
+      }
+    }
     if (t === "passeios" && op === "update") {
       const o = antigo as Passeio, n = novo as Passeio;
+      const mudouGratuito = !!o.gratuito !== !!n.gratuito;
       if ((o.status === "fechado" || o.status === "cancelado") && !dir()) negar(`Passeio ${o.status} está somente leitura. Só a Direção reabre.`);
-      if (n.valor_final !== o.valor_final && !dir()) negar("Só a Direção define o valor final.");
+      if (n.valor_final !== o.valor_final && !dir() && !mudouGratuito) negar("Só a Direção define o valor final.");
       if (n.status !== o.status && (n.status === "fechado" || n.status === "cancelado") && !dir()) negar("Só a Direção fecha ou cancela o passeio.");
-      if (n.status !== o.status && n.status === "aberto" && (o.status === "rascunho" || o.status === "precificacao") && !dir()) negar("A Direção libera a adesão ao escolher o valor final.");
+      if (n.status !== o.status && n.status === "aberto" && (o.status === "rascunho" || o.status === "precificacao") && !dir() && !n.gratuito) negar("A Direção libera a adesão ao escolher o valor final.");
       if (n.status === "aberto" && n.valor_final == null) negar("Defina o valor final antes de abrir a adesão.");
       if (!coordOuDir()) {
         const { status: _a, ...ro } = o; const { status: _b, ...rn } = n;
@@ -212,8 +225,23 @@ export function criarLocalBackend(): Backend {
   }
 
   function depoisGravar(t: NomeTabela, novo: any) {
+    if (t === "passeios" && novo?.gratuito) {
+      banco.cobrancas = banco.cobrancas.map((c) => (c.passeio_id === novo.id && c.status === "nao_emitido" ? { ...c, status: "isento", valor: 0 } : c));
+      return;
+    }
     if (t !== "participacoes" || novo?.resposta !== "sim") return;
     const p = banco.passeios.find((x) => x.id === novo.passeio_id);
+    if (p?.gratuito) {
+      if (banco.cobrancas.some((c) => c.participacao_id === novo.id)) return;
+      const c: Cobranca = {
+        id: uid(), participacao_id: novo.id, passeio_id: novo.passeio_id, forma: null, valor: 0, parcelas: 1,
+        emitido_em: null, vencimento: null, status: "isento", pago_em: null, valor_pago: null, taxa_real: null, observacoes: null,
+        canal_informacao: null, registrado_por: null, origem: null,
+      };
+      banco.cobrancas.push(c);
+      auditar("cobrancas", "insert", null, c);
+      return;
+    }
     const valor = banco.planos.find((x) => x.id === novo.plano_id)?.valor ?? p?.valor_final ?? null;
     const existente = banco.cobrancas.find((c) => c.participacao_id === novo.id);
     if (existente) {
@@ -242,7 +270,7 @@ export function criarLocalBackend(): Backend {
     alunos: () => ({ ativo: true, responsavel: null, telefone: null, email: null, updated_at: new Date().toISOString() }),
     turmas: () => ({ ativo: true, professor: null, ano_letivo: new Date().getFullYear() }),
     planos: () => ({ descricao: null, dias: 1, valor: null, mix_pct: 0, ordem: 0 }),
-    passeios: () => ({ tags: [], tipo: "passeio", chamada: null, nao_permitido: null, avisos: null, programacao: null, valor_inclui: null, politica_cancelamento: null, status: "rascunho", valor_final: null, aprendizados: null, fechado_em: null, formas_pagamento: ["pix", "boleto"], parcelas_max: 1, lanche_incluso: false, meta_adesao: 80, minimo_alunos: 0, created_at: new Date().toISOString() }),
+    passeios: () => ({ tags: [], tipo: "passeio", chamada: null, nao_permitido: null, avisos: null, programacao: null, valor_inclui: null, politica_cancelamento: null, status: "rascunho", valor_final: null, aprendizados: null, fechado_em: null, gratuito: false, sem_custo: false, formas_pagamento: ["pix", "boleto"], parcelas_max: 1, lanche_incluso: false, meta_adesao: 80, minimo_alunos: 0, created_at: new Date().toISOString() }),
     parametros_precificacao: () => ({ ...PARAMETROS_PADRAO, preco_escolhido: null, justificativa: null }),
     comunicados: () => ({ status: "rascunho", ordem: 0, texto: "", aprovado_por: null, aprovado_em: null, enviado_por: null, enviado_em: null, publico: "todos", data_prevista: null }),
     custos_passeio: () => ({ descricao: null, capacidade: null, quantidade_realizada: null, valor_realizado: null, comprovante_url: null, valor_previsto: 0 }),
@@ -277,7 +305,7 @@ export function criarLocalBackend(): Backend {
     tab[tab.indexOf(atual)] = novo;
     historico(t, novo, atual);
     auditar(t, "update", atual, novo);
-    if (t === "participacoes" && ((atual as any).resposta !== novo.resposta || (atual as any).plano_id !== novo.plano_id)) depoisGravar(t, novo);
+    if ((t === "participacoes" && ((atual as any).resposta !== novo.resposta || (atual as any).plano_id !== novo.plano_id)) || (t === "passeios" && (novo as any).gratuito && !(atual as any).gratuito)) depoisGravar(t, novo);
     return novo;
   }
 
@@ -445,6 +473,14 @@ export function criarLocalBackend(): Backend {
       const antes = banco.user_roles.filter((r) => r.user_id === userId);
       banco.user_roles = banco.user_roles.filter((r) => r.user_id !== userId).concat(novos.map((role) => ({ id: uid(), user_id: userId, role })));
       auditar("user_roles", "update", antes, novos);
+      salvar();
+    },
+    async excluirUsuario(userId) {
+      if (!dir()) negar("Somente a Direção gerencia usuários.");
+      if (userId === usuarioId) negar("Você não pode apagar a sua própria conta.");
+      banco.profiles = banco.profiles.filter((p) => p.id !== userId);
+      banco.user_roles = banco.user_roles.filter((r) => r.user_id !== userId);
+      banco.professor_turmas = banco.professor_turmas.filter((x) => x.user_id !== userId);
       salvar();
     },
     async ativarUsuario(userId, ativo) {

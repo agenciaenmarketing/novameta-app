@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Bus, CalendarClock, Check, Copy } from "lucide-react";
+import { ArrowRight, Bus, CalendarClock, Check, Copy, Trash2 } from "lucide-react";
 import { db, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import { data, hojeISO, moeda, pct } from "@/lib/format";
@@ -8,7 +8,7 @@ import { PUBLICOS } from "@/lib/rotulos";
 import { statusCobrancaEfetivo, totaisFinanceiros } from "@/lib/cobranca";
 import { Cabecalho, Carregando, Erro, Kpi, Vazio } from "@/components/comum";
 import { BadgeStatus } from "@/components/StatusPasseio";
-import { copiar, marcarEnviado } from "@/components/Disparos";
+import { copiar, marcarEnviado, useExcluirDisparo } from "@/components/Disparos";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ export default function Inicio() {
   return pode.soProfessor ? <InicioProfessor /> : <InicioEquipe />;
 }
 
-/** Professor(a): passeios das suas turmas e atalho para o modo presença. */
+/** Professor(a): eventos das suas turmas (consulta). */
 function InicioProfessor() {
   const { usuario } = useAuth();
   const { dados, carregando, erro } = useDados(async () => {
@@ -58,7 +58,6 @@ function InicioProfessor() {
                 </div>
                 <BadgeStatus status={p.status} />
               </div>
-              <Button asChild variant="marca" size="lg" className="mt-3 w-full"><Link to={`/passeios/${p.id}/presenca`}>Abrir modo presença</Link></Button>
             </Card>
           ))}
         </div>
@@ -69,6 +68,7 @@ function InicioProfessor() {
 
 function InicioEquipe() {
   const { usuario, pode } = useAuth();
+  const { excluir: excluirDisparo, dialogo } = useExcluirDisparo();
   const hoje = hojeISO();
   const { dados, carregando, erro } = useDados(async () => {
     const passeios = (await db.select("passeios")).filter((p) => ATIVOS.includes(p.status)).sort((a, b) => a.data.localeCompare(b.data));
@@ -96,6 +96,7 @@ function InicioEquipe() {
 
   return (
     <>
+      {dialogo}
       <Cabecalho titulo={`Olá, ${primeiroNome}!`} descricao={`Hoje é ${data(hoje)}. Veja os disparos do dia e o andamento dos eventos.`} />
 
       <Card className="mb-4 border-marca-amarelo">
@@ -112,6 +113,7 @@ function InicioEquipe() {
                 <Button size="sm" variant="outline" onClick={() => copiar(c.texto)}><Copy /> Copiar</Button>
                 <Button size="sm" variant="outline" asChild><Link to={`/passeios/${c.passeio_id}?aba=comunicados`}>Destinatários</Link></Button>
                 <Button size="sm" variant="ok" disabled={c.chave === "oficial" && c.status !== "aprovado"} onClick={() => marcarEnviado(c)}><Check /> Enviado</Button>
+                {pode.editarPedagogico && c.chave !== "oficial" && <Button size="icon" variant="ghost" className="text-erro" onClick={() => excluirDisparo(c)} aria-label="Excluir disparo" title="Excluir disparo"><Trash2 /></Button>}
               </div>
             </div>
           ))}

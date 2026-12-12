@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Ban, Check, ChevronDown, Copy, Download, Pencil, Users } from "lucide-react";
+import { Ban, Check, ChevronDown, Copy, Download, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou } from "@/data";
 import type { Aluno, Comunicado, Participacao } from "@/lib/types";
@@ -10,6 +10,7 @@ import { exportar, nomeArquivo } from "@/lib/exportar";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import { useConfirmar } from "./comum";
 
 export async function copiar(texto: string) {
   try {
@@ -40,6 +41,23 @@ export async function dispensar(c: Comunicado) {
   }
 }
 
+/** Excluir um disparo da régua (o comunicado oficial não sai). Pede confirmação. */
+export function useExcluirDisparo() {
+  const { confirmar, dialogo } = useConfirmar();
+  const excluir = async (c: Comunicado) => {
+    if (c.chave === "oficial") return;
+    if (!(await confirmar(`Excluir "${c.titulo}"?`, { descricao: "O disparo sai da régua e não volta ao recalcular as datas. Para deixar registrado que não foi enviado, use Dispensar.", perigo: true, acao: "Excluir disparo" }))) return;
+    try {
+      await db.remove("comunicados", { id: c.id });
+      toast.success("Disparo excluído.");
+      mudou();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  return { excluir, dialogo };
+}
+
 export function exportarDestinatarios(c: Comunicado, nomePasseio: string, lista: Participacao[], alunos: Map<string, Aluno>, turmaNome: Map<string, string>) {
   exportar(
     nomeArquivo("destinatarios", nomePasseio, c.chave),
@@ -64,7 +82,7 @@ export function BadgeComunicado({ c }: { c: Comunicado }) {
 
 /** Um disparo da régua: quando, para quem, quem envia e o texto pronto para a agenda digital. */
 export function LinhaDisparo({
-  c, participacoes, statusDe, alunos, turmaNome, nomePasseio, onEditar, nomeUsuario,
+  c, participacoes, statusDe, alunos, turmaNome, nomePasseio, onEditar, nomeUsuario, podeExcluir,
 }: {
   c: Comunicado;
   participacoes: Participacao[];
@@ -74,8 +92,10 @@ export function LinhaDisparo({
   nomePasseio: string;
   onEditar?: () => void;
   nomeUsuario?: (id: string | null) => string;
+  podeExcluir?: boolean;
 }) {
   const [aberto, setAberto] = useState<"texto" | "lista" | null>(null);
+  const { excluir, dialogo } = useExcluirDisparo();
   const lista = destinatarios(c.publico, participacoes, statusDe);
   const info = infoDisparo(c);
   const pendente = c.status === "rascunho" || c.status === "aprovado";
@@ -84,6 +104,7 @@ export function LinhaDisparo({
   const vencido = !c.data_prevista || c.data_prevista <= hojeISO();
   return (
     <div className={cn("rounded-lg border bg-card", !pendente && "bg-muted/30")}>
+      {dialogo}
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
         <div className="w-24 shrink-0 text-sm">
           <p className="font-semibold tabular-nums">{data(c.data_prevista)}</p>
@@ -108,6 +129,7 @@ export function LinhaDisparo({
           <Button size="sm" variant="ghost" onClick={() => setAberto(aberto === "lista" ? null : "lista")}><Users /> Lista</Button>
           {pendente && !vencido && <Button size="sm" variant="ghost" onClick={() => copiar(c.texto)}><Copy /> Copiar</Button>}
           {onEditar && pendente && <Button size="icon" variant="ghost" onClick={onEditar} aria-label="Editar disparo"><Pencil /></Button>}
+          {podeExcluir && c.chave !== "oficial" && <Button size="icon" variant="ghost" className="text-erro" onClick={() => excluir(c)} aria-label="Excluir disparo" title="Excluir disparo"><Trash2 /></Button>}
         </div>
       </div>
 
@@ -136,6 +158,7 @@ export function LinhaDisparo({
             <Check /> Marcar como enviado
           </Button>
           {c.chave !== "oficial" && <Button size="sm" variant="ghost" onClick={() => dispensar(c)}><Ban /> Dispensar</Button>}
+          {podeExcluir && c.chave !== "oficial" && <Button size="sm" variant="ghost" className="text-erro" onClick={() => excluir(c)}><Trash2 /> Excluir</Button>}
           {bloqueado && <span className="self-center text-xs text-muted-foreground">Aguardando aprovação da Direção.</span>}
         </div>
       )}

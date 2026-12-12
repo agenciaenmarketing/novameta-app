@@ -29,7 +29,7 @@ function contextoIA(p: Passeio) {
     tipo: termos(p.tipo).nome,
     chamada: p.chamada, nao_permitido: p.nao_permitido, avisos: p.avisos,
     nome: p.nome, destino: p.destino, objetivo: p.objetivo, data: data(p.data), saida: hora(p.hora_saida), retorno: hora(p.hora_retorno),
-    programacao: p.programacao, embarque: p.local_embarque, valor: moeda(p.valor_final), valor_inclui: p.valor_inclui,
+    programacao: p.programacao, embarque: p.local_embarque, valor: p.gratuito ? "Gratuito para os alunos" : moeda(p.valor_final), valor_inclui: p.valor_inclui,
     formas_pagamento: p.formas_pagamento.map((f) => FORMAS[f]), parcelas_max: p.parcelas_max,
     prazo_confirmacao: data(p.prazo_confirmacao), vencimento: data(p.vencimento_pagamento), o_que_levar: p.o_que_levar, uniforme: p.uniforme,
     lanche: p.lanche_incluso ? `incluso${p.lanche_obs ? ` (${p.lanche_obs})` : ""}` : `não incluso${p.lanche_obs ? ` (${p.lanche_obs})` : ""}`,
@@ -49,11 +49,11 @@ function lerJson(t: string | null): Record<string, string> | null {
 /** O que falta no cadastro do passeio para o comunicado sair completo. */
 function pendenciasComunicado(p: Passeio): string[] {
   const f: string[] = [];
-  if (p.valor_final == null) f.push("Valor final (Direção, na Precificação)");
+  if (p.valor_final == null && !p.gratuito) f.push("Valor final (Direção, na Precificação)");
   if (!p.chamada && !p.objetivo) f.push("Frase de impacto ou apresentação");
-  if (!p.valor_inclui) f.push("O que o valor inclui");
+  if (!p.valor_inclui && !p.gratuito) f.push("O que o valor inclui");
   if (!p.prazo_confirmacao) f.push("Prazo de confirmação");
-  if (!p.vencimento_pagamento) f.push("Vencimento do pagamento");
+  if (!p.vencimento_pagamento && !p.gratuito) f.push("Vencimento do pagamento");
   if (!p.local_embarque) f.push("Local de embarque");
   if (!p.o_que_levar) f.push("O que levar");
   if (!p.contato_responsavel) f.push("Contato para dúvidas");
@@ -114,7 +114,8 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
     const itens = reguaPadrao(p, abertura).filter((i) => i.chave !== "oficial");
     const existentes = new Map(lembretes.map((l) => [l.chave, l]));
     try {
-      const novos = itens.filter((i) => !existentes.has(i.chave));
+      // Com a régua já criada, lembretes excluídos não voltam: só as datas são recalculadas.
+      const novos = lembretes.length ? [] : itens.filter((i) => !existentes.has(i.chave));
       if (novos.length) {
         await db.insert("comunicados", novos.map((i) => ({ passeio_id: p.id, chave: i.chave, titulo: i.titulo, publico: i.publico, data_prevista: i.data_prevista, ordem: i.ordem, texto: textoLembretePadrao(i.chave, p) })));
       }
@@ -206,6 +207,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
               <LinhaDisparo
                 key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome}
                 nomePasseio={p.nome} nomeUsuario={nomeUsuario} onEditar={podeEditar(c) ? () => setEditando(c) : undefined}
+                podeExcluir={!leitura && pode.editarPedagogico}
               />
             ))}
           </div>

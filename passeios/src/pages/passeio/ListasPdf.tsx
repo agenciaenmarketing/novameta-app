@@ -7,15 +7,13 @@ import { CANAIS_RESPOSTA, MOTIVOS_NAO, RESPOSTAS, STATUS_COBRANCA } from "@/lib/
 import { data } from "@/lib/format";
 import { termos } from "@/lib/termos";
 import { exportar, nomeArquivo } from "@/lib/exportar";
-import { pdfFichaRespostas, pdfListaSala, type LinhaLista } from "@/lib/pdf";
+import { pdfFichaRespostas } from "@/lib/pdf";
 import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type FiltroLista = "confirmados_pagos" | "todos_sim";
-
-/** Botão "Listas e PDFs": ficha de respostas por turma, lista de presença e planilha. */
+/** Botão "Listas e PDFs": ficha de respostas por turma e planilha. */
 export function ListasPdf({ q, variante = "marca", pequeno = true }: { q: PasseioQ; variante?: "marca" | "outline"; pequeno?: boolean }) {
   const [aberto, setAberto] = useState(false);
   return (
@@ -33,8 +31,6 @@ function ListasDialog({ q, onFechar }: { q: PasseioQ; onFechar: () => void }) {
   const t = termos(p.tipo);
   const { pode } = useAuth();
   const [turmaFicha, setTurmaFicha] = useState("");
-  const [turmaLista, setTurmaLista] = useState("");
-  const [filtro, setFiltro] = useState<FiltroLista>("confirmados_pagos");
   const comPlano = d.planos.length > 0;
   const nome = (pt: Participacao) => d.alunos.get(pt.aluno_id)?.nome ?? "";
   const turmas = [...new Set(d.participacoes.map((pt) => pt.turma_id ?? ""))]
@@ -42,6 +38,7 @@ function ListasDialog({ q, onFechar }: { q: PasseioQ; onFechar: () => void }) {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
   const pagamento = (pt: Participacao) => {
     if (pt.resposta !== "sim") return "";
+    if (p.gratuito) return "Gratuito";
     const s = x.statusDe(pt.id);
     if (s === "pago" || s === "isento" || s === "reembolsado" || s === "cancelado") return STATUS_COBRANCA[s];
     return s === "vencido" ? "Não pago (vencido)" : "Não pago";
@@ -63,19 +60,6 @@ function ListasDialog({ q, onFechar }: { q: PasseioQ; onFechar: () => void }) {
     })).filter((f) => f.linhas.length);
     if (!fichas.length) return toast.info("Nenhum aluno.");
     pdfFichaRespostas(p, fichas, comPlano);
-  };
-
-  const lista = () => {
-    const salas = turmas.filter((tt) => !turmaLista || tt.id === turmaLista).map((tt) => ({
-      turma: tt.nome,
-      professor: tt.professor ?? null,
-      linhas: d.participacoes
-        .filter((pt) => (pt.turma_id ?? "") === tt.id && pt.resposta === "sim" && (filtro === "todos_sim" || x.pago(pt.id)))
-        .map((pt): LinhaLista => ({ aluno: nome(pt), turma: tt.nome, observacoes: [x.planoDe(pt), pt.observacoes].filter(Boolean).join(" · ") || null }))
-        .sort((a, b) => a.aluno.localeCompare(b.aluno, "pt-BR")),
-    })).filter((s) => s.linhas.length);
-    if (!salas.length) return toast.info("Nenhum aluno nesse filtro.");
-    pdfListaSala(p, salas, filtro === "todos_sim" ? "Todos os confirmados" : "Confirmados e pagos");
   };
 
   const planilha = (formato: "xlsx" | "csv") => {
@@ -128,18 +112,6 @@ function ListasDialog({ q, onFechar }: { q: PasseioQ; onFechar: () => void }) {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Select className="h-9" value={turmaFicha} onChange={(e) => setTurmaFicha(e.target.value)} aria-label="Série da ficha">{opcoesTurma}</Select>
             <Button variant="marca" size="sm" className="h-9" onClick={ficha}><FileDown /> Gerar PDF</Button>
-          </div>
-        </section>
-        <section className="space-y-2 rounded-lg border p-3">
-          <p className="font-semibold">Lista de presença</p>
-          <p className="text-sm text-muted-foreground">Só confirmados, com colunas de ida e volta para marcar no dia.</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Select className="h-9" value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroLista)} aria-label="Quem entra na lista">
-              <option value="confirmados_pagos">Confirmados e pagos</option>
-              <option value="todos_sim">Todos os confirmados</option>
-            </Select>
-            <Select className="h-9" value={turmaLista} onChange={(e) => setTurmaLista(e.target.value)} aria-label="Série da lista">{opcoesTurma}</Select>
-            <Button variant="outline" size="sm" className="h-9" onClick={lista}><FileDown /> PDF</Button>
           </div>
         </section>
         <section className="space-y-2 rounded-lg border p-3">

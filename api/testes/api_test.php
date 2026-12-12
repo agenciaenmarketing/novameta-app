@@ -216,6 +216,28 @@ ok(req('nova', 'GET', 'auth/eu')[1]['usuario'] === null, 'desativar encerra as s
 ok(req('nova', 'POST', 'auth/entrar', ['email' => 'nova@teste.com', 'senha' => 'nova-senha-123'])[0] === 403, 'desativado não entra');
 ok(op('coord', 'update', ['tabela' => 'profiles', 'filtro' => ['id' => $coordId], 'patch' => ['nome' => 'Marta C.']])[1][0]['nome'] === 'Marta C.', 'usuário edita o próprio nome');
 ok(op('coord', 'update', ['tabela' => 'profiles', 'filtro' => ['id' => $dirId], 'patch' => ['nome' => 'x']])[1] === [], 'não edita nome de outro');
+// Evento gratuito
+$turma = sel('dir', 'turmas')[0]['id'];
+$g = op('coord', 'insert', ['tabela' => 'passeios', 'linhas' => [['nome' => 'Aula aberta', 'destino' => 'Quadra', 'data' => date('Y-m-d', strtotime('+20 days')), 'tipo' => 'evento_pedagogico', 'status' => 'precificacao', 'gratuito' => true, 'sem_custo' => true]]]);
+$gp = $g[1][0] ?? [];
+ok($g[0] === 200 && $gp['status'] === 'aberto' && (float) $gp['valor_final'] === 0.0, 'gratuito nasce aberto com valor zero (coordenação cria)');
+op('coord', 'insert', ['tabela' => 'passeio_turmas', 'linhas' => [['passeio_id' => $gp['id'], 'turma_id' => $turma]]]);
+op('coord', 'gerar_participacoes', ['passeio_id' => $gp['id']]);
+$pt = sel('coord', 'participacoes', ['passeio_id' => $gp['id']])[0];
+$rs = op('coord', 'update', ['tabela' => 'participacoes', 'filtro' => ['id' => $pt['id']], 'patch' => ['resposta' => 'sim', 'canal_resposta' => 'whatsapp']]);
+$cg = sel('dir', 'cobrancas', ['participacao_id' => $pt['id']])[0] ?? [];
+ok(($cg['status'] ?? '') === 'isento' && (float) $cg['valor'] === 0.0, 'Sim em evento gratuito gera cobrança isenta');
+ok(op('coord', 'update', ['tabela' => 'passeios', 'filtro' => ['id' => $gp['id']], 'patch' => ['gratuito' => false]])[0] === 403, 'com Sim, não deixa de ser gratuito');
+// Excluir disparo
+$cm = op('coord', 'insert', ['tabela' => 'comunicados', 'linhas' => [['passeio_id' => $gp['id'], 'chave' => 'extra-x', 'titulo' => 'X', 'texto' => 'x', 'publico' => 'todos', 'data_prevista' => date('Y-m-d', strtotime('-2 days'))]]])[1][0];
+ok(op('coord', 'remove', ['tabela' => 'comunicados', 'filtro' => ['id' => $cm['id']]])[0] === 200 && !sel('coord', 'comunicados', ['id' => $cm['id']]), 'coordenação exclui disparo atrasado');
+$of = op('coord', 'insert', ['tabela' => 'comunicados', 'linhas' => [['passeio_id' => $gp['id'], 'chave' => 'oficial', 'titulo' => 'O', 'texto' => 'o', 'publico' => 'todos']]])[1][0];
+ok(op('coord', 'remove', ['tabela' => 'comunicados', 'filtro' => ['id' => $of['id']]])[0] === 403, 'comunicado oficial não é excluído pela coordenação');
+// Apagar usuário
+ok(op('coord', 'excluir_usuario', ['user_id' => $novaId])[0] === 403, 'só a direção apaga usuário');
+ok(op('dir', 'excluir_usuario', ['user_id' => $dirId])[0] === 403, 'não apaga a si mesmo');
+ok(op('dir', 'excluir_usuario', ['user_id' => $novaId])[0] === 200 && !array_filter(sel('dir', 'profiles'), fn($u) => $u['id'] === $novaId), 'direção apaga usuário');
+ok(req('nova', 'POST', 'auth/entrar', ['email' => 'nova@teste.com', 'senha' => 'nova-senha-123'])[0] === 401, 'usuário apagado não entra');
 req('dir', 'POST', 'auth/recuperar', ['email' => 'direcao@colegionovameta.com.br']);
 ok(str_contains(file_get_contents(getenv('NM_EMAILS')), 'type=recovery'), 'recuperação de senha por e-mail');
 ok(req('dir', 'POST', 'auth/recuperar', ['email' => 'ninguem@teste.com'])[0] === 200, 'recuperação não revela quem tem conta');

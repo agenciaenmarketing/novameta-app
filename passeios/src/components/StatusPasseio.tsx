@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
-import { FLUXO_PASSEIO, STATUS_PASSEIO } from "@/lib/rotulos";
+import { STATUS_PASSEIO } from "@/lib/rotulos";
+import { fluxo } from "@/lib/passeio";
 import type { StatusPasseio } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -10,8 +11,9 @@ export function BadgeStatus({ status }: { status: StatusPasseio }) {
 }
 
 /** Barra de progresso do fluxo do passeio. */
-export function BarraStatus({ status }: { status: StatusPasseio }) {
+export function BarraStatus({ status, gratuito }: { status: StatusPasseio; gratuito?: boolean }) {
   if (status === "cancelado") return <div className="rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-800">Cancelado</div>;
+  const FLUXO_PASSEIO = fluxo(gratuito);
   const atual = FLUXO_PASSEIO.indexOf(status);
   return (
     <ol className="flex w-full items-center gap-1 overflow-x-auto pb-1" aria-label="Status">

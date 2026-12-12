@@ -136,13 +136,20 @@ describe("régua", () => {
       "venc-0": "2026-10-30", "venc+1": "2026-10-31", orientacoes: "2026-11-08", dia: "2026-11-10",
     });
   });
+  it("evento gratuito: sem lembretes de pagamento e comunicado sem valor", () => {
+    const g = { ...PASSEIO, gratuito: true, valor_final: 0 };
+    expect(reguaPadrao(g, "2026-10-08").map((i) => i.chave)).not.toContain("venc-0");
+    const of = comunicadoOficialPadrao(g).texto;
+    expect(of).toContain("PARTICIPAÇÃO GRATUITA");
+    expect(of).not.toContain("INVESTIMENTO");
+  });
   it("destinatários por público", () => {
     const parts = [part("a", "sim"), part("b", "pendente"), part("c", "sim", { presenca_ida: true })];
     const st = (id: string) => (id === "a" ? "vencido" : "pago") as any;
     expect(destinatarios("pendentes", parts, st).map((p) => p.id)).toEqual(["b"]);
     expect(destinatarios("vencidos", parts, st).map((p) => p.id)).toEqual(["a"]);
     expect(destinatarios("pagos", parts, st).map((p) => p.id)).toEqual(["c"]);
-    expect(destinatarios("presentes", parts, st).map((p) => p.id)).toEqual(["c"]);
+    expect(destinatarios("presentes", parts, st).map((p) => p.id)).toEqual(["a", "c"]);
     expect(destinatarios("sem_autorizacao", parts, st).map((p) => p.id)).toEqual(["a", "c"]);
   });
 });

@@ -21,6 +21,8 @@
 - Alunos e turmas já ficam nas tabelas comuns (`alunos`, `turmas`).
 - IA (justificativa, comunicados, insights) pelo SDK oficial da Anthropic em PHP; sem chave, o app usa os textos padrão.
 
+- Ajustes pedidos pela usuária: saiu o modo presença e a lista de presença em PDF (participantes = confirmados no fechamento; eventos antigos com check-in mantêm a presença); Direção pode apagar usuário; disparos da régua podem ser excluídos (o oficial não) e não voltam ao recalcular; evento **gratuito** para os alunos (com ou sem custo para o colégio): abre a adesão direto, Sim gera cobrança isenta, régua sem lembretes de pagamento, aba Custos no lugar da Precificação, fluxo sem "Em cobrança". Migração `api/sql/011_passeios_gratuito.sql`.
+
 ## Pendências
 - Publicar no Hostinger, importar os dados e desligar Vercel e Supabase.
 - Planos criados no Supabase depois da migração `20261212000001` não entram na importação (a consulta não inclui `planos`).

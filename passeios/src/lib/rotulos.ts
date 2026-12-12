@@ -7,7 +7,7 @@ export const PAPEIS: Record<Papel, string> = {
   coordenacao: "Coordenação Pedagógica",
   financeiro: "Financeiro / Administrativo",
   direcao: "Direção",
-  professor: "Professor(a) – presença",
+  professor: "Professor(a)",
 };
 
 export const CANAIS_RESPOSTA: Record<import("./types").CanalResposta, string> = {
@@ -94,7 +94,7 @@ export const PUBLICOS: Record<PublicoDisparo, string> = {
   emitidos_nao_pagos: "Emitidos não pagos",
   vencidos: "Vencidos",
   pagos: "Pagos",
-  presentes: "Presentes",
+  presentes: "Quem participou",
 };
 
 export const STATUS_COMUNICADO: Record<StatusComunicado, string> = {

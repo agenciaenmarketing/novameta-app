@@ -1,11 +1,11 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { BarChart3, Calculator, ClipboardList, FileCheck2, Info, Lock, Megaphone, Pencil, Smartphone, Trash2, Wallet } from "lucide-react";
+import { BarChart3, Calculator, ClipboardList, FileCheck2, Info, Lock, Megaphone, Pencil, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import { usePasseio } from "@/hooks/usePasseio";
 import { FLUXO_PASSEIO, STATUS_PASSEIO } from "@/lib/rotulos";
-import { podeTransicionar, proximoStatus, somenteLeitura } from "@/lib/passeio";
+import { fluxo, podeTransicionar, proximoStatus, somenteLeitura } from "@/lib/passeio";
 import { data } from "@/lib/format";
 import { termos, TIPOS_ATIVIDADE } from "@/lib/termos";
 import { categoria } from "./Passeios";
@@ -19,6 +19,7 @@ import { AbaVisaoGeral } from "./passeio/AbaVisaoGeral";
 import { AbaPedagogico } from "./passeio/AbaPedagogico";
 import { AbaFinanceiro } from "./passeio/AbaFinanceiro";
 import { AbaPrecificacao } from "./passeio/AbaPrecificacao";
+import { CustosGratuito } from "./passeio/CustosGratuito";
 import { AbaFechamento } from "./passeio/AbaFechamento";
 import { AbaComunicados } from "./passeio/AbaComunicados";
 import { AbaAvaliacao } from "./passeio/AbaAvaliacao";
@@ -81,8 +82,8 @@ export default function PasseioDetalhe() {
     }
   };
 
-  const prox = proximoStatus(p.status);
-  const opcoesStatus = FLUXO_PASSEIO.filter((s) => s !== p.status && podeTransicionar(p, s, papeis).ok);
+  const prox = proximoStatus(p.status, p.gratuito);
+  const opcoesStatus = fluxo(p.gratuito).filter((s) => s !== p.status && podeTransicionar(p, s, papeis).ok);
   if (pode.direcao && p.status !== "cancelado" && p.status !== "fechado") opcoesStatus.push("cancelado");
 
   const trocarAba = (v: string) => {
@@ -104,14 +105,13 @@ export default function PasseioDetalhe() {
         </div>
         <div className="no-print flex flex-wrap gap-2">
           {pode.editarPedagogico && !leitura && <Button variant="outline" size="sm" asChild><Link to={`/passeios/${p.id}/editar`}><Pencil /> Editar dados</Link></Button>}
-          {pode.editarPedagogico && <Button variant="outline" size="sm" asChild><Link to={`/passeios/${p.id}/presenca`}><Smartphone /> Modo presença</Link></Button>}
           <ListasPdf q={q} />
           {pode.direcao && <Button variant="ghost" size="sm" className="text-erro" onClick={excluir}><Trash2 /> Excluir</Button>}
         </div>
       </div>
 
       <div className="no-print flex flex-col gap-3 rounded-lg border bg-card p-3 lg:flex-row lg:items-center">
-        <div className="min-w-0 flex-1"><BarraStatus status={p.status} /></div>
+        <div className="min-w-0 flex-1"><BarraStatus status={p.status} gratuito={p.gratuito} /></div>
         <div className="flex flex-wrap gap-2 lg:w-auto">
           {prox && podeTransicionar(p, prox, papeis).ok && <Button size="sm" variant="marca" onClick={() => mudarStatus(prox)}>Avançar para {STATUS_PASSEIO[prox]}</Button>}
           {opcoesStatus.length > 0 && (
@@ -128,7 +128,7 @@ export default function PasseioDetalhe() {
           <TabsTrigger value="geral"><Info /> Visão geral</TabsTrigger>
           {pode.verPedagogicoCompleto && <TabsTrigger value="pedagogico"><ClipboardList /> Pedagógico</TabsTrigger>}
           {pode.financeiroCompleto && <TabsTrigger value="financeiro"><Wallet /> Financeiro</TabsTrigger>}
-          {pode.direcao && <TabsTrigger value="precificacao"><Calculator /> Precificação</TabsTrigger>}
+          {pode.direcao && <TabsTrigger value="precificacao"><Calculator /> {p.gratuito ? "Custos" : "Precificação"}</TabsTrigger>}
           <TabsTrigger value="comunicados"><Megaphone /> Comunicados</TabsTrigger>
           <TabsTrigger value="avaliacao"><BarChart3 /> Avaliação</TabsTrigger>
           {pode.direcao && <TabsTrigger value="fechamento"><FileCheck2 /> Fechamento</TabsTrigger>}
@@ -136,7 +136,7 @@ export default function PasseioDetalhe() {
         <TabsContent value="geral"><AbaVisaoGeral q={q} /></TabsContent>
         {pode.verPedagogicoCompleto && <TabsContent value="pedagogico"><AbaPedagogico q={q} /></TabsContent>}
         {pode.financeiroCompleto && <TabsContent value="financeiro"><AbaFinanceiro q={q} /></TabsContent>}
-        {pode.direcao && <TabsContent value="precificacao"><AbaPrecificacao q={q} /></TabsContent>}
+        {pode.direcao && <TabsContent value="precificacao">{p.gratuito ? <CustosGratuito q={q} /> : <AbaPrecificacao q={q} />}</TabsContent>}
         <TabsContent value="comunicados"><AbaComunicados q={q} /></TabsContent>
         <TabsContent value="avaliacao"><AbaAvaliacao q={q} /></TabsContent>
         {pode.direcao && <TabsContent value="fechamento"><AbaFechamento q={q} /></TabsContent>}

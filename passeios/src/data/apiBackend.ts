@@ -113,6 +113,9 @@ export function criarApiBackend(base: string): Backend {
     async ativarUsuario(userId, ativo) {
       await p("ativar", { user_id: userId, ativo });
     },
+    async excluirUsuario(userId) {
+      await p("excluir_usuario", { user_id: userId });
+    },
     ultimoConvite: () => ultimoLink,
     importar: (dados) => p("importar", { dados }),
   };

@@ -56,8 +56,9 @@ export function metricasGrupo(
     taxaResposta: 0, adesao: 0, recusa: 0, motivos: motivosZerados(),
     emitidas: 0, taxaEmissao: 0, pagos: 0, taxaPagamento: 0, valorAberto: 0, vencidos: 0, valorVencido: 0, presentes: 0,
   };
+  const comCheckin = parts.some((p) => p.presenca_ida);
   for (const p of parts) {
-    if (p.presenca_ida) m.presentes++;
+    if (comCheckin ? p.presenca_ida : p.resposta === "sim") m.presentes++;
     if (p.resposta === "pendente") { m.pendentes++; continue; }
     if (p.resposta === "nao") { m.nao++; if (p.motivo_nao) m.motivos[p.motivo_nao]++; continue; }
     m.sim++;

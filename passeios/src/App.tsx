@@ -8,7 +8,6 @@ import Inicio from "./pages/Inicio";
 import Passeios from "./pages/Passeios";
 import PasseioForm from "./pages/PasseioForm";
 import PasseioDetalhe from "./pages/PasseioDetalhe";
-import ModoPresenca from "./pages/ModoPresenca";
 import Alunos from "./pages/Alunos";
 import Turmas from "./pages/Turmas";
 import PainelDirecao from "./pages/PainelDirecao";
@@ -34,7 +33,7 @@ function Protegido({ children, direcao, professor }: { children: ReactNode; dire
     );
   }
   if (direcao && !pode.direcao) return <Navigate to="/" replace />;
-  // Professor(a) só usa o início e o modo presença.
+  // Professor(a) só usa o início.
   if (pode.soProfessor && !professor) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
@@ -50,7 +49,6 @@ export default function App() {
       <Router basename={basename}>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/passeios/:id/presenca" element={<Protegido professor><ModoPresenca /></Protegido>} />
           <Route element={<Protegido professor><AppShell /></Protegido>}>
             <Route path="/" element={<Inicio />} />
             <Route path="/passeios" element={<Protegido><Passeios /></Protegido>} />

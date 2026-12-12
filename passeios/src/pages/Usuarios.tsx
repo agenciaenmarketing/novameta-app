@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, UserPlus } from "lucide-react";
+import { Pencil, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
@@ -59,6 +59,17 @@ export default function Usuarios() {
     }
   };
 
+  const excluir = async (userId: string, nome: string) => {
+    if (!(await confirmar(`Apagar ${nome}?`, { descricao: "A conta é apagada de vez: a pessoa perde o acesso e sai desta lista. O que ela já registrou nos eventos continua salvo. Para um afastamento temporário, use Desativar.", perigo: true, acao: "Apagar usuário" }))) return;
+    try {
+      await db.excluirUsuario!(userId);
+      toast.success("Usuário apagado.");
+      mudou();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   const salvarNome = async () => {
     const nome = editarNome?.nome.trim();
     if (!editarNome || !nome) return toast.error("Informe o nome.");
@@ -101,7 +112,7 @@ export default function Usuarios() {
       {dialogo}
       <Cabecalho
         titulo="Usuários"
-        descricao="Convide a equipe e defina o perfil de acesso. Os papéis ficam em tabela separada (user_roles)."
+        descricao="Convide a equipe, defina o perfil de acesso, desative ou apague contas."
         acoes={<Button onClick={() => setConvite({ nome: "", email: "", papel: "coordenacao", turmas: [] })}><UserPlus /> Convidar</Button>}
       />
       {carregando ? <Carregando /> : erro ? <Erro msg={erro} /> : (
@@ -131,7 +142,12 @@ export default function Usuarios() {
                       </td>
                     ))}
                     <td className="text-right">
-                      {!eu && <Button size="sm" variant={u.ativo ? "outline" : "secondary"} onClick={() => ativar(u.id, u.nome, !u.ativo)}>{u.ativo ? "Desativar" : "Reativar"}</Button>}
+                      {!eu && (
+                        <div className="flex justify-end gap-1">
+                          <Button size="sm" variant={u.ativo ? "outline" : "secondary"} onClick={() => ativar(u.id, u.nome, !u.ativo)}>{u.ativo ? "Desativar" : "Reativar"}</Button>
+                          {db.excluirUsuario && <Button size="icon" variant="ghost" className="text-erro" onClick={() => excluir(u.id, u.nome)} aria-label={`Apagar ${u.nome}`} title="Apagar usuário"><Trash2 /></Button>}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -163,7 +179,7 @@ export default function Usuarios() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Turmas — {turmasDe?.nome}</DialogTitle>
-            <DialogDescription>O(a) professor(a) faz a presença só dos alunos dessas turmas.</DialogDescription>
+            <DialogDescription>O(a) professor(a) vê só os eventos dessas turmas.</DialogDescription>
           </DialogHeader>
           {turmasDe && <EscolherTurmas turmas={dados?.turmas ?? []} sel={turmasDe.turmas} onChange={(t) => setTurmasDe({ ...turmasDe, turmas: t })} />}
           <DialogFooter>
@@ -196,7 +212,7 @@ export default function Usuarios() {
                 </Select>
               </Campo>
               {convite.papel === "professor" && (
-                <Campo rotulo="Turmas do(a) professor(a)" ajuda="Ele(a) só verá o modo presença dos eventos dessas turmas.">
+                <Campo rotulo="Turmas do(a) professor(a)" ajuda="Ele(a) só verá os eventos dessas turmas.">
                   <EscolherTurmas turmas={dados?.turmas ?? []} sel={convite.turmas} onChange={(t) => setConvite({ ...convite, turmas: t })} />
                 </Campo>
               )}

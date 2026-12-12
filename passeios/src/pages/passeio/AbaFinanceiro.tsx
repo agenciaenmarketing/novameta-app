@@ -101,6 +101,18 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
 
   const todosSel = linhas.length > 0 && linhas.every((l) => sel.has(l.id));
 
+  if (p.gratuito) {
+    return (
+      <div className="rounded-lg border bg-card p-6 text-center">
+        <p className="text-lg font-semibold">{t.Nome} gratuit{t.do.startsWith("da") ? "a" : "o"} para os alunos</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Não há cobrança das famílias. {sims.length} confirmado(s).{" "}
+          {p.sem_custo ? "Sem custo para o colégio." : "Os custos do colégio ficam na aba Precificação e entram no fechamento e no DRE."}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {dialogo}

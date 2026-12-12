@@ -46,7 +46,7 @@ export function reguaPadrao(p: Passeio, abertura: string): ItemRegua[] {
     );
     itens.push({ chave: "prazo-0", titulo: "Hoje é o último dia de respostas", publico: "pendentes", data_prevista: p.prazo_confirmacao, fase: "adesao", responsavel: "coordenacao", objetivo: "Último aviso para responder SIM ou NÃO." });
   }
-  if (p.vencimento_pagamento) {
+  if (p.vencimento_pagamento && !p.gratuito) {
     itens.push(
       { chave: "venc-3", titulo: "Pagamento vence em 3 dias", publico: "emitidos_nao_pagos", data_prevista: somarDias(p.vencimento_pagamento, -3), fase: "cobranca", responsavel: "financeiro", objetivo: "Lembrar quem confirmou e ainda não pagou." },
       { chave: "venc-0", titulo: "Hoje é o último dia para pagar", publico: "emitidos_nao_pagos", data_prevista: p.vencimento_pagamento, fase: "cobranca", responsavel: "financeiro", objetivo: "Aviso no dia do vencimento para quem confirmou e não pagou." },
@@ -135,15 +135,19 @@ export function comunicadoOficialPadrao(p: Passeio, planos: Plano[] = []): { tit
     p.o_que_levar && ["", "🎒 NÃO ESQUECER", ...lista(p.o_que_levar, "✔️")],
     p.nao_permitido && ["", "🚫 O QUE NÃO É PERMITIDO?", ...lista(p.nao_permitido)],
     p.avisos && ["", "⚠️ IMPORTANTE", ...lista(p.avisos, "👉")],
-    "",
-    "💰 INVESTIMENTO",
-    planos.length
-      ? planos.map((pl) => `• ${pl.nome}${pl.descricao ? ` (${pl.descricao})` : ""}: ${pl.valor != null ? moeda(pl.valor) : "a confirmar"}`)
-      : p.valor_final != null ? moeda(p.valor_final) : "Valor a confirmar",
-    p.valor_inclui && ["", "O valor inclui:", ...lista(p.valor_inclui, "✅")],
-    "",
-    `📌 Pagamento: via ${formasTexto(p)}`,
-    p.vencimento_pagamento && `📅 Vencimento: ${data(p.vencimento_pagamento)}`,
+    p.gratuito
+      ? ["", "🎁 PARTICIPAÇÃO GRATUITA", "Não há nenhum valor a pagar: basta confirmar a participação."]
+      : [
+          "",
+          "💰 INVESTIMENTO",
+          ...(planos.length
+            ? planos.map((pl) => `• ${pl.nome}${pl.descricao ? ` (${pl.descricao})` : ""}: ${pl.valor != null ? moeda(pl.valor) : "a confirmar"}`)
+            : [p.valor_final != null ? moeda(p.valor_final) : "Valor a confirmar"]),
+          ...(p.valor_inclui ? ["", "O valor inclui:", ...lista(p.valor_inclui, "✅")] : []),
+          "",
+          `📌 Pagamento: via ${formasTexto(p)}`,
+          ...(p.vencimento_pagamento ? [`📅 Vencimento: ${data(p.vencimento_pagamento)}`] : []),
+        ],
     "",
     `✅ CONFIRMAÇÃO ${t.do.toUpperCase()}`,
     ev ? "Para organizarmos tudo com carinho, precisamos da sua confirmação." : "Para garantirmos a compra antecipada dos ingressos e a reserva dos lugares no ônibus, precisamos da sua confirmação.",
@@ -266,7 +270,7 @@ export function destinatarios(
         const s = statusDe(p.id);
         return s === "pago" || s === "isento";
       }
-      case "presentes": return p.presenca_ida;
+      case "presentes": return p.presenca_ida || p.resposta === "sim";
     }
   });
 }

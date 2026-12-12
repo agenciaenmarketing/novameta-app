@@ -5,10 +5,16 @@ export function indiceStatus(s: StatusPasseio): number {
   return FLUXO_PASSEIO.indexOf(s);
 }
 
-export function proximoStatus(s: StatusPasseio): StatusPasseio | null {
-  const i = indiceStatus(s);
-  if (i < 0 || i >= FLUXO_PASSEIO.length - 1) return null;
-  return FLUXO_PASSEIO[i + 1];
+/** Etapas do fluxo; evento gratuito não passa por "Em cobrança". */
+export function fluxo(gratuito?: boolean): StatusPasseio[] {
+  return gratuito ? FLUXO_PASSEIO.filter((s) => s !== "em_cobranca") : FLUXO_PASSEIO;
+}
+
+export function proximoStatus(s: StatusPasseio, gratuito?: boolean): StatusPasseio | null {
+  const f = fluxo(gratuito);
+  const i = f.indexOf(s);
+  if (i < 0 || i >= f.length - 1) return null;
+  return f[i + 1];
 }
 
 export function somenteLeitura(p: Pick<Passeio, "status">): boolean {
