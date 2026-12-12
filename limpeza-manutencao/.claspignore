@@ -1,0 +1,5 @@
+**/**
+!src/appsscript.json
+!src/server/**/*.js
+!src/client/**/*.html
+!src/emails/**/*.html

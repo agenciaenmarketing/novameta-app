@@ -1,0 +1,64 @@
+<style>
+  :root {
+    --nm-amarelo: #FAEA2B;
+    --nm-grafite: #2A2A2B;
+    --nm-off-white: #F7F7F6;
+    --nm-sucesso: #1E8E3E;
+    --nm-pendente: #E37400;
+    --nm-erro: #D93025;
+    --nm-info: #1A73E8;
+    --nm-fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: var(--nm-fonte);
+    background: var(--nm-off-white);
+    color: var(--nm-grafite);
+  }
+
+  .nm-topo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background: var(--nm-amarelo);
+    color: var(--nm-grafite);
+  }
+
+  .nm-topo img, .nm-topo svg { height: 40px; width: auto; }
+
+  .nm-topo h1 {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .nm-conteudo {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px 20px;
+  }
+
+  .nm-botao {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    padding: 0 20px;
+    font-size: 18px;
+    font-weight: 700;
+    border: none;
+    border-radius: 10px;
+    background: var(--nm-amarelo);
+    color: var(--nm-grafite);
+    cursor: pointer;
+  }
+
+  .nm-botao:focus-visible, a:focus-visible, button:focus-visible {
+    outline: 3px solid var(--nm-info);
+    outline-offset: 2px;
+  }
+</style>

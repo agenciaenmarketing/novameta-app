@@ -1,0 +1,4 @@
+project_id = "nova-meta-uniformes"
+
+[functions.admin-usuarios]
+verify_jwt = true

@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Paleta: amarelo #fff200, grafite #242021; secundárias #faa300, #7852bc, #ff357f (igual ao sistema de passeios) */
+    --background: 48 20% 97%;
+    --foreground: 345 6% 13%;
+    --card: 0 0% 100%;
+    --card-foreground: 345 6% 13%;
+    --primary: 345 6% 13%;
+    --primary-foreground: 57 100% 50%;
+    --secondary: 57 100% 50%;
+    --secondary-foreground: 345 6% 13%;
+    --muted: 48 14% 93%;
+    --muted-foreground: 345 4% 40%;
+    --accent: 57 100% 92%;
+    --accent-foreground: 345 6% 13%;
+    --destructive: 4 70% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 48 10% 86%;
+    --input: 48 8% 80%;
+    --ring: 262 43% 53%;
+    --radius: 0.65rem;
+    --serie-1: #242021;
+    --serie-2: #faa300;
+  }
+  .dark {
+    --background: 345 6% 9%;
+    --foreground: 48 20% 94%;
+    --card: 345 5% 13%;
+    --card-foreground: 48 20% 94%;
+    --primary: 57 100% 50%;
+    --primary-foreground: 345 6% 13%;
+    --secondary: 57 100% 50%;
+    --secondary-foreground: 345 6% 13%;
+    --muted: 345 5% 18%;
+    --muted-foreground: 48 6% 66%;
+    --accent: 57 40% 20%;
+    --accent-foreground: 48 20% 94%;
+    --destructive: 4 70% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 345 5% 24%;
+    --input: 345 5% 30%;
+    --ring: 262 50% 65%;
+    --serie-1: #fff200;
+    --serie-2: #faa300;
+    color-scheme: dark;
+  }
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 0.5; }
+}
+
+@layer components {
+  .tabela { @apply w-full text-sm; }
+  .tabela th { @apply text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground px-3 py-2.5 bg-muted/60 whitespace-nowrap; }
+  .tabela th.n, .tabela td.n { @apply text-right tabular-nums; }
+  .tabela th.c, .tabela td.c { @apply text-center; }
+  .tabela td { @apply px-3 py-2 border-t align-middle; }
+  .tabela tr:hover td { @apply bg-muted/30; }
+  .tabela tr.clicavel { @apply cursor-pointer; }
+  .tabela tr.apagada td { @apply opacity-50; }
+  .sub { @apply block text-xs text-muted-foreground font-normal; }
+  .numtag { @apply font-mono text-xs font-semibold tabular-nums; }
+  .seg { @apply inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1; }
+  .seg > button { @apply rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors; }
+  .seg > button[data-on="true"] { @apply bg-card text-foreground shadow-sm; }
+  .seg.sm > button { @apply px-2 py-1 text-xs; }
+}
+
+.area-impressao { display: none; }
+@media print {
+  @page { margin: 0; }
+  body.imprimindo > *:not(.area-impressao) { display: none !important; }
+  html, body.imprimindo { background: #fff !important; }
+  body.imprimindo .area-impressao { display: block !important; }
+  .no-print { display: none !important; }
+}

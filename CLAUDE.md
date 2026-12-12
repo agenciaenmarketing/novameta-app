@@ -11,9 +11,9 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 | Pasta | BU | Situação |
 |---|---|---|
 | `/` (index.html) | Portal: escolha da BU | pronto (estático) |
-| `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 pronto, em modo demonstração; falta backend |
+| `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 pronto, em modo demonstração; falta backend. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
 | `passeios/` | Passeios e eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | código trazido (React + Vite + TS, Supabase); ainda no ar no Vercel; falta migrar para API PHP + MySQL |
-| `limpeza-manutencao/` | Limpeza e manutenção | planejado |
+| `limpeza-manutencao/` | Higienização, checklist por QR Code, estoque de limpeza e compras | Fase 0 (fundação) em Google Apps Script + Sheets; migrar para API PHP + MySQL |
 | `cantina/` | Cantina | planejado |
 | `cursos/` | Cursos extras | planejado |
 
@@ -64,6 +64,10 @@ SophiA (ERP escolar), Layers (app dos pais; comunicados via copiar e colar), Cre
 2. **Uniforme:** trocar o modo demonstração pela API e publicar em `/uniforme`.
 3. **Passeios:** trazer o código para `passeios/`, migrar os dados do Supabase para o MySQL e publicar em `/passeios`.
 4. Próximas BUs: limpeza e manutenção, cantina, cursos.
+
+## Origem do código
+
+Em 12/12/2026 todo o código do repositório antigo `agenciaenmarketing/colegionovameta-limpeza` foi trazido para cá: `passeios/` (app em produção no Vercel + Supabase), `limpeza-manutencao/` (Apps Script, Fase 0) e `uniforme/versao-vite-supabase/` (versão React do Uniforme). A partir daqui, todo trabalho acontece só neste repositório.
 
 ## Pendências abertas
 
