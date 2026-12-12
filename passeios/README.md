@@ -1,6 +1,6 @@
-# BU Passeios
+# BU Passeios — Nova Meta Eventos
 
-Controle de passeios e eventos do Colégio Nova Meta: adesão por aluno, cobrança e pagamento, precificação, fechamento financeiro, comunicado oficial com régua de lembretes e avaliação por sala.
+**Nova Meta Eventos**: passeios, festas, eventos pedagógicos, formaturas e cursos (ex.: curso de férias) do Colégio Nova Meta: adesão por aluno, cobrança e pagamento, precificação, fechamento financeiro, comunicado oficial com régua de lembretes e avaliação por sala.
 
 ## Situação
 - **Código trazido** da sessão anterior do Claude Code (repositório `colegionovameta-limpeza`, pasta `passeios/`) em 12/12/2026. Hoje roda no Vercel + Supabase (passeios-nova-meta.vercel.app).
@@ -13,6 +13,17 @@ Controle de passeios e eventos do Colégio Nova Meta: adesão por aluno, cobran�
 - [ ] Trocar Supabase (auth e banco) pela API PHP + MySQL da base comum (`apiBackend.ts`); as regras de `supabase/migrations` (RLS, guardas, histórico, auditoria) passam para a API.
 - [ ] Usar alunos e turmas da base comum, sem tabela própria.
 - [ ] Build com `base: "/passeios/"` e publicar em `/passeios`; desligar Vercel e Supabase.
+
+## Atualização de 12/12/2026 (antes da migração)
+- Nome: **Nova Meta Eventos**. Categoria fixa (Passeio, Festa, Evento pedagógico, Formatura, Curso) + etiquetas livres; filtros por ano, categoria e etiqueta na lista de eventos.
+- **Planos** (tabela `planos`): a família responde Sim e escolhe um plano (ex.: semanal/quinzenal/mensal). Cada plano tem preço próprio; a cobrança usa o preço do plano. A importação da Layers entende "Semanal", "Sim - Mensal" etc.
+- **Precificação**: custo "por aluno por dia", itens sugeridos por categoria, preço por plano (custo direto + rateio por aluno-dia), cenários pessimista/realista/otimista lado a lado e explicação do cálculo.
+- **Listas e PDFs** (botão no topo do evento): ficha de respostas por turma (resposta, plano, data, por onde respondeu, pago/não pago), lista de presença (uma série por página) e planilha. O "embarque geral" saiu.
+- **Comunicados**: o evento já nasce com o comunicado oficial e a régua; régua nova com 3 e 1 dia antes do prazo (pendentes) e 3 dias antes do vencimento.
+- **Fechamento**: ao fechar pela aba Fechamento, baixa o relatório geral (financeiro, adesão e adesão por plano).
+- **Relatórios**: aba por evento e DRE do ano (por mês, categoria ou evento), com Excel e PDF; DRE oficial a partir de 2027.
+- **Design 2027**: papel, cosmos, amarelo, Fraunces + Poppins, tema claro/escuro.
+- Banco: rodar `supabase/migrations/20261212000001_categorias_planos.sql` no SQL Editor do Supabase (pode rodar mais de uma vez).
 
 ## Arquivos
 - `ESPECIFICACAO.md` — especificação funcional original.
@@ -78,7 +89,7 @@ supabase/         migrations, seed.sql (gerado), edge functions, testes de RLS
 npm test                       # regras de negócio (Vitest)
 npm run seed:sql               # regenera supabase/seed.sql a partir de src/data/seed.ts
 # RLS num Postgres local:
-psql -d teste -f supabase/tests/auth_stub.sql -f supabase/migrations/20261008000001_schema.sql \
+psql -d teste -f supabase/tests/auth_stub.sql $(ls supabase/migrations/*.sql | sed 's/^/-f /') \
      -f supabase/seed.sql -f supabase/tests/rls_test.sql
 ```
 

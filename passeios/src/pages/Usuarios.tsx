@@ -187,7 +187,7 @@ export default function Usuarios() {
                 </Select>
               </Campo>
               {convite.papel === "professor" && (
-                <Campo rotulo="Turmas do(a) professor(a)" ajuda="Ele(a) só verá o modo presença dos passeios e eventos dessas turmas.">
+                <Campo rotulo="Turmas do(a) professor(a)" ajuda="Ele(a) só verá o modo presença dos eventos dessas turmas.">
                   <EscolherTurmas turmas={dados?.turmas ?? []} sel={convite.turmas} onChange={(t) => setConvite({ ...convite, turmas: t })} />
                 </Campo>
               )}

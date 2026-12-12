@@ -96,7 +96,7 @@ function InicioEquipe() {
 
   return (
     <>
-      <Cabecalho titulo={`Olá, ${primeiroNome}!`} descricao={`Hoje é ${data(hoje)}. Veja os disparos do dia e o andamento dos passeios e eventos.`} />
+      <Cabecalho titulo={`Olá, ${primeiroNome}!`} descricao={`Hoje é ${data(hoje)}. Veja os disparos do dia e o andamento dos eventos.`} />
 
       <Card className="mb-4 border-marca-amarelo">
         <CardHeader><CardTitle className="flex items-center gap-2"><CalendarClock className="h-4 w-4" /> Disparos de hoje ({disparos.length})</CardTitle></CardHeader>

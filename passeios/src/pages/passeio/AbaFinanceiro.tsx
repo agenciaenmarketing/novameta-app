@@ -189,7 +189,7 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
                     {!leitura && <td><Checkbox checked={sel.has(pt.id)} onChange={(v) => { const n = new Set(sel); v ? n.add(pt.id) : n.delete(pt.id); setSel(n); }} aria-label={`Selecionar ${a?.nome}`} /></td>}
                     <td>
                       <div className="font-medium">{a?.nome}</div>
-                      <div className="text-xs text-muted-foreground">{a?.responsavel}</div>
+                      <div className="text-xs text-muted-foreground">{a?.responsavel}{x.planoDe(pt) && <> · <strong>{x.planoDe(pt)}</strong></>}</div>
                     </td>
                     <td className="hidden sm:table-cell">{x.turmaNome.get(pt.turma_id ?? "")}</td>
                     <td>

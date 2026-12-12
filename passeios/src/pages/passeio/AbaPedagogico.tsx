@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { FileDown, FileSpreadsheet, History, MessageSquareText, Plus, Printer, School, Trash2, UserPlus } from "lucide-react";
+import { FileSpreadsheet, History, MessageSquareText, Plus, School, Trash2, UserPlus } from "lucide-react";
+import { ListasPdf } from "./ListasPdf";
 import { toast } from "sonner";
 import { db, mudou } from "@/data";
 import type { PasseioQ } from "@/hooks/usePasseio";
@@ -8,7 +9,6 @@ import { CANAIS_RESPOSTA, MOTIVOS_NAO, SEGMENTOS } from "@/lib/rotulos";
 import { somenteLeitura } from "@/lib/passeio";
 import { data } from "@/lib/format";
 import { normalizar, cn } from "@/lib/utils";
-import { pdfEmbarque, pdfListaSala, type LinhaLista } from "@/lib/pdf";
 import { Busca, useConfirmar, Vazio } from "@/components/comum";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,6 @@ import { ImportarRespostas } from "./ImportarRespostas";
 import { termos } from "@/lib/termos";
 import { HistoricoDialog, ORIGENS } from "@/components/HistoricoDialog";
 
-type FiltroLista = "confirmados_pagos" | "todos_sim";
 
 
 export function AbaPedagogico({ q }: { q: PasseioQ }) {
@@ -40,7 +39,6 @@ export function AbaPedagogico({ q }: { q: PasseioQ }) {
   const [salas, setSalas] = useState(false);
   const [importar, setImportar] = useState(false);
   const [motivoDe, setMotivoDe] = useState<Participacao | null>(null);
-  const [filtroLista, setFiltroLista] = useState<FiltroLista>("confirmados_pagos");
   // Alteração manual: sempre informar por onde a família avisou (não fica salvo entre acessos).
   const [canal, setCanal] = useState<CanalResposta | null>(null);
   const [historicoDe, setHistoricoDe] = useState<Participacao | null>(null);
@@ -98,28 +96,6 @@ export function AbaPedagogico({ q }: { q: PasseioQ }) {
     }
   };
 
-  const filtrarParaLista = (pts: Participacao[]) =>
-    pts.filter((pt) => pt.resposta === "sim" && (filtroLista === "todos_sim" || x.pago(pt.id)));
-  const rotuloFiltro = filtroLista === "todos_sim" ? "Todos os confirmados" : "Confirmados e pagos";
-  const paraLinha = (pt: Participacao): LinhaLista => ({
-    aluno: d.alunos.get(pt.aluno_id)?.nome ?? "",
-    turma: x.turmaNome.get(pt.turma_id ?? "") ?? "Sem série",
-    observacoes: pt.observacoes,
-  });
-  const ordenarNome = (a: LinhaLista, b: LinhaLista) => a.aluno.localeCompare(b.aluno, "pt-BR");
-
-  const imprimirSala = (turmaId: string) => {
-    const t = d.todasTurmas.find((tt) => tt.id === turmaId);
-    const ls = filtrarParaLista(d.participacoes.filter((pt) => pt.turma_id === turmaId)).map(paraLinha).sort(ordenarNome);
-    if (!ls.length) return toast.info("Nenhum aluno nesse filtro.");
-    pdfListaSala(p, t?.nome ?? "", t?.professor ?? null, ls, rotuloFiltro);
-  };
-  const imprimirEmbarque = () => {
-    const ls = filtrarParaLista(d.participacoes).map(paraLinha);
-    if (!ls.length) return toast.info("Nenhum aluno nesse filtro.");
-    pdfEmbarque(p, ls, rotuloFiltro);
-  };
-
   const todosSel = linhas.length > 0 && linhas.every((l) => sel.has(l.id));
   const grupos = useMemo(() => {
     const g = new Map<string, Participacao[]>();
@@ -167,6 +143,7 @@ export function AbaPedagogico({ q }: { q: PasseioQ }) {
           </Select>
           {!leitura && (
             <div className="flex flex-wrap gap-2 sm:ml-auto">
+              <ListasPdf q={q} variante="outline" pequeno={false} />
               <Button variant="outline" onClick={() => setSalas(true)}><School /> Séries {t.do}</Button>
               <Button variant="outline" onClick={() => setAvulso(true)}><UserPlus /> Aluno avulso</Button>
             </div>
@@ -189,21 +166,6 @@ export function AbaPedagogico({ q }: { q: PasseioQ }) {
             {!canal && <span className="text-xs text-erro">escolha antes de marcar Sim/Não</span>}
           </div>
         )}
-      </Card>
-
-      <Card className="p-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <span className="flex items-center gap-2 text-sm font-medium"><Printer className="h-4 w-4" /> Listas em PDF</span>
-          <Select className="h-9 sm:w-52" value={filtroLista} onChange={(e) => setFiltroLista(e.target.value as FiltroLista)} aria-label="Quem entra na lista">
-            <option value="confirmados_pagos">Confirmados e pagos</option>
-            <option value="todos_sim">Todos os confirmados</option>
-          </Select>
-          <Select className="h-9 sm:w-44" value="" onChange={(e) => { if (e.target.value) imprimirSala(e.target.value); e.target.value = ""; }} aria-label="Lista de uma série">
-            <option value="">Lista de uma série…</option>
-            {turmasComAlunos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-          </Select>
-          <Button size="sm" variant="marca" onClick={imprimirEmbarque}><FileDown /> Embarque geral (uma série por página)</Button>
-        </div>
       </Card>
 
       {sel.size > 0 && !leitura && (
@@ -264,7 +226,16 @@ export function AbaPedagogico({ q }: { q: PasseioQ }) {
                           <div className="text-xs text-muted-foreground">{a?.responsavel ?? ""}{pt.avulso && " · avulso"}</div>
                         </td>
                         <td>
-                          <ToggleResposta valor={pt.resposta} desabilitado={leitura} onChange={(r) => responder([pt.id], r)} />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <ToggleResposta valor={pt.resposta} desabilitado={leitura} onChange={(r) => responder([pt.id], r)} />
+                            {pt.resposta === "sim" && d.planos.length > 0 && (
+                              <Select className={cn("h-8 w-auto text-xs", !pt.plano_id && "border-alerta text-alerta")} value={pt.plano_id ?? ""} disabled={leitura} aria-label="Plano escolhido"
+                                onChange={(e) => atualizar([pt.id], { plano_id: e.target.value || null })}>
+                                <option value="">Escolher plano…</option>
+                                {d.planos.map((pl) => <option key={pl.id} value={pl.id}>{pl.nome}{pl.valor != null ? ` · R$ ${Number(pl.valor).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : ""}</option>)}
+                              </Select>
+                            )}
+                          </div>
                           {pt.resposta !== "pendente" && (
                             <div className="mt-1 text-[11px] leading-tight text-muted-foreground">
                               {data(pt.respondido_em)}

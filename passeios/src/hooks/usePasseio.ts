@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { db, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
-import type { Aluno, Cobranca, Comunicado, CustoPasseio, ParametrosPrecificacao, Participacao, Passeio, Turma } from "@/lib/types";
+import type { Aluno, Cobranca, Comunicado, CustoPasseio, ParametrosPrecificacao, Participacao, Passeio, Plano, Turma } from "@/lib/types";
 import { statusCobrancaEfetivo } from "@/lib/cobranca";
 import type { StatusVisivel } from "@/lib/comunicados";
 import { PARAMETROS_PADRAO } from "@/lib/precificacao";
@@ -18,6 +18,7 @@ export interface DadosPasseio {
   custos: CustoPasseio[]; // só Direção
   parametros: ParametrosPrecificacao | null; // só Direção
   comunicados: Comunicado[];
+  planos: Plano[]; // opções de resposta Sim (ex.: semanal/mensal)
   usuarios: Map<string, string>; // id → nome (para "registrado por")
 }
 
@@ -28,13 +29,14 @@ export function usePasseio(id: string | undefined) {
     const [ps] = await Promise.all([db.select("passeios", { id })]);
     const passeio = ps[0];
     if (!passeio) return null;
-    const [pts, todasTurmas, todosAlunos, participacoes, comunicados, perfis] = await Promise.all([
+    const [pts, todasTurmas, todosAlunos, participacoes, comunicados, perfis, planos] = await Promise.all([
       db.select("passeio_turmas", { passeio_id: id }),
       db.select("turmas"),
       db.select("alunos"),
       db.select("participacoes", { passeio_id: id }),
       db.select("comunicados", { passeio_id: id }),
       db.select("profiles").catch(() => []),
+      db.select("planos", { passeio_id: id }).catch(() => []),
     ]);
     const cobrancas = pode.financeiroCompleto ? await db.select("cobrancas", { passeio_id: id }) : [];
     const pagos = pode.financeiroCompleto ? [] : await db.statusPagamento(id);
@@ -53,6 +55,7 @@ export function usePasseio(id: string | undefined) {
       custos,
       parametros: params,
       comunicados: comunicados.sort((a, b) => a.ordem - b.ordem),
+      planos: planos.sort((a, b) => a.ordem - b.ordem),
       usuarios: new Map(perfis.map((u) => [u.id, u.nome])),
     };
   }, [id, pode.financeiroCompleto, pode.direcao]);
@@ -72,7 +75,10 @@ export function usePasseio(id: string | undefined) {
       return s === "pago" || s === "isento";
     };
     const parametros: ParametrosPrecificacao = d.parametros ?? { passeio_id: d.passeio.id, ...PARAMETROS_PADRAO };
-    return { cobPorPart, turmaNome, statusDe, pago, parametros };
+    const planoPorId = new Map(d.planos.map((x) => [x.id, x]));
+    /** Nome do plano escolhido (ou "" quando não há planos). */
+    const planoDe = (part: Participacao) => (part.plano_id ? planoPorId.get(part.plano_id)?.nome ?? "" : "");
+    return { cobPorPart, turmaNome, statusDe, pago, parametros, planoPorId, planoDe };
   }, [q.dados, pode.financeiroCompleto]);
 
   return { ...q, derivados };

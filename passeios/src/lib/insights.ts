@@ -66,7 +66,7 @@ export function insightsDirecao(c: ContextoInsights): string {
   }
   if (c.projecao.simProjetado < c.minimoAlunos) out.push(`- ⚠️ Projeção abaixo do mínimo de ${c.minimoAlunos} alunos definido.`);
   const recusaValor = g.nao ? (g.motivos.valor / g.nao) * 100 : 0;
-  if (recusaValor >= 30) out.push(`- ${pct(recusaValor, 0)} das recusas por **valor** — alerta para a precificação dos próximos passeios e eventos.`);
+  if (recusaValor >= 30) out.push(`- ${pct(recusaValor, 0)} das recusas por **valor** — alerta para a precificação dos próximos eventos.`);
   const criticas = c.salas.filter((s) => s.adesao < c.meta - 15);
   if (criticas.length) out.push(`- Salas críticas: ${criticas.map((s) => `${s.turma} (${pct(s.adesao, 0)})`).join(", ")}.`);
   return out.join("\n");

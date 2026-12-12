@@ -37,11 +37,11 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-marca-grafite p-4">
+    <div className="flex min-h-screen items-center justify-center bg-lateral p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
           <Logo className="h-20" />
-          <CardTitle className="text-xl">Controle de Passeios e Eventos</CardTitle>
+          <CardTitle className="font-display text-2xl">Nova Meta Eventos</CardTitle>
           <CardDescription>Colégio Nova Meta</CardDescription>
         </CardHeader>
         <CardContent>

@@ -26,7 +26,7 @@ function contextoIA(p: Passeio) {
   return {
     canal: "agenda digital da escola (Layers)",
     estilo: "persuasivo e voltado para venda, caloroso, com emojis nos títulos das seções (📅 🚌 🎒 🍽️ 👕 🚫 💰 ✅), frases curtas, destacando a experiência e o valor; manter todas as informações práticas do modelo_base",
-    tipo: p.tipo === "evento" ? "evento" : "passeio",
+    tipo: termos(p.tipo).nome,
     chamada: p.chamada, nao_permitido: p.nao_permitido, avisos: p.avisos,
     nome: p.nome, destino: p.destino, objetivo: p.objetivo, data: data(p.data), saida: hora(p.hora_saida), retorno: hora(p.hora_retorno),
     programacao: p.programacao, embarque: p.local_embarque, valor: moeda(p.valor_final), valor_inclui: p.valor_inclui,

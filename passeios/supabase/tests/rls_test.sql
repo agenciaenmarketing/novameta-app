@@ -26,7 +26,7 @@ select pg_temp.esperar((select count(*) from user_roles where role = 'direcao') 
 select pg_temp.como('aaaaaaaa-0000-4000-8000-000000000001');
 select pg_temp.esperar((select count(*) from cobrancas) = 0, 'coordenação não lê cobranças');
 select pg_temp.esperar((select count(*) from custos_passeio) = 0, 'coordenação não lê custos');
-select pg_temp.esperar((select count(*) from participacoes) = 120, 'coordenação lê todas as participações');
+select pg_temp.esperar((select count(*) from participacoes) = 160, 'coordenação lê todas as participações');
 select pg_temp.esperar((select count(*) from status_pagamento('30000000-0000-4000-8000-000000000040')) > 0, 'coordenação vê pago/não pago via RPC');
 do $$ begin
   update passeios set valor_final = 1 where id = '30000000-0000-4000-8000-000000000040';
@@ -73,7 +73,7 @@ select pg_temp.esperar((select count(*) from custos_passeio) > 0, 'direção lê
 update passeios set status = 'realizado' where id = '30000000-0000-4000-8000-000000000041';
 select pg_temp.esperar((select fechado_em is null from passeios where id = '30000000-0000-4000-8000-000000000041'), 'direção reabre passeio');
 select pg_temp.esperar((select count(*) from audit_log where usuario_id is not null) > 0, 'auditoria registra autor');
-select pg_temp.esperar((select count(*) from resumo_passeios()) = 2, 'resumo de passeios para direção');
+select pg_temp.esperar((select count(*) from resumo_passeios()) = 3, 'resumo de passeios para direção');
 reset role;
 select pg_temp.como('aaaaaaaa-0000-4000-8000-000000000001');
 select pg_temp.esperar((select count(*) from audit_log) = 0, 'coordenação não lê auditoria');
@@ -126,4 +126,33 @@ select pg_temp.como('aaaaaaaa-0000-4000-8000-000000000003');
 update passeios set status = 'fechado' where id = '30000000-0000-4000-8000-000000000041';
 delete from passeios where id = '30000000-0000-4000-8000-000000000041';
 select pg_temp.esperar((select count(*) from participacoes where passeio_id = '30000000-0000-4000-8000-000000000041') = 0, 'direção exclui passeio fechado com tudo');
+reset role;
+
+-- Planos (curso de férias)
+select pg_temp.como('aaaaaaaa-0000-4000-8000-000000000001');
+select pg_temp.esperar((select count(*) from planos where passeio_id = '30000000-0000-4000-8000-000000000042') = 3, 'coordenação vê os planos');
+do $$ begin
+  update planos set valor = 1 where id = '80000000-0000-4000-8000-000000000043';
+  raise exception 'FALHOU: coordenação alterou preço do plano';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if; raise notice 'ok: coordenação não altera preço do plano (%)', sqlerrm;
+end $$;
+-- Pendente responde Sim com plano Mensal → cobrança com o preço do plano
+update participacoes set resposta = 'sim', canal_resposta = 'telefone', plano_id = '80000000-0000-4000-8000-000000000045'
+  where id = (select id from participacoes where passeio_id = '30000000-0000-4000-8000-000000000042' and resposta = 'pendente' order by id limit 1);
+reset role;
+select pg_temp.esperar((select c.valor from cobrancas c join participacoes p on p.id = c.participacao_id where p.plano_id = '80000000-0000-4000-8000-000000000045' and p.canal_resposta = 'telefone' and p.passeio_id = '30000000-0000-4000-8000-000000000042') = 1500, 'Sim + plano cria cobrança com preço do plano');
+select pg_temp.como('aaaaaaaa-0000-4000-8000-000000000001');
+-- Troca para Semanal → cobrança não emitida acompanha
+update participacoes set plano_id = '80000000-0000-4000-8000-000000000043'
+  where passeio_id = '30000000-0000-4000-8000-000000000042' and canal_resposta = 'telefone' and plano_id = '80000000-0000-4000-8000-000000000045';
+-- Não limpa o plano
+update participacoes set resposta = 'nao' where passeio_id = '30000000-0000-4000-8000-000000000042' and resposta = 'sim' and canal_resposta = 'whatsapp' and plano_id is not null;
+reset role;
+select pg_temp.esperar((select c.valor from cobrancas c join participacoes p on p.id = c.participacao_id where p.canal_resposta = 'telefone' and p.passeio_id = '30000000-0000-4000-8000-000000000042' and p.plano_id = '80000000-0000-4000-8000-000000000043') = 450, 'troca de plano atualiza cobrança não emitida');
+select pg_temp.esperar((select count(*) from participacoes where resposta <> 'sim' and plano_id is not null) = 0, 'plano só fica em quem respondeu Sim');
+select pg_temp.como('aaaaaaaa-0000-4000-8000-000000000003');
+update planos set valor = 470 where id = '80000000-0000-4000-8000-000000000043';
+select pg_temp.esperar((select valor from planos where id = '80000000-0000-4000-8000-000000000043') = 470, 'direção define preço do plano');
+select pg_temp.esperar((select count(*) from passeios where tags <> '{}') >= 1, 'etiquetas gravadas');
 reset role;

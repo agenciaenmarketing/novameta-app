@@ -8,7 +8,7 @@ import { hojeISO, somarDias } from "@/lib/format";
 import { uid } from "@/lib/utils";
 import { PARAMETROS_PADRAO } from "@/lib/precificacao";
 
-const CHAVE = "novameta-passeios-demo-v5";
+const CHAVE = "novameta-passeios-demo-v6";
 const CHAVE_USUARIO = "novameta-passeios-demo-usuario";
 
 type Banco = { [K in NomeTabela]: Tabelas[K][] };
@@ -114,6 +114,7 @@ export function criarLocalBackend(): Backend {
         return op === "update" && tem("financeiro") && ["sim", "emitidos_nao_pagos", "vencidos"].includes(antes?.publico);
       case "profiles": return dir() || (op === "update" && antes?.id === usuarioId);
       case "user_roles": case "configuracoes": return dir();
+      case "planos": return coordOuDir();
       case "audit_log": case "historico": return false;
     }
   }
@@ -134,7 +135,7 @@ export function criarLocalBackend(): Backend {
 
   // ---------- Triggers ----------
   function antesGravar(t: NomeTabela, op: "insert" | "update" | "delete", novo: any, antigo: any) {
-    const filhoDePasseio = ["participacoes", "cobrancas", "custos_passeio", "parametros_precificacao", "comunicados", "passeio_turmas"];
+    const filhoDePasseio = ["participacoes", "cobrancas", "custos_passeio", "parametros_precificacao", "comunicados", "passeio_turmas", "planos"];
     if (filhoDePasseio.includes(t)) {
       const pid = (novo ?? antigo).passeio_id;
       if (!passeioEditavel(pid)) negar("Passeio fechado: somente leitura.");
@@ -171,7 +172,11 @@ export function criarLocalBackend(): Backend {
       if (n.resposta !== "nao") { n.motivo_nao = null; n.motivo_obs = n.resposta === "sim" ? null : n.motivo_obs; }
       if (n.resposta === "pendente") { n.canal_resposta = null; n.respondido_por = null; }
       n.autorizacao = n.resposta === "sim"; // responder "Sim" já vale como autorização
+      if (n.resposta !== "sim") n.plano_id = null;
       if ((n.presenca_ida || n.presenca_volta) && !n.checkin_em) n.checkin_em = new Date().toISOString();
+    }
+    if (t === "planos" && op !== "delete" && !dir() && (op === "insert" ? novo.valor != null : novo.valor !== antigo.valor)) {
+      negar("Só a Direção define o preço dos planos.");
     }
     if (t === "comunicados" && op === "update") {
       if (novo.status === "aprovado" && antigo.status !== "aprovado" && !dir()) negar("Só a Direção aprova comunicados.");
@@ -207,10 +212,22 @@ export function criarLocalBackend(): Backend {
   }
 
   function depoisGravar(t: NomeTabela, novo: any) {
-    if (t === "participacoes" && novo?.resposta === "sim" && !banco.cobrancas.some((c) => c.participacao_id === novo.id)) {
-      const p = banco.passeios.find((x) => x.id === novo.passeio_id);
+    if (t !== "participacoes" || novo?.resposta !== "sim") return;
+    const p = banco.passeios.find((x) => x.id === novo.passeio_id);
+    const valor = banco.planos.find((x) => x.id === novo.plano_id)?.valor ?? p?.valor_final ?? null;
+    const existente = banco.cobrancas.find((c) => c.participacao_id === novo.id);
+    if (existente) {
+      // Troca de plano: atualiza a cobrança ainda não emitida.
+      if (existente.status === "nao_emitido" && valor != null && existente.valor !== valor) {
+        const nova = { ...existente, valor };
+        banco.cobrancas[banco.cobrancas.indexOf(existente)] = nova;
+        auditar("cobrancas", "update", existente, nova);
+      }
+      return;
+    }
+    {
       const c: Cobranca = {
-        id: uid(), participacao_id: novo.id, passeio_id: novo.passeio_id, forma: null, valor: p?.valor_final ?? null, parcelas: 1,
+        id: uid(), participacao_id: novo.id, passeio_id: novo.passeio_id, forma: null, valor, parcelas: 1,
         emitido_em: null, vencimento: p?.vencimento_pagamento ?? null, status: "nao_emitido", pago_em: null, valor_pago: null, taxa_real: null, observacoes: null,
         canal_informacao: null, registrado_por: null, origem: null,
       };
@@ -220,11 +237,12 @@ export function criarLocalBackend(): Backend {
   }
 
   const defaults: Partial<Record<NomeTabela, () => Record<string, unknown>>> = {
-    participacoes: () => ({ registrado_por: null, origem_resposta: null, canal_resposta: null, respondido_por: null, resposta: "pendente", motivo_nao: null, motivo_obs: null, respondido_em: null, autorizacao: false, observacoes: null, presenca_ida: false, presenca_volta: false, checkin_em: null, avulso: false }),
+    participacoes: () => ({ plano_id: null, registrado_por: null, origem_resposta: null, canal_resposta: null, respondido_por: null, resposta: "pendente", motivo_nao: null, motivo_obs: null, respondido_em: null, autorizacao: false, observacoes: null, presenca_ida: false, presenca_volta: false, checkin_em: null, avulso: false }),
     cobrancas: () => ({ canal_informacao: null, registrado_por: null, origem: null, forma: null, valor: null, parcelas: 1, emitido_em: null, vencimento: null, status: "nao_emitido", pago_em: null, valor_pago: null, taxa_real: null, observacoes: null }),
     alunos: () => ({ ativo: true, responsavel: null, telefone: null, email: null, updated_at: new Date().toISOString() }),
     turmas: () => ({ ativo: true, professor: null, ano_letivo: new Date().getFullYear() }),
-    passeios: () => ({ tipo: "passeio", chamada: null, nao_permitido: null, avisos: null, programacao: null, valor_inclui: null, politica_cancelamento: null, status: "rascunho", valor_final: null, aprendizados: null, fechado_em: null, formas_pagamento: ["pix", "boleto"], parcelas_max: 1, lanche_incluso: false, meta_adesao: 80, minimo_alunos: 0, created_at: new Date().toISOString() }),
+    planos: () => ({ descricao: null, dias: 1, valor: null, mix_pct: 0, ordem: 0 }),
+    passeios: () => ({ tags: [], tipo: "passeio", chamada: null, nao_permitido: null, avisos: null, programacao: null, valor_inclui: null, politica_cancelamento: null, status: "rascunho", valor_final: null, aprendizados: null, fechado_em: null, formas_pagamento: ["pix", "boleto"], parcelas_max: 1, lanche_incluso: false, meta_adesao: 80, minimo_alunos: 0, created_at: new Date().toISOString() }),
     parametros_precificacao: () => ({ ...PARAMETROS_PADRAO, preco_escolhido: null, justificativa: null }),
     comunicados: () => ({ status: "rascunho", ordem: 0, texto: "", aprovado_por: null, aprovado_em: null, enviado_por: null, enviado_em: null, publico: "todos", data_prevista: null }),
     custos_passeio: () => ({ descricao: null, capacidade: null, quantidade_realizada: null, valor_realizado: null, comprovante_url: null, valor_previsto: 0 }),
@@ -259,7 +277,7 @@ export function criarLocalBackend(): Backend {
     tab[tab.indexOf(atual)] = novo;
     historico(t, novo, atual);
     auditar(t, "update", atual, novo);
-    if (t === "participacoes" && (atual as any).resposta !== novo.resposta) depoisGravar(t, novo);
+    if (t === "participacoes" && ((atual as any).resposta !== novo.resposta || (atual as any).plano_id !== novo.plano_id)) depoisGravar(t, novo);
     return novo;
   }
 
@@ -319,9 +337,10 @@ export function criarLocalBackend(): Backend {
           tab.splice(tab.indexOf(a), 1);
           auditar(t, "delete", a, null);
           // cascatas principais
+          if (t === "planos") banco.participacoes = banco.participacoes.map((x) => (x.plano_id === a.id ? { ...x, plano_id: null } : x));
           if (t === "participacoes") banco.cobrancas = banco.cobrancas.filter((c) => c.participacao_id !== a.id);
           if (t === "passeios") {
-            for (const filho of ["participacoes", "cobrancas", "custos_passeio", "parametros_precificacao", "comunicados", "passeio_turmas", "historico"] as NomeTabela[]) {
+            for (const filho of ["participacoes", "cobrancas", "custos_passeio", "parametros_precificacao", "comunicados", "passeio_turmas", "historico", "planos"] as NomeTabela[]) {
               (banco as any)[filho] = (banco[filho] as any[]).filter((x) => x.passeio_id !== a.id);
             }
           }

@@ -1,14 +1,14 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { BarChart3, Calculator, ClipboardList, Download, FileCheck2, Info, Lock, Megaphone, Pencil, Smartphone, Trash2, Wallet } from "lucide-react";
+import { BarChart3, Calculator, ClipboardList, FileCheck2, Info, Lock, Megaphone, Pencil, Smartphone, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import { usePasseio } from "@/hooks/usePasseio";
-import { CANAIS_RESPOSTA, FLUXO_PASSEIO, MOTIVOS_NAO, RESPOSTAS, STATUS_COBRANCA, STATUS_PASSEIO } from "@/lib/rotulos";
+import { FLUXO_PASSEIO, STATUS_PASSEIO } from "@/lib/rotulos";
 import { podeTransicionar, proximoStatus, somenteLeitura } from "@/lib/passeio";
 import { data } from "@/lib/format";
-import { termos } from "@/lib/termos";
-import { exportar, nomeArquivo } from "@/lib/exportar";
+import { termos, TIPOS_ATIVIDADE } from "@/lib/termos";
+import { categoria } from "./Passeios";
 import type { StatusPasseio } from "@/lib/types";
 import { Carregando, Erro, useConfirmar } from "@/components/comum";
 import { BadgeStatus, BarraStatus } from "@/components/StatusPasseio";
@@ -22,6 +22,7 @@ import { AbaPrecificacao } from "./passeio/AbaPrecificacao";
 import { AbaFechamento } from "./passeio/AbaFechamento";
 import { AbaComunicados } from "./passeio/AbaComunicados";
 import { AbaAvaliacao } from "./passeio/AbaAvaliacao";
+import { ListasPdf } from "./passeio/ListasPdf";
 
 export default function PasseioDetalhe() {
   const { id } = useParams();
@@ -48,7 +49,7 @@ export default function PasseioDetalhe() {
     if (!chk.ok) return toast.error(chk.motivo ?? "Sem permissão.");
     const irreversivel = para === "fechado" || para === "cancelado";
     const ok = await confirmar(`Mudar status para "${STATUS_PASSEIO[para]}"?`, {
-      descricao: para === "fechado" ? `${t.O} ficará somente leitura. Só a Direção pode reabrir.` : para === "cancelado" ? `${t.O} será cancelado e ficará somente leitura.` : undefined,
+      descricao: para === "fechado" ? `${t.O} ficará somente leitura. Só a Direção pode reabrir. Dica: feche pela aba Fechamento para lançar os custos realizados e baixar o relatório geral.` : para === "cancelado" ? `${t.O} será cancelado e ficará somente leitura.` : undefined,
       perigo: irreversivel,
       acao: "Confirmar",
     });
@@ -57,6 +58,7 @@ export default function PasseioDetalhe() {
       await db.update("passeios", { id: p.id }, { status: para });
       toast.success(`Status: ${STATUS_PASSEIO[para]}`);
       mudou();
+      if (para === "fechado" && pode.direcao) trocarAba("fechamento");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -79,36 +81,6 @@ export default function PasseioDetalhe() {
     }
   };
 
-  const exportarLista = (formato: "xlsx" | "csv") => {
-    const linhas = d.participacoes
-      .map((x) => {
-        const a = d.alunos.get(x.aluno_id);
-        const base: Record<string, string> = {
-          Turma: q.derivados!.turmaNome.get(x.turma_id ?? "") ?? "",
-          Matrícula: a?.matricula ?? "",
-          Aluno: a?.nome ?? "",
-          Responsável: a?.responsavel ?? "",
-          Telefone: a?.telefone ?? "",
-          Resposta: RESPOSTAS[x.resposta],
-          "Data da resposta": x.respondido_em ? data(x.respondido_em) : "",
-          "Canal da resposta": x.canal_resposta ? CANAIS_RESPOSTA[x.canal_resposta] : "",
-          "Respondido por": x.respondido_por ?? "",
-          "Motivo do Não": x.motivo_nao ? MOTIVOS_NAO[x.motivo_nao] : "",
-          Observações: x.observacoes ?? "",
-        };
-        const s = q.derivados!.statusDe(x.id);
-        base["Pagamento"] = x.resposta !== "sim" ? "" : s === "nao_pago" ? "Não pago" : STATUS_COBRANCA[s];
-        if (pode.financeiroCompleto && x.resposta === "sim") {
-          const c = q.derivados!.cobPorPart.get(x.id);
-          base["Valor"] = c?.valor != null ? String(c.valor).replace(".", ",") : "";
-          base["Vencimento"] = data(c?.vencimento);
-        }
-        return base;
-      })
-      .sort((a, b) => a.Turma.localeCompare(b.Turma, "pt-BR") || a.Aluno.localeCompare(b.Aluno, "pt-BR"));
-    exportar(nomeArquivo(t.nome, p.nome, p.data), linhas, formato, "Participantes");
-  };
-
   const prox = proximoStatus(p.status);
   const opcoesStatus = FLUXO_PASSEIO.filter((s) => s !== p.status && podeTransicionar(p, s, papeis).ok);
   if (pode.direcao && p.status !== "cancelado" && p.status !== "fechado") opcoesStatus.push("cancelado");
@@ -124,17 +96,16 @@ export default function PasseioDetalhe() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold sm:text-2xl">{p.nome}</h1>
+            <h1 className="text-2xl font-bold sm:text-3xl">{p.nome}</h1>
             <BadgeStatus status={p.status} />
             {leitura && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" /> somente leitura</span>}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{t.emoji} {t.Nome} · {p.destino} · {data(p.data)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t.emoji} {TIPOS_ATIVIDADE[categoria(p)]} · {p.destino} · {data(p.data)}{(p.tags ?? []).map((tg) => ` · #${tg}`).join("")}</p>
         </div>
         <div className="no-print flex flex-wrap gap-2">
           {pode.editarPedagogico && !leitura && <Button variant="outline" size="sm" asChild><Link to={`/passeios/${p.id}/editar`}><Pencil /> Editar dados</Link></Button>}
           {pode.editarPedagogico && <Button variant="outline" size="sm" asChild><Link to={`/passeios/${p.id}/presenca`}><Smartphone /> Modo presença</Link></Button>}
-          <Button variant="outline" size="sm" onClick={() => exportarLista("xlsx")}><Download /> Exportar lista</Button>
-          <Button variant="ghost" size="sm" onClick={() => exportarLista("csv")}>CSV</Button>
+          <ListasPdf q={q} />
           {pode.direcao && <Button variant="ghost" size="sm" className="text-erro" onClick={excluir}><Trash2 /> Excluir</Button>}
         </div>
       </div>

@@ -21,11 +21,15 @@ export default {
         card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
         // Identidade Colégio Nova Meta
         marca: { amarelo: "#fff200", grafite: "#242021", laranja: "#faa300", roxo: "#7852bc", rosa: "#ff357f" },
-        ok: "#1E8E3E",
+        lateral: { DEFAULT: "hsl(var(--lateral))", hi: "hsl(var(--lateral-hi))" },
+        ok: "hsl(var(--ok) / <alpha-value>)",
         alerta: "#faa300",
-        erro: "#D93025",
+        erro: "hsl(var(--erro) / <alpha-value>)",
       },
-      fontFamily: { sans: ["Poppins", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"] },
+      fontFamily: {
+        sans: ["Poppins", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        display: ["Fraunces", "Georgia", "serif"],
+      },
       borderRadius: { lg: "var(--radius)", md: "calc(var(--radius) - 2px)", sm: "calc(var(--radius) - 4px)" },
     },
   },

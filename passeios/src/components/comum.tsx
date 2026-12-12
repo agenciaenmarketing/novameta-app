@@ -38,7 +38,7 @@ export function Kpi({ rotulo, valor, detalhe, destaque, className }: { rotulo: s
   return (
     <Card className={cn("border-l-4 p-3 sm:p-4", cor, className)}>
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{rotulo}</p>
-      <p className="mt-1 text-xl font-semibold sm:text-2xl">{valor}</p>
+      <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl">{valor}</p>
       {detalhe && <p className="mt-0.5 text-xs text-muted-foreground">{detalhe}</p>}
     </Card>
   );
@@ -48,7 +48,7 @@ export function Cabecalho({ titulo, descricao, acoes }: { titulo: ReactNode; des
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-xl font-semibold sm:text-2xl">{titulo}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">{titulo}</h1>
         {descricao && <p className="mt-1 text-sm text-muted-foreground">{descricao}</p>}
       </div>
       {acoes && <div className="no-print flex flex-wrap gap-2">{acoes}</div>}

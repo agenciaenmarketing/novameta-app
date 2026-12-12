@@ -42,7 +42,7 @@ export function ImportarRespostas({ q, onFechar }: { q: PasseioQ; onFechar: () =
   const ler = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const r = lerRespostasLayers(await lerMatriz(f));
+      const r = lerRespostasLayers(await lerMatriz(f), d.planos);
       if (!r) return toast.error("Não encontrei as colunas “Destinatário” e “Resposta”. Use a exportação de respostas do comunicado na Layers.");
       setRespostas(r);
     } catch (e) {
@@ -50,9 +50,10 @@ export function ImportarRespostas({ q, onFechar }: { q: PasseioQ; onFechar: () =
     }
   };
 
-  const desc = (i: ItemRespostas) => `${i.aluno.nome} (${x.turmaNome.get(i.aluno.turma_id ?? "") ?? i.r.turma}) — ${RESPOSTAS[i.r.resposta!]} em ${data(i.r.data)}${i.r.respondidoPor ? ` por ${i.r.respondidoPor}` : ""}`;
+  const desc = (i: ItemRespostas) => `${i.aluno.nome} (${x.turmaNome.get(i.aluno.turma_id ?? "") ?? i.r.turma}) — ${RESPOSTAS[i.r.resposta!]}${i.r.plano_id ? ` (${x.planoPorId.get(i.r.plano_id)?.nome ?? "plano"})` : ""} em ${data(i.r.data)}${i.r.respondidoPor ? ` por ${i.r.respondidoPor}` : ""}`;
   const patch = (i: ItemRespostas) => ({
     resposta: i.r.resposta!,
+    ...(i.r.plano_id ? { plano_id: i.r.plano_id } : {}),
     respondido_em: i.r.data ? `${i.r.data}T12:00:00.000Z` : null,
     canal_resposta: "comunicado" as const,
     origem_resposta: "layers" as const,

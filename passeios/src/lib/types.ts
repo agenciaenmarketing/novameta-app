@@ -35,7 +35,7 @@ export type FormaPagamento = "boleto" | "pix" | "cartao_vista" | "cartao_parcela
 export type StatusCobranca = "nao_emitido" | "emitido" | "pago" | "isento" | "cancelado" | "reembolsado";
 export type StatusCobrancaEfetivo = StatusCobranca | "vencido";
 
-export type TipoCusto = "fixo" | "por_aluno" | "por_veiculo" | "por_acompanhante";
+export type TipoCusto = "fixo" | "por_aluno" | "por_aluno_dia" | "por_veiculo" | "por_acompanhante";
 
 export type PublicoDisparo =
   | "todos"
@@ -115,7 +115,21 @@ export interface Passeio {
   status: StatusPasseio;
   aprendizados: string | null;
   fechado_em: string | null;
+  /** Etiquetas livres (ex.: "2027", "fim de ano", "fund1"). */
+  tags: string[];
   created_at?: string;
+}
+
+/** Opção que a família escolhe ao responder Sim (ex.: curso de férias semanal/quinzenal/mensal). */
+export interface Plano {
+  id: string;
+  passeio_id: string;
+  nome: string;
+  descricao: string | null;
+  dias: number;
+  valor: number | null;
+  mix_pct: number;
+  ordem: number;
 }
 
 export interface PasseioTurma {
@@ -142,12 +156,14 @@ export interface Participacao {
   respondido_por: string | null; // responsável que respondeu (ex.: importado da Layers)
   registrado_por: string | null; // usuário do sistema que registrou
   origem_resposta: OrigemRegistro | null;
+  plano_id: string | null;
 }
 
 /** Como a informação entrou no sistema. */
 export type OrigemRegistro = "layers" | "sophia" | "manual";
 
-export type TipoAtividade = "passeio" | "evento";
+/** Categoria fixa do evento. */
+export type TipoAtividade = "passeio" | "festa" | "evento_pedagogico" | "formatura" | "curso";
 
 export interface Historico {
   id: string;
@@ -280,6 +296,7 @@ export interface Tabelas {
   configuracoes: Configuracao;
   professor_turmas: ProfessorTurma;
   historico: Historico;
+  planos: Plano;
 }
 
 export type NomeTabela = keyof Tabelas;

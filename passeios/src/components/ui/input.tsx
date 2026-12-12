@@ -44,7 +44,7 @@ export const Label = ({ className, ...p }: React.LabelHTMLAttributes<HTMLLabelEl
 export function Campo({ rotulo, ajuda, children, className }: { rotulo: string; ajuda?: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <Label>{rotulo}</Label>
+      {rotulo && <Label>{rotulo}</Label>}
       {children}
       {ajuda && <p className="text-xs text-muted-foreground">{ajuda}</p>}
     </div>

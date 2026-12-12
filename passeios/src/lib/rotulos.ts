@@ -81,6 +81,7 @@ export const STATUS_COBRANCA: Record<StatusCobrancaEfetivo, string> = {
 export const TIPOS_CUSTO: Record<TipoCusto, string> = {
   fixo: "Fixo (total)",
   por_aluno: "Por aluno",
+  por_aluno_dia: "Por aluno por dia",
   por_veiculo: "Por veículo",
   por_acompanhante: "Por acompanhante",
 };

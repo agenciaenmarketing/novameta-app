@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cenario, precoParaMargem, resultado, pontoEquilibrio, sensibilidade, sugestoes, arredondarPara, PARAMETROS_PADRAO, TAXAS_PADRAO, mixDasFormas, taxaDaCobranca } from "./precificacao";
+import { cenario, precoParaMargem, resultado, pontoEquilibrio, sensibilidade, sugestoes, arredondarPara, PARAMETROS_PADRAO, TAXAS_PADRAO, mixDasFormas, taxaDaCobranca, precificarPlanos, resultadoPlanos, cenariosComparados } from "./precificacao";
 import { statusCobrancaEfetivo, totaisFinanceiros } from "./cobranca";
 import { semaforo, metricasPorSala, projecaoAdesao, priorizarCobranca } from "./metricas";
 import { reguaPadrao, destinatarios, comunicadoOficialPadrao } from "./comunicados";
 import { aplicarMapeamento, planejarImportacao, sugerirMapeamento } from "./importacao";
 import { podeTransicionar } from "./passeio";
+import { interpretarResposta } from "./layers";
+import { dreEvento, somarDre } from "./dre";
+import { termos } from "./termos";
 import { data, moeda, somarDias, diffDias } from "./format";
 import type { Cobranca, CustoPasseio, ParametrosPrecificacao, Participacao, Passeio } from "./types";
 
@@ -72,7 +75,7 @@ describe("precificação", () => {
 
 const part = (id: string, resposta: Participacao["resposta"], extra: Partial<Participacao> = {}): Participacao => ({
   id, passeio_id: "p", aluno_id: id, turma_id: "t1", resposta, motivo_nao: null, motivo_obs: null, respondido_em: "2026-10-01T10:00:00Z",
-  autorizacao: false, observacoes: null, presenca_ida: false, presenca_volta: false, checkin_em: null, avulso: false, canal_resposta: null, respondido_por: null, registrado_por: null, origem_resposta: null, ...extra,
+  autorizacao: false, observacoes: null, presenca_ida: false, presenca_volta: false, checkin_em: null, avulso: false, canal_resposta: null, respondido_por: null, registrado_por: null, origem_resposta: null, plano_id: null, ...extra,
 });
 const cob = (pid: string, status: Cobranca["status"], vencimento: string | null = "2026-10-05", valor = 100): Cobranca => ({
   id: `c-${pid}`, participacao_id: pid, passeio_id: "p", forma: "pix", valor, parcelas: 1, emitido_em: "2026-10-01",
@@ -121,7 +124,7 @@ const PASSEIO: Passeio = {
   id: "p", tipo: "passeio", chamada: "Um dia de diversão!", nao_permitido: "Isopor\nCaixas de som", avisos: null, nome: "Museu", destino: "Museu", objetivo: null, data: "2026-11-10", hora_saida: "07:30", hora_retorno: "17:00",
   local_embarque: "Portão 1", programacao: null, valor_inclui: null, politica_cancelamento: null, prazo_confirmacao: "2026-10-20", vencimento_pagamento: "2026-10-30", formas_pagamento: ["pix"],
   parcelas_max: 1, o_que_levar: null, uniforme: null, lanche_incluso: true, lanche_obs: null, contato_responsavel: null,
-  meta_adesao: 80, minimo_alunos: 30, valor_final: 120, status: "aberto", aprendizados: null, fechado_em: null,
+  meta_adesao: 80, minimo_alunos: 30, valor_final: 120, status: "aberto", aprendizados: null, fechado_em: null, tags: [],
 };
 
 describe("régua", () => {
@@ -129,7 +132,7 @@ describe("régua", () => {
     const r = reguaPadrao(PASSEIO, "2026-10-08");
     const d = Object.fromEntries(r.map((i) => [i.chave, i.data_prevista]));
     expect(d).toEqual({
-      oficial: "2026-10-08", "resposta+7": "2026-10-15", "prazo-0": "2026-10-20",
+      oficial: "2026-10-08", "resposta+7": "2026-10-15", "prazo-3": "2026-10-17", "prazo-1": "2026-10-19", "prazo-0": "2026-10-20", "venc-3": "2026-10-27",
       "venc-0": "2026-10-30", "venc+1": "2026-10-31", orientacoes: "2026-11-08", dia: "2026-11-10",
     });
   });
@@ -283,13 +286,31 @@ describe("impostos em R$ por aluno", () => {
   });
 });
 
-describe("evento", () => {
-  it("textos usam “evento” e horários de início/término", () => {
-    const { texto, titulo } = comunicadoOficialPadrao({ ...PASSEIO, tipo: "evento", nome: "Festa Junina", local_embarque: "Quadra" });
-    expect(titulo).toBe("Evento: Festa Junina");
+describe("categorias e planos", () => {
+  it("festa usa artigo feminino e horários de início/término", () => {
+    const { texto, titulo } = comunicadoOficialPadrao({ ...PASSEIO, tipo: "festa", nome: "Festa Junina", local_embarque: "Quadra" });
+    expect(titulo).toBe("Festa: Festa Junina");
+    expect(termos("festa").do).toBe("da festa");
+    expect(termos("evento").Nome).toBe("Evento"); // tipo antigo continua legível
     expect(texto).toContain("⏰ INÍCIO: 07h30");
     expect(texto).toContain("📍 LOCAL: Quadra");
     expect(texto).not.toContain("ônibus");
+  });
+  it("comunicado lista o preço de cada plano e pede o plano no SIM", () => {
+    const planos = [
+      { id: "a", passeio_id: "p", nome: "Semanal", descricao: "5 dias", dias: 5, valor: 450, mix_pct: 50, ordem: 0 },
+      { id: "b", passeio_id: "p", nome: "Mensal", descricao: null, dias: 20, valor: 1500, mix_pct: 50, ordem: 1 },
+    ];
+    const { texto } = comunicadoOficialPadrao({ ...PASSEIO, tipo: "curso" }, planos);
+    expect(texto).toContain("• Semanal (5 dias): R$");
+    expect(texto).toContain("informe o plano escolhido (Semanal, Mensal)");
+  });
+  it("régua antecipa pendentes (3 e 1 dia antes do prazo) e lembra 3 dias antes do vencimento", () => {
+    const chaves = reguaPadrao(PASSEIO, "2026-10-01").map((i) => i.chave);
+    expect(chaves).toEqual(expect.arrayContaining(["prazo-3", "prazo-1", "prazo-0", "venc-3", "venc-0", "venc+1"]));
+    const r = reguaPadrao(PASSEIO, "2026-10-01");
+    expect(r.find((i) => i.chave === "prazo-3")!.data_prevista).toBe("2026-10-17");
+    expect(r.find((i) => i.chave === "prazo-1")!.publico).toBe("pendentes");
   });
 });
 
@@ -304,5 +325,51 @@ describe("taxas por forma de pagamento", () => {
     expect(m.map((x) => x.pct)).toEqual([50, 50]);
     expect(m[0].taxa_fixa).toBe(3.5);
     expect(m[1].taxa_pct).toBe(3.2);
+  });
+});
+
+describe("planos e DRE", () => {
+  const PL = [
+    { id: "s", passeio_id: "p", nome: "Semanal", descricao: null, dias: 5, valor: null, mix_pct: 50, ordem: 0 },
+    { id: "m", passeio_id: "p", nome: "Mensal", descricao: null, dias: 20, valor: null, mix_pct: 50, ordem: 1 },
+  ];
+  const C: CustoPasseio[] = [
+    { id: "1", passeio_id: "p", categoria: "Monitor", descricao: null, tipo: "por_aluno_dia", valor_previsto: 10, capacidade: null, quantidade_realizada: null, valor_realizado: null, comprovante_url: null },
+    { id: "2", passeio_id: "p", categoria: "Coordenação", descricao: null, tipo: "fixo", valor_previsto: 1250, capacidade: null, quantidade_realizada: null, valor_realizado: null, comprovante_url: null },
+  ];
+  const PP: ParametrosPrecificacao = { passeio_id: "p", ...PARAMETROS_PADRAO, gratuidades: 0, impostos_pct: 0, inadimplencia_pct: 0, min_acompanhantes: 0, alunos_por_acompanhante: 1000 };
+  it("custo por plano = direto por dia + rateio por aluno-dia", () => {
+    const l = precificarPlanos(C, PP, PL, 10);
+    // 5 alunos × 5 dias + 5 × 20 = 125 aluno-dias; rateio 1250/125 = 10 por aluno-dia
+    expect(l[0].custoPorPagante).toBeCloseTo(50 + 50, 6);
+    expect(l[1].custoPorPagante).toBeCloseTo(200 + 200, 6);
+    expect(l[1].sugestoes[1].preco!).toBeGreaterThan(l[0].sugestoes[1].preco!);
+  });
+  it("resultado dos planos soma receitas e fecha com o custo total", () => {
+    const l = precificarPlanos(C, PP, PL, 10);
+    const r = resultadoPlanos(l, PP, new Map([["s", 100], ["m", 400]]));
+    expect(r.custoTotal).toBeCloseTo(2500, 6);
+    expect(r.lucro).toBeCloseTo(0, 6);
+  });
+  it("Layers: resposta com nome do plano vira Sim + plano", () => {
+    expect(interpretarResposta("Mensal", PL)).toEqual({ r: "sim", plano: "m" });
+    expect(interpretarResposta("Sim - Semanal", PL)).toEqual({ r: "sim", plano: "s" });
+    expect(interpretarResposta("Não", PL)).toEqual({ r: "nao", plano: null });
+    expect(interpretarResposta("-", PL)).toBeNull();
+  });
+  it("cenários: pessimista tem menos alunos que o otimista", () => {
+    const cs = cenariosComparados(C, PP, 100, 0, PL, new Map([["s", 100], ["m", 400]]));
+    expect(cs.map((c) => c.nome)).toEqual(["Pessimista", "Realista", "Otimista"]);
+    expect(cs[0].alunos).toBeLessThan(cs[2].alunos);
+  });
+  it("DRE soma recebido, isenções e custos por item", () => {
+    const P2 = { ...PASSEIO, valor_final: 100 };
+    const parts = [part("a", "sim"), part("b", "sim"), part("c", "nao")];
+    const cobs = [cob("a", "pago", "2026-10-05", 100), cob("b", "isento", "2026-10-05", 100)];
+    const dre = dreEvento(P2, parts, cobs, C.slice(1), PP);
+    expect(dre.recebido).toBe(100);
+    expect(dre.isencoes).toBe(100);
+    expect(dre.custos.get("Coordenação")).toBe(1250);
+    expect(somarDre([dre, dre]).recebido).toBe(200);
   });
 });

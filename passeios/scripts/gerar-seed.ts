@@ -35,7 +35,7 @@ function inserts(tabela: string, linhas: Record<string, unknown>[], conflito = "
 
 
 let sql = `-- GERADO por scripts/gerar-seed.ts — não edite à mão (npm run seed:sql).
--- Dados fictícios: 3 turmas, 60 alunos, 1 passeio em andamento + 1 passeio fechado.
+-- Dados fictícios: 3 turmas, 60 alunos, 1 passeio em andamento, 1 fechado e 1 curso de férias com planos.
 -- Usuários não entram no seed: o primeiro cadastro vira Direção e convida os demais.
 
 `;
@@ -43,6 +43,7 @@ sql += inserts("turmas", dados.turmas as any);
 sql += inserts("alunos", dados.alunos as any);
 sql += inserts("passeios", dados.passeios as any);
 sql += inserts("passeio_turmas", dados.passeio_turmas as any);
+sql += inserts("planos", dados.planos as any);
 sql += inserts("participacoes", dados.participacoes as any);
 sql += inserts("cobrancas", dados.cobrancas as any, "update");
 sql += inserts("custos_passeio", dados.custos_passeio as any);

@@ -14,6 +14,8 @@
 - Código trazido para `passeios/` deste repositório.
 - Decisão: sair do Vercel e do Supabase e rodar no Hostinger com a API PHP + MySQL da base comum.
 
+- Atualização antes da migração (validada com a usuária): nome **Nova Meta Eventos**; categorias fixas + etiquetas; planos com preço próprio (resposta Sim + plano); precificação por plano com cenários e modelos de custo; ficha de respostas por turma com pagamento (sai o embarque geral); botão "Listas e PDFs"; régua com 3 e 1 dia antes do prazo e 3 dias antes do vencimento, criada junto com o evento; relatório geral ao fechar; Relatórios com DRE anual (a partir de 2027); design system 2027 com tema escuro. Migração `20261212000001_categorias_planos.sql`.
+
 ## Pendências
 - Exportar dados do Supabase antes de desligar.
 - `apiBackend.ts` + regras do banco na API PHP.

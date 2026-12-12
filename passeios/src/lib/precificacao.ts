@@ -1,4 +1,4 @@
-import type { CustoPasseio, FormaPagamento, MixPagamento, ParametrosPrecificacao, TaxasPagamento } from "./types";
+import type { CustoPasseio, FormaPagamento, MixPagamento, ParametrosPrecificacao, Plano, TaxasPagamento } from "./types";
 
 export const PARAMETROS_PADRAO: Omit<ParametrosPrecificacao, "passeio_id"> = {
   adesao_estimada: 80,
@@ -88,8 +88,11 @@ export function totaisPorLinha(custos: CustoPasseio[], p: ParametrosPrecificacao
   return c.linhas;
 }
 
-/** Cenário de custos para um número de alunos participantes. */
-export function cenario(custos: CustoPasseio[], p: ParametrosPrecificacao, alunos: number): Cenario & { linhas: Map<string, number> } {
+/**
+ * Cenário de custos para um número de alunos participantes.
+ * `diasMedios` multiplica os custos "por aluno por dia" (1 quando não há planos).
+ */
+export function cenario(custos: CustoPasseio[], p: ParametrosPrecificacao, alunos: number, diasMedios = 1): Cenario & { linhas: Map<string, number> } {
   alunos = Math.max(0, Math.round(alunos));
   const pagantes = Math.max(0, alunos - (p.gratuidades || 0));
   const acompanhantes = acompanhantesPara(alunos, p);
@@ -108,6 +111,10 @@ export function cenario(custos: CustoPasseio[], p: ParametrosPrecificacao, aluno
       case "por_aluno":
         custoAlunos += v * alunos;
         linhas.set(c.id, v * alunos);
+        break;
+      case "por_aluno_dia":
+        custoAlunos += v * alunos * diasMedios;
+        linhas.set(c.id, v * alunos * diasMedios);
         break;
       case "por_acompanhante":
         custoAcompanhantes += v * acompanhantes;
@@ -221,4 +228,118 @@ export function sensibilidade(custos: CustoPasseio[], p: ParametrosPrecificacao,
     linhas.push({ adesao, alunos, custoPorAluno: alunos > 0 ? c.custoTotal / alunos : 0, lucro: r.lucro, margem: r.margem });
   }
   return linhas;
+}
+
+// ---------------------------------------------------------------------------
+// Planos (ex.: curso de férias semanal/quinzenal/mensal): um preço por plano.
+// ---------------------------------------------------------------------------
+
+/** Participação estimada de cada plano (%), normalizada para somar 100. Sem estimativa: partes iguais. */
+export function mixPlanos(planos: Pick<Plano, "id" | "mix_pct">[]): Map<string, number> {
+  const total = planos.reduce((s, x) => s + (Number(x.mix_pct) || 0), 0);
+  return new Map(planos.map((x) => [x.id, total > 0 ? (Number(x.mix_pct) || 0) / total : 1 / planos.length]));
+}
+
+export function diasMedios(planos: Pick<Plano, "id" | "mix_pct" | "dias">[]): number {
+  if (!planos.length) return 1;
+  const mix = mixPlanos(planos);
+  return planos.reduce((s, x) => s + (mix.get(x.id) ?? 0) * Math.max(1, x.dias || 1), 0);
+}
+
+export interface LinhaPlano {
+  plano: Pick<Plano, "id" | "nome" | "dias" | "mix_pct">;
+  alunos: number;
+  pagantes: number;
+  /** Custo direto por aluno (itens por aluno e por aluno/dia). */
+  custoDireto: number;
+  /** Parte dos custos compartilhados (fixo, veículo, acompanhante), rateada por aluno-dia. */
+  custoRateado: number;
+  custoPorPagante: number;
+  /** Cenário só deste plano: alimenta as mesmas fórmulas de preço e resultado. */
+  cen: Cenario;
+  sugestoes: { nome: Sugestao["nome"]; margemPct: number; preco: number | null }[];
+}
+
+/**
+ * Custos e preços sugeridos por plano.
+ * Cada plano paga o próprio custo direto (por aluno + por aluno/dia × dias) e uma fatia dos custos
+ * compartilhados proporcional aos dias de participação (aluno-dia).
+ */
+export function precificarPlanos(custos: CustoPasseio[], p: ParametrosPrecificacao, planos: Pick<Plano, "id" | "nome" | "dias" | "mix_pct">[], alunos: number): LinhaPlano[] {
+  if (!planos.length) return [];
+  const mix = mixPlanos(planos);
+  const cen = cenario(custos, p, alunos, diasMedios(planos));
+  const porAluno = custos.filter((c) => c.tipo === "por_aluno").reduce((s, c) => s + (Number(c.valor_previsto) || 0), 0);
+  const porDia = custos.filter((c) => c.tipo === "por_aluno_dia").reduce((s, c) => s + (Number(c.valor_previsto) || 0), 0);
+  const compartilhado = cen.custoFixo + cen.custoVeiculos + cen.custoAcompanhantes;
+  const fracPagante = cen.alunos > 0 ? cen.pagantes / cen.alunos : 0;
+  const alunosDe = (id: string) => cen.alunos * (mix.get(id) ?? 0);
+  const alunoDias = planos.reduce((s, x) => s + alunosDe(x.id) * Math.max(1, x.dias || 1), 0);
+  return planos.map((pl) => {
+    const dias = Math.max(1, pl.dias || 1);
+    const a = alunosDe(pl.id);
+    const pagantes = a * fracPagante;
+    const custoDireto = porAluno + porDia * dias;
+    const rateadoTotal = alunoDias > 0 ? compartilhado * ((a * dias) / alunoDias) : 0;
+    const custoTotal = custoDireto * a + rateadoTotal;
+    const c: Cenario = { ...cen, alunos: a, pagantes, custoTotal, custoFixo: 0, custoAlunos: custoDireto * a, custoAcompanhantes: 0, custoVeiculos: rateadoTotal };
+    const mk = (nome: Sugestao["nome"], margemPct: number) => ({ nome, margemPct, preco: pagantes > 0 ? precoParaMargem(c, p, margemPct) : null });
+    return {
+      plano: pl, alunos: a, pagantes, custoDireto,
+      custoRateado: a > 0 ? rateadoTotal / a : 0,
+      custoPorPagante: pagantes > 0 ? custoTotal / pagantes : 0,
+      cen: c,
+      sugestoes: [mk("Acessível", p.margem_minima_pct), mk("Recomendado", p.margem_alvo_pct), mk("Premium", p.margem_premium_pct)],
+    };
+  });
+}
+
+/** Resultado somando todos os planos, cada um no seu preço. */
+export function resultadoPlanos(linhas: LinhaPlano[], p: ParametrosPrecificacao, precos: Map<string, number>): Resultado {
+  const tot: Resultado = { preco: 0, receitaBruta: 0, inadimplencia: 0, taxas: 0, impostos: 0, custoTotal: 0, lucro: 0, margem: 0 };
+  for (const l of linhas) {
+    const r = resultado(l.cen, p, precos.get(l.plano.id) ?? 0);
+    tot.receitaBruta += r.receitaBruta; tot.inadimplencia += r.inadimplencia; tot.taxas += r.taxas;
+    tot.impostos += r.impostos; tot.custoTotal += r.custoTotal; tot.lucro += r.lucro;
+  }
+  const pag = linhas.reduce((s, l) => s + l.pagantes, 0);
+  tot.preco = pag > 0 ? tot.receitaBruta / pag : 0; // preço médio
+  tot.margem = tot.receitaBruta > 0 ? tot.lucro / tot.receitaBruta : 0;
+  return tot;
+}
+
+export interface CenarioComparado {
+  nome: "Pessimista" | "Realista" | "Otimista";
+  adesao: number;
+  alunos: number;
+  custoTotal: number;
+  custoPorAluno: number;
+  precoRecomendado: number | null;
+  resultado: Resultado;
+}
+
+/**
+ * Três cenários de adesão lado a lado (−25%, estimada, +15%), no preço escolhido.
+ * Com planos, o preço é a tabela de preços por plano.
+ */
+export function cenariosComparados(
+  custos: CustoPasseio[], p: ParametrosPrecificacao, elegiveis: number, preco: number,
+  planos: Pick<Plano, "id" | "nome" | "dias" | "mix_pct">[] = [], precos: Map<string, number> = new Map(),
+): CenarioComparado[] {
+  const base = p.adesao_estimada;
+  const def: [CenarioComparado["nome"], number][] = [
+    ["Pessimista", Math.max(0, Math.round(base * 0.75))],
+    ["Realista", base],
+    ["Otimista", Math.min(100, Math.round(base * 1.15))],
+  ];
+  return def.map(([nome, adesao]) => {
+    const alunos = alunosEstimados(elegiveis, adesao);
+    if (planos.length) {
+      const linhas = precificarPlanos(custos, p, planos, alunos);
+      const r = resultadoPlanos(linhas, p, precos);
+      return { nome, adesao, alunos, custoTotal: r.custoTotal, custoPorAluno: alunos ? r.custoTotal / alunos : 0, precoRecomendado: null, resultado: r };
+    }
+    const c = cenario(custos, p, alunos);
+    return { nome, adesao, alunos, custoTotal: c.custoTotal, custoPorAluno: alunos ? c.custoTotal / alunos : 0, precoRecomendado: precoParaMargem(c, p, p.margem_alvo_pct), resultado: resultado(c, p, preco) };
+  });
 }

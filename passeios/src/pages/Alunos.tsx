@@ -57,7 +57,7 @@ export default function Alunos() {
     <>
       <Cabecalho
         titulo="Base de alunos"
-        descricao="Base fixa de alunos usada em todos os passeios e eventos. Atualize pela planilha do SophiA (nome completo e série) ou cadastre manualmente."
+        descricao="Base fixa de alunos usada em todos os eventos. Atualize pela planilha do SophiA (nome completo e série) ou cadastre manualmente."
         acoes={
           <>
             <Button variant="outline" onClick={() => exportar("alunos", lista.map((a) => ({ Matrícula: a.matricula, Nome: a.nome, Turma: turmaNome.get(a.turma_id ?? "") ?? "", Responsável: a.responsavel, Telefone: a.telefone, "E-mail": a.email, Ativo: a.ativo ? "Sim" : "Não" })))}>

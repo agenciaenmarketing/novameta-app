@@ -18,7 +18,7 @@ export function cabecalhoPdf(doc: jsPDF, titulo: string, subtitulo: string[]) {
   doc.setTextColor(...GRAFITE);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
-  doc.text("Colégio Nova Meta", 34, 16);
+  doc.text("Colégio Nova Meta · Nova Meta Eventos", 34, 16);
   doc.setFontSize(11);
   doc.text(titulo, 34, 22);
   doc.setFont("helvetica", "normal");
@@ -50,38 +50,65 @@ export interface LinhaLista {
   observacoes: string | null;
 }
 
-/** Lista de sala A4: nº, aluno, presença ida, presença volta, observações. */
-export function pdfListaSala(passeio: Passeio, turma: string, professor: string | null, linhas: LinhaLista[], filtro: string) {
+/** Lista de presença A4: uma página por série (nº, aluno, ida, volta, observações). */
+export function pdfListaSala(passeio: Passeio, salas: { turma: string; professor: string | null; linhas: LinhaLista[] }[], filtro: string) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const y = cabecalhoPdf(doc, `Lista de sala — ${passeio.nome}`, [
-    `Data: ${data(passeio.data)}  ·  Saída ${hora(passeio.hora_saida)}  ·  Retorno ${hora(passeio.hora_retorno)}`,
-    `Série: ${turma}${professor ? `  ·  Professor(a): ${professor}` : ""}  ·  ${filtro}  ·  ${linhas.length} aluno(s)`,
-  ]);
-  tabelaLista(doc, y, linhas);
-  rodape(doc);
-  doc.save(`lista_${turma}_${passeio.nome}.pdf`.replace(/\s+/g, "_"));
-}
-
-/** Embarque geral: uma página por série, com os confirmados daquela série. */
-export function pdfEmbarque(passeio: Passeio, linhas: LinhaLista[], filtro: string) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const porTurma = new Map<string, LinhaLista[]>();
-  for (const l of linhas) {
-    const t = l.turma || "Sem série";
-    porTurma.set(t, [...(porTurma.get(t) ?? []), l]);
-  }
-  const turmas = [...porTurma.keys()].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
-  turmas.forEach((t, i) => {
+  salas.forEach((sala, i) => {
     if (i > 0) doc.addPage();
-    const lista = porTurma.get(t)!.sort((a, b) => a.aluno.localeCompare(b.aluno, "pt-BR"));
-    const y = cabecalhoPdf(doc, `Embarque — ${passeio.nome}`, [
-      `Data: ${data(passeio.data)}  ·  Saída ${hora(passeio.hora_saida)} em ${passeio.local_embarque ?? "—"}  ·  Retorno ${hora(passeio.hora_retorno)}`,
-      `Série: ${t}  ·  ${filtro}  ·  ${lista.length} aluno(s)  ·  total: ${linhas.length}`,
+    const y = cabecalhoPdf(doc, `Lista de presença — ${passeio.nome}`, [
+      `Data: ${data(passeio.data)}  ·  Saída ${hora(passeio.hora_saida)}  ·  Retorno ${hora(passeio.hora_retorno)}`,
+      `Série: ${sala.turma}${sala.professor ? `  ·  Professor(a): ${sala.professor}` : ""}  ·  ${filtro}  ·  ${sala.linhas.length} aluno(s)`,
     ]);
-    tabelaLista(doc, y, lista);
+    tabelaLista(doc, y, sala.linhas);
   });
   rodape(doc);
-  doc.save(`embarque_${passeio.nome}.pdf`.replace(/\s+/g, "_"));
+  doc.save(`presenca_${salas.length === 1 ? `${salas[0].turma}_` : ""}${passeio.nome}.pdf`.replace(/\s+/g, "_"));
+}
+
+export interface LinhaFicha {
+  aluno: string;
+  resposta: string;
+  plano?: string;
+  data: string;
+  canal: string;
+  pagamento: string;
+}
+
+export interface FichaTurma {
+  turma: string;
+  professor: string | null;
+  linhas: LinhaFicha[];
+}
+
+/** Ficha de controle de respostas: uma página por série, com cada aluno, resposta, por onde respondeu e pagamento. */
+export function pdfFichaRespostas(passeio: Passeio, turmas: FichaTurma[], comPlano: boolean) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  turmas.forEach((ft, i) => {
+    if (i > 0) doc.addPage();
+    const n = (r: string) => ft.linhas.filter((l) => l.resposta === r).length;
+    const y = cabecalhoPdf(doc, `Controle de respostas — ${passeio.nome}`, [
+      `Data: ${data(passeio.data)}${passeio.prazo_confirmacao ? `  ·  Prazo de resposta: ${data(passeio.prazo_confirmacao)}` : ""}`,
+      `Série: ${ft.turma}${ft.professor ? `  ·  Professor(a): ${ft.professor}` : ""}  ·  ${ft.linhas.length} aluno(s): ${n("Sim")} sim · ${n("Não")} não · ${n("Pendente")} sem resposta`,
+    ]);
+    const head = ["Nº", "Aluno", "Resposta", ...(comPlano ? ["Plano"] : []), "Respondeu em", "Por onde", "Pagamento"];
+    autoTable(doc, {
+      startY: y,
+      head: [head],
+      body: ft.linhas.map((l, k) => [String(k + 1), l.aluno, l.resposta, ...(comPlano ? [l.plano ?? ""] : []), l.data, l.canal, l.pagamento]),
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 1.8, lineColor: [200, 200, 200] },
+      headStyles: { fillColor: GRAFITE, textColor: AMARELO },
+      columnStyles: { 0: { cellWidth: 9, halign: "center" } },
+      didParseCell: (h) => {
+        if (h.section !== "body" || h.column.index !== 2) return;
+        const v = String(h.cell.raw);
+        if (v === "Pendente") { h.cell.styles.fillColor = [255, 243, 205]; h.cell.styles.fontStyle = "bold"; }
+        if (v === "Não") h.cell.styles.textColor = [185, 43, 43];
+      },
+    });
+  });
+  rodape(doc);
+  doc.save(`respostas_${passeio.nome}.pdf`.replace(/\s+/g, "_"));
 }
 
 function tabelaLista(doc: jsPDF, y: number, linhas: LinhaLista[]) {

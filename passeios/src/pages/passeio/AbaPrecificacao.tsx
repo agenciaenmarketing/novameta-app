@@ -3,9 +3,10 @@ import { Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou, useDados } from "@/data";
 import type { PasseioQ } from "@/hooks/usePasseio";
-import type { CustoPasseio, ParametrosPrecificacao, TipoCusto } from "@/lib/types";
+import type { CustoPasseio, ParametrosPrecificacao, TipoAtividade, TipoCusto } from "@/lib/types";
 import { FORMAS, TIPOS_CUSTO } from "@/lib/rotulos";
-import { alunosEstimados, cenario, mixDasFormas, pontoEquilibrio, precoParaMargem, resultado, sensibilidade, sugestoes } from "@/lib/precificacao";
+import { alunosEstimados, cenario, cenariosComparados, diasMedios, mixDasFormas, pontoEquilibrio, precificarPlanos, precoParaMargem, resultado, resultadoPlanos, sensibilidade, sugestoes } from "@/lib/precificacao";
+import { MODELOS_CUSTO } from "@/lib/modelosCusto";
 import { data, moeda, numero, parseMoeda, pct } from "@/lib/format";
 import { somenteLeitura } from "@/lib/passeio";
 import { cn, uid } from "@/lib/utils";
@@ -104,6 +105,11 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
   const [precoEscolhido, setPrecoEscolhido] = useState<number | null>(rascunho.preco !== undefined ? rascunho.preco : precoSalvo);
   const [justificativa, setJustificativa] = useState<string>(rascunho.justificativa ?? justSalva);
   const [gerando, setGerando] = useState(false);
+  // Planos: estimativa de escolha (%) e preço por plano. Preço gravado só ao definir os valores finais.
+  const planosBase = useMemo(() => d.planos.map((pl) => ({ id: pl.id, mix_pct: Number(pl.mix_pct) || 0, preco: pl.valor != null ? Number(pl.valor) : null as number | null })), [d.planos]);
+  const [planosEst, setPlanosEst] = useState(rascunho.planos ?? planosBase);
+  useEffect(() => { setPlanosEst((v) => (igual(v.map((x) => x.id), planosBase.map((x) => x.id)) ? v : planosBase)); }, [planosBase]);
+  const temPlanos = d.planos.length > 0;
 
   // Quando os dados do servidor mudam, só substitui o que não foi editado.
   const base = useRef({ custos: d.custos, params: soParametros(x.parametros), preco: precoSalvo, just: justSalva });
@@ -120,14 +126,15 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
   const custosSujos = !igual(custos, base.current.custos);
   const paramsSujos = !igual(params, base.current.params);
   const precoSujo = precoEscolhido !== base.current.preco || justificativa !== base.current.just;
-  const sujo = custosSujos || paramsSujos || precoSujo;
+  const planosSujos = !igual(planosEst, planosBase);
+  const sujo = custosSujos || paramsSujos || precoSujo || planosSujos;
 
   useEffect(() => {
     try {
-      if (sujo) sessionStorage.setItem(chaveRascunho, JSON.stringify({ custos, params, preco: precoEscolhido, justificativa } satisfies Rascunho));
+      if (sujo) sessionStorage.setItem(chaveRascunho, JSON.stringify({ custos, params, preco: precoEscolhido, justificativa, planos: planosEst } satisfies Rascunho));
       else sessionStorage.removeItem(chaveRascunho);
     } catch { /* sem storage */ }
-  }, [sujo, custos, params, precoEscolhido, justificativa, chaveRascunho]);
+  }, [sujo, custos, params, precoEscolhido, justificativa, planosEst, chaveRascunho]);
   useEffect(() => {
     if (!sujo) return;
     const aviso = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -139,10 +146,25 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
   const pc = useMemo(() => ({ ...params, mix_pagamento: mix }), [params, mix]);
   const elegiveis = d.participacoes.length;
   const alunos = alunosEstimados(elegiveis, pc.adesao_estimada);
-  const cen = useMemo(() => cenario(custos, pc, alunos), [custos, pc, alunos]);
+  const planosCalc = useMemo(() => d.planos.map((pl) => ({ ...pl, mix_pct: planosEst.find((x) => x.id === pl.id)?.mix_pct ?? 0 })), [d.planos, planosEst]);
+  const dm = useMemo(() => diasMedios(planosCalc), [planosCalc]);
+  const cen = useMemo(() => cenario(custos, pc, alunos, dm), [custos, pc, alunos, dm]);
+  const linhasPlanos = useMemo(() => precificarPlanos(custos, pc, planosCalc, alunos), [custos, pc, planosCalc, alunos]);
+  const precoPlano = (id: string) => {
+    const e = planosEst.find((x) => x.id === id)?.preco;
+    return e ?? linhasPlanos.find((l) => l.plano.id === id)?.sugestoes[1].preco ?? 0;
+  };
+  const precosPlanos = new Map(d.planos.map((pl) => [pl.id, precoPlano(pl.id)]));
+  const resPlanos = temPlanos ? resultadoPlanos(linhasPlanos, pc, precosPlanos) : null;
+  const setPlanoEst = (id: string, patch: Partial<{ mix_pct: number; preco: number | null }>) => setPlanosEst((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const sug = useMemo(() => sugestoes(custos, pc, elegiveis), [custos, pc, elegiveis]);
   const preco = precoEscolhido ?? sug[1].preco ?? 0;
-  const res = resultado(cen, pc, preco);
+  const res = resPlanos ?? resultado(cen, pc, preco);
+  const comparados = useMemo(() => cenariosComparados(custos, pc, elegiveis, preco, planosCalc, precosPlanos),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [custos, pc, elegiveis, preco, planosCalc, JSON.stringify([...precosPlanos])]);
+  const categoria: TipoAtividade = (p.tipo as string) === "evento" ? "evento_pedagogico" : p.tipo;
+  const sugeridos = MODELOS_CUSTO[categoria].filter((m) => !custos.some((c) => c.categoria.trim().toLowerCase() === m.categoria.toLowerCase()));
   const pe = preco > 0 ? pontoEquilibrio(custos, pc, preco, Math.max(elegiveis * 2, 200)) : null;
   const sens = useMemo(() => sensibilidade(custos, pc, elegiveis, preco), [custos, pc, elegiveis, preco]);
   const precoEquilibrio = precoParaMargem(cen, pc, 0);
@@ -213,11 +235,18 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
   const salvarCustos = () => executar([gravarCustos], "Custos salvos.");
   const salvarParametros = () => executar([gravarParametros], "Parâmetros salvos.");
   const salvarPreco = () => executar([gravarPreco], "Preço e justificativa salvos.");
-  const salvarTudo = () => executar([gravarCustos, gravarParametros, gravarPreco], "Precificação salva.");
+  const gravarPlanos = async () => {
+    for (const pl of planosEst) {
+      const b = planosBase.find((x) => x.id === pl.id);
+      if (b && b.mix_pct !== pl.mix_pct) await db.update("planos", { id: pl.id }, { mix_pct: pl.mix_pct });
+    }
+  };
+  const salvarPlanos = () => executar([gravarPlanos], "Estimativa dos planos salva.");
+  const salvarTudo = () => executar([gravarCustos, gravarParametros, gravarPreco, gravarPlanos], "Precificação salva.");
   const descartar = async () => {
     if (!(await confirmar("Descartar alterações não salvas?", { perigo: true, acao: "Descartar" }))) return;
     const b = base.current;
-    setCustos(b.custos); setParams(b.params); setPrecoEscolhido(b.preco); setJustificativa(b.just);
+    setCustos(b.custos); setParams(b.params); setPrecoEscolhido(b.preco); setJustificativa(b.just); setPlanosEst(planosBase);
   };
   const BotaoSalvar = ({ sujoAqui, onClick, rotulo }: { sujoAqui: boolean; onClick: () => void; rotulo: string }) =>
     leitura ? null : (
@@ -226,6 +255,34 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
         <Button size="sm" variant={sujoAqui ? "marca" : "outline"} onClick={onClick} disabled={!sujoAqui}><Save /> {sujoAqui ? rotulo : "Salvo"}</Button>
       </>
     );
+
+  const definirValoresPlanos = async () => {
+    const precos = d.planos.map((pl) => ({ pl, v: Math.round(precoPlano(pl.id) * 100) / 100 }));
+    if (precos.some((x) => !(x.v > 0))) return toast.error("Todos os planos precisam de um preço válido.");
+    const libera = p.status === "rascunho" || p.status === "precificacao";
+    const ok = await confirmar("Definir os preços dos planos como valores finais?", {
+      descricao: `${precos.map((x) => `${x.pl.nome}: ${moeda(x.v)}`).join(" · ")}. ${libera ? `${t.O} passa para “Aberto para adesão”. ` : ""}Cobranças ainda não emitidas usam o preço do plano escolhido.`,
+      acao: libera ? "Definir e liberar adesão" : "Definir preços",
+    });
+    if (!ok) return;
+    try {
+      if (!(await executar([gravarCustos, gravarParametros, gravarPreco, gravarPlanos], null))) return;
+      for (const { pl, v } of precos) await db.update("planos", { id: pl.id }, { valor: v });
+      const menor = Math.min(...precos.map((x) => x.v));
+      await db.update("passeios", { id: p.id }, { valor_final: menor, ...(libera ? { status: "aberto" as const } : {}) });
+      // Cobranças não emitidas: preço do plano de cada família (sem plano: menor preço).
+      const planoDaPart = new Map(d.participacoes.map((x) => [x.id, x.plano_id]));
+      for (const c of d.cobrancas.filter((c) => c.status === "nao_emitido")) {
+        const v = precos.find((x) => x.pl.id === planoDaPart.get(c.participacao_id))?.v ?? menor;
+        if (Number(c.valor) !== v) await db.update("cobrancas", { id: c.id }, { valor: v });
+      }
+      setPlanosEst((l) => l.map((x) => ({ ...x, preco: precos.find((y) => y.pl.id === x.id)?.v ?? x.preco })));
+      toast.success(libera ? "Preços definidos e adesão liberada." : "Preços atualizados.");
+      mudou();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
 
   const definirValor = async () => {
     if (!preco || preco <= 0) return toast.error("Escolha um preço válido.");
@@ -285,14 +342,26 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
         <Kpi rotulo="Custo total" valor={moeda(cen.custoTotal)} detalhe={`${moeda(cen.alunos ? cen.custoTotal / cen.alunos : 0)}/aluno`} />
       </div>
 
-      <Etapa n={1} titulo="Custos previstos" descricao="Fixo = valor total. Por aluno, por veículo e por acompanhante = valor unitário." acoes={<BotaoSalvar sujoAqui={custosSujos} onClick={salvarCustos} rotulo="Salvar custos" />}>
+      <Etapa n={1} titulo="Custos previstos" descricao={`Fixo = valor total. Por aluno, por aluno por dia, por veículo e por acompanhante = valor unitário.${temPlanos ? ` Custos por dia usam a média de ${numero(dm, 1)} dia(s) dos planos.` : ""}`} acoes={<BotaoSalvar sujoAqui={custosSujos} onClick={salvarCustos} rotulo="Salvar custos" />}>
+        {!leitura && sugeridos.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-dashed p-2">
+            <span className="text-xs font-medium text-muted-foreground">Itens comuns em {t.nome}:</span>
+            {sugeridos.map((m) => (
+              <button key={m.categoria} type="button" title={m.dica}
+                className="rounded-full border bg-card px-2.5 py-0.5 text-xs font-medium hover:bg-muted"
+                onClick={() => setCustos((cs) => [...cs, { id: `novo-${uid()}`, passeio_id: p.id, categoria: m.categoria, descricao: null, tipo: m.tipo, valor_previsto: 0, capacidade: m.capacidade ?? null, quantidade_realizada: null, valor_realizado: null, comprovante_url: null }])}>
+                + {m.categoria}
+              </button>
+            ))}
+          </div>
+        )}
         <Card>
           <CardContent className="overflow-x-auto pt-4 sm:pt-4">
             <table className="tabela">
               <thead><tr><th>Item</th><th>Tipo</th><th className="w-32">Valor (R$)</th><th className="w-24">Lugares</th><th className="text-right">Total previsto</th><th className="w-10" /></tr></thead>
               <tbody>
                 {custos.map((c) => (
-                  <tr key={c.id}>
+                  <tr key={c.id} className={!leitura && !Number(c.valor_previsto) ? "bg-amber-50/60 dark:bg-amber-950/20" : ""}>
                     <td><Input className="h-9 min-w-[180px]" value={c.categoria} disabled={leitura} onChange={(e) => setCusto(c.id, { categoria: e.target.value })} placeholder="Ex.: Ingresso" /></td>
                     <td>
                       <Select className="h-9 min-w-[150px]" value={c.tipo} disabled={leitura} onChange={(e) => setCusto(c.id, { tipo: e.target.value as TipoCusto })}>
@@ -364,7 +433,68 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
         </Card>
       </Etapa>
 
-      <Etapa n={3} titulo="Escolha do preço" descricao="Três sugestões pela margem. Clique numa delas ou digite outro valor. Salvar guarda o preço em estudo; “Definir como valor final” libera a adesão." acoes={<BotaoSalvar sujoAqui={precoSujo} onClick={salvarPreco} rotulo="Salvar preço" />}>
+      {temPlanos && (
+        <Etapa n={3} titulo="Preço por plano" descricao="Cada plano paga o seu custo direto (por aluno e por dia) e uma parte dos custos compartilhados, proporcional aos dias. Ajuste quantos % devem escolher cada plano e o preço de cada um."
+          acoes={<BotaoSalvar sujoAqui={planosSujos} onClick={salvarPlanos} rotulo="Salvar estimativa" />}>
+          <Card>
+            <CardContent className="overflow-x-auto pt-4 sm:pt-4">
+              <table className="tabela">
+                <thead><tr>
+                  <th>Plano</th><th className="w-24">Escolha (%)</th><th className="text-right">Alunos</th>
+                  <th className="text-right">Custo direto</th><th className="text-right">+ Rateio</th><th className="text-right">= Custo/aluno</th>
+                  <th className="text-right">Sugestões (mín · alvo · premium)</th><th className="w-32">Preço (R$)</th><th className="text-right">Margem</th>
+                </tr></thead>
+                <tbody>
+                  {linhasPlanos.map((l) => {
+                    const pr = precoPlano(l.plano.id);
+                    const r = resultado(l.cen, pc, pr);
+                    const atual = d.planos.find((x) => x.id === l.plano.id)?.valor;
+                    return (
+                      <tr key={l.plano.id}>
+                        <td><div className="font-medium">{l.plano.nome}</div><div className="text-xs text-muted-foreground">{l.plano.dias} dia(s){atual != null ? ` · atual ${moeda(Number(atual))}` : ""}</div></td>
+                        <td><Num className="h-9" valor={planosEst.find((x) => x.id === l.plano.id)?.mix_pct ?? 0} disabled={leitura} onChange={(n) => setPlanoEst(l.plano.id, { mix_pct: n })} /></td>
+                        <td className="text-right tabular-nums">{numero(l.alunos, 0)}</td>
+                        <td className="text-right tabular-nums">{moeda(l.custoDireto)}</td>
+                        <td className="text-right tabular-nums">{moeda(l.custoRateado)}</td>
+                        <td className="text-right font-medium tabular-nums">{moeda(l.custoPorPagante)}</td>
+                        <td className="text-right">
+                          <div className="flex justify-end gap-1">
+                            {l.sugestoes.map((sg) => (
+                              <button key={sg.nome} type="button" disabled={leitura || sg.preco == null} title={`${sg.nome}: margem ${pct(sg.margemPct, 0)}`}
+                                onClick={() => setPlanoEst(l.plano.id, { preco: sg.preco })}
+                                className={cn("rounded border px-1.5 py-0.5 text-xs tabular-nums hover:bg-muted", sg.preco === pr && "border-marca-grafite bg-accent font-semibold")}>
+                                {sg.preco != null ? moeda(sg.preco) : "—"}
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                        <td><Num className="h-9" valor={pr} disabled={leitura} onChange={(n) => setPlanoEst(l.plano.id, { preco: n })} /></td>
+                        <td className={cn("text-right tabular-nums", r.margem < 0 && "font-semibold text-erro")}>{pct(r.margem * 100)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {Math.round(planosEst.reduce((s2, x) => s2 + x.mix_pct, 0)) !== 100 && (
+                <p className="mt-2 text-xs text-alerta">A escolha estimada soma {pct(planosEst.reduce((s2, x) => s2 + x.mix_pct, 0), 0)}; o cálculo considera a proporção entre os planos.</p>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="space-y-4 pt-4 sm:pt-4">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <Kpi rotulo="Receita bruta" valor={moeda(res.receitaBruta)} detalhe={`preço médio ${moeda(res.preco)}`} />
+                <Kpi rotulo="Taxas + impostos" valor={moeda(res.taxas + res.impostos)} detalhe={`inadimplência ${moeda(res.inadimplencia)}`} />
+                <Kpi rotulo="Lucro" valor={moeda(res.lucro)} destaque={res.lucro >= 0 ? "verde" : "vermelho"} />
+                <Kpi rotulo="Margem" valor={pct(res.margem * 100)} destaque={res.margem * 100 >= params.margem_alvo_pct ? "verde" : res.margem >= 0 ? "amarelo" : "vermelho"} />
+              </div>
+              {!leitura && <div className="flex justify-end"><Button variant="marca" onClick={definirValoresPlanos}>Definir preços dos planos</Button></div>}
+            </CardContent>
+          </Card>
+        </Etapa>
+      )}
+
+      {!temPlanos && <Etapa n={3} titulo="Escolha do preço" descricao="Três sugestões pela margem. Clique numa delas ou digite outro valor. Salvar guarda o preço em estudo; “Definir como valor final” libera a adesão." acoes={<BotaoSalvar sujoAqui={precoSujo} onClick={salvarPreco} rotulo="Salvar preço" />}>
       <div className="grid gap-3 md:grid-cols-3">
         {sug.map((s) => (
           <Card key={s.nome} className={cn("cursor-pointer p-4 transition-shadow hover:shadow-md", s.preco === preco && "ring-2 ring-marca-grafite")} onClick={() => s.preco && setPrecoEscolhido(s.preco)}>
@@ -398,11 +528,31 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
         </CardContent>
       </Card>
 
-      </Etapa>
+      <ComoCalculado cen={cen} pc={pc} preco={preco} />
+      </Etapa>}
 
       <Etapa n={4} titulo="Riscos e referências" descricao="Como o resultado muda com a adesão e como foram os passeios/eventos anteriores.">
+      <Card>
+        <CardHeader><CardTitle>Cenários lado a lado</CardTitle><CardDescription>E se a adesão for menor ou maior que a estimada? {temPlanos ? "Com os preços por plano escolhidos." : `No preço de ${moeda(preco)}.`}</CardDescription></CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-3">
+          {comparados.map((c) => (
+            <div key={c.nome} className={cn("rounded-lg border p-3", c.nome === "Realista" && "border-marca-grafite", c.resultado.lucro < 0 && "border-red-300 bg-red-50 dark:bg-red-950/20")}>
+              <div className="flex items-baseline justify-between"><p className="font-semibold">{c.nome}</p><span className="text-xs text-muted-foreground">adesão {pct(c.adesao, 0)}</span></div>
+              <dl className="mt-2 space-y-1 text-sm">
+                <div className="flex justify-between"><dt className="text-muted-foreground">Alunos</dt><dd className="tabular-nums">{numero(c.alunos, 0)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Custo total</dt><dd className="tabular-nums">{moeda(c.custoTotal)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Custo por aluno</dt><dd className="tabular-nums">{moeda(c.custoPorAluno)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Receita</dt><dd className="tabular-nums">{moeda(c.resultado.receitaBruta)}</dd></div>
+                <div className="flex justify-between font-semibold"><dt>Lucro</dt><dd className={cn("tabular-nums", c.resultado.lucro < 0 && "text-erro")}>{moeda(c.resultado.lucro)}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted-foreground">Margem</dt><dd className="tabular-nums">{pct(c.resultado.margem * 100)}</dd></div>
+                {c.precoRecomendado != null && <div className="flex justify-between text-xs"><dt className="text-muted-foreground">Preço p/ margem alvo</dt><dd className="tabular-nums">{moeda(c.precoRecomendado)}</dd></div>}
+              </dl>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
+        {!temPlanos && <Card>
           <CardHeader><CardTitle>Sensibilidade à adesão</CardTitle><CardDescription>No preço de {moeda(preco)}.</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto">
             <table className="tabela">
@@ -420,10 +570,10 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
               </tbody>
             </table>
           </CardContent>
-        </Card>
+        </Card>}
 
-        <Card>
-          <CardHeader><CardTitle>Passeios e eventos anteriores</CardTitle><CardDescription>Realizados ou fechados, para comparação.</CardDescription></CardHeader>
+        <Card className={temPlanos ? "xl:col-span-2" : undefined}>
+          <CardHeader><CardTitle>Eventos anteriores</CardTitle><CardDescription>Realizados ou fechados, para comparação.</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto">
             {comparacao.dados?.length ? (
               <table className="tabela">
@@ -463,7 +613,28 @@ export function AbaPrecificacao({ q }: { q: PasseioQ }) {
   );
 }
 
+/** Explicação curta, com os números do evento, de como o preço sai da conta. */
+function ComoCalculado({ cen, pc, preco }: { cen: ReturnType<typeof cenario>; pc: ParametrosPrecificacao; preco: number }) {
+  if (!cen.pagantes) return null;
+  const custoPag = cen.custoTotal / cen.pagantes;
+  const imp = pc.impostos_modo === "valor" ? 0 : pc.impostos_pct;
+  const deducoes = cen.taxaPctMedia * 100 + imp + pc.inadimplencia_pct;
+  return (
+    <details className="rounded-md border bg-muted/40 p-3 text-sm">
+      <summary className="cursor-pointer font-medium">Como o preço é calculado</summary>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+        <li>Custo total {moeda(cen.custoTotal)} ÷ {cen.pagantes} pagantes = <strong className="text-foreground">{moeda(custoPag)}</strong> por aluno pagante.</li>
+        <li>Somam-se as taxas fixas de pagamento{pc.impostos_modo === "valor" ? " e o imposto por aluno" : ""}: {moeda(cen.taxaFixaMedia + (pc.impostos_modo === "valor" ? Number(pc.impostos_valor) || 0 : 0))}.</li>
+        <li>Do preço saem {pct(deducoes)} (taxas % de cartão, impostos e inadimplência) e a margem desejada.</li>
+        <li>Preço = custo ÷ (100% − deduções − margem). Ex.: margem alvo {pct(pc.margem_alvo_pct, 0)} → divide por {pct(100 - deducoes - pc.margem_alvo_pct)}.</li>
+        <li>No preço escolhido ({moeda(preco)}), cada pagante deixa {moeda(preco - custoPag)} acima do custo direto, antes das deduções.</li>
+      </ol>
+    </details>
+  );
+}
+
 interface Rascunho {
+  planos?: { id: string; mix_pct: number; preco: number | null }[];
   custos?: CustoPasseio[];
   params?: ParametrosPrecificacao;
   preco?: number | null;

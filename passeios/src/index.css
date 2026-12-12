@@ -3,31 +3,77 @@
 @tailwind utilities;
 
 @layer base {
+  /* Design system Colégio Nova Meta 2027: papel, tinta, amarelo #FFF200 e cosmos #1E1A3A; Fraunces nos títulos, Poppins no texto. */
   :root {
-    /* Paleta: amarelo #fff200, grafite #242021; secundárias #faa300, #7852bc, #ff357f */
-    --background: 48 20% 97%;
-    --foreground: 345 6% 13%;
+    --background: 42 50% 94%;        /* papel #F7F3EA */
+    --foreground: 345 6% 13%;        /* tinta #242021 */
     --card: 0 0% 100%;
     --card-foreground: 345 6% 13%;
     --primary: 345 6% 13%;
     --primary-foreground: 57 100% 50%;
     --secondary: 57 100% 50%;
     --secondary-foreground: 345 6% 13%;
-    --muted: 48 14% 93%;
-    --muted-foreground: 345 4% 40%;
-    --accent: 57 100% 92%;
+    --muted: 40 32% 90%;             /* #EFE9DC */
+    --muted-foreground: 290 3% 41%;  /* #6B666C */
+    --accent: 56 100% 85%;           /* amarelo suave #FFF9B0 */
     --accent-foreground: 345 6% 13%;
-    --destructive: 4 70% 50%;
+    --destructive: 0 62% 45%;        /* #B92B2B */
     --destructive-foreground: 0 0% 100%;
-    --border: 48 10% 86%;
-    --input: 48 8% 80%;
-    --ring: 262 43% 53%;
-    --radius: 0.65rem;
+    --border: 40 23% 86%;            /* #E4DED2 */
+    --input: 40 19% 78%;             /* #D3CBBB */
+    --ring: 253 60% 57%;             /* #6C4FD3 */
+    --lateral: 246 38% 17%;          /* cosmos #1E1A3A */
+    --lateral-hi: 246 38% 25%;       /* #2D2858 */
+    --ok: 143 75% 27%;               /* #11773a */
+    --erro: 0 62% 45%;
+    --radius: 0.75rem;
+  }
+  .dark {
+    --background: 246 42% 12%;       /* #13112A */
+    --foreground: 42 33% 94%;        /* #F4F1EA */
+    --card: 246 38% 16%;             /* #1C1938 */
+    --card-foreground: 42 33% 94%;
+    --primary: 57 100% 50%;
+    --primary-foreground: 345 6% 13%;
+    --secondary: 57 100% 50%;
+    --secondary-foreground: 345 6% 13%;
+    --muted: 245 36% 19%;            /* #221F42 */
+    --muted-foreground: 249 18% 64%; /* #9893B4 */
+    --accent: 51 29% 18%;            /* #3A3620 */
+    --accent-foreground: 57 100% 50%;
+    --destructive: 0 82% 70%;
+    --destructive-foreground: 345 6% 13%;
+    --border: 246 32% 25%;           /* #302C55 */
+    --input: 246 30% 32%;            /* #3E396A */
+    --ring: 252 82% 77%;
+    --lateral: 246 50% 8%;           /* #0C0A1E */
+    --lateral-hi: 246 40% 20%;
+    --ok: 144 48% 53%;               /* #4FC27C */
+    --erro: 0 82% 70%;
+    color-scheme: dark;
   }
   * { @apply border-border; }
   body { @apply bg-background text-foreground antialiased; font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1, h2, .font-display { font-family: "Fraunces", Georgia, serif; letter-spacing: -0.01em; }
+  h1 { font-weight: 700; }
   input[type="number"]::-webkit-inner-spin-button { opacity: 0.5; }
 }
+
+/* Modo escuro: cores fixas usadas em avisos e destaques. */
+.dark .bg-marca-grafite { background-color: #3E396A; }
+.dark .border-marca-grafite { border-color: #FFF200; }
+.dark .ring-marca-grafite { --tw-ring-color: #FFF200; }
+.dark .bg-red-50, .dark .bg-red-100 { background-color: #3A1719; }
+.dark .text-red-800, .dark .text-red-700 { color: #F17676; }
+.dark .border-red-300, .dark .border-red-200 { border-color: #6b2a2d; }
+.dark .bg-amber-50, .dark .bg-amber-100, .dark .bg-amber-200 { background-color: #352610; }
+.dark .text-amber-900, .dark .text-amber-800 { color: #F0AE48; }
+.dark .border-amber-300 { border-color: #6b4c1a; }
+.dark .bg-green-50, .dark .bg-green-100 { background-color: #10301D; }
+.dark .text-green-800 { color: #4FC27C; }
+.dark .bg-blue-100 { background-color: #26204A; }
+.dark .text-blue-800 { color: #A895F5; }
+.dark .text-black { color: #F4F1EA; }
 
 @layer components {
   .tabela { @apply w-full text-sm; }

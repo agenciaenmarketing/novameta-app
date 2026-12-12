@@ -70,14 +70,15 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
     if (!ok || !(await salvar(true))) return;
     try {
       await db.update("passeios", { id: p.id }, { status: "fechado" });
-      toast.success(`${t.Nome} fechado.`);
+      relatorio(true); // fechou → já entrega o relatório geral (financeiro + adesão)
+      toast.success(`${t.Nome} fechado. Relatório geral baixado.`);
       mudou();
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
 
-  const relatorio = () => {
+  const relatorio = (recemFechado = false) => {
     const { salas, geral } = metricasPorSala(d.participacoes, d.cobrancas, d.todasTurmas, p.valor_final);
     const motivos = motivosAgregados(d.participacoes);
     const nao = d.participacoes.filter((pt) => pt.resposta === "nao").length;
@@ -96,7 +97,7 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
       `Relatório de fechamento — ${p.nome}`,
       [
         `${t.Nome} · ${p.destino} · ${data(p.data)}${p.hora_saida ? ` · ${hora(p.hora_saida)}–${hora(p.hora_retorno)}` : ""} · valor ${moeda(p.valor_final)}`,
-        `Status: ${p.status === "fechado" ? `fechado em ${p.fechado_em ? new Date(p.fechado_em).toLocaleDateString("pt-BR") : "—"}` : "em fechamento"} · meta de adesão ${pct(p.meta_adesao, 0)}`,
+        `Status: ${recemFechado ? `fechado em ${new Date().toLocaleDateString("pt-BR")}` : p.status === "fechado" ? `fechado em ${p.fechado_em ? new Date(p.fechado_em).toLocaleDateString("pt-BR") : "—"}` : "em fechamento"} · meta de adesão ${pct(p.meta_adesao, 0)}`,
       ],
       [
         {
@@ -119,6 +120,18 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
           titulo: `Motivos do Não (${nao} recusa(s))`,
           head: ["Motivo", "Qtd", "% das recusas"],
           body: motivos.map((m) => [MOTIVOS_NAO[m.motivo], m.qtd, pct(m.pct, 0)]),
+        }] : []),
+        ...(d.planos.length ? [{
+          titulo: "Adesão por plano",
+          head: ["Plano", "Preço", "Alunos", "% dos confirmados", "Pagos", "Recebido"],
+          body: [
+            ...d.planos.map((pl) => {
+              const pts = d.participacoes.filter((pt) => pt.resposta === "sim" && pt.plano_id === pl.id);
+              const cobs = pts.map((pt) => x.cobPorPart.get(pt.id)).filter((c) => c?.status === "pago");
+              return [pl.nome, moeda(pl.valor), pts.length, pct(f.confirmados ? (pts.length / f.confirmados) * 100 : 0, 0), cobs.length, moeda(cobs.reduce((s2, c) => s2 + Number(c!.valor_pago ?? c!.valor ?? 0), 0))];
+            }),
+            ["Sem plano informado", "—", d.participacoes.filter((pt) => pt.resposta === "sim" && !pt.plano_id).length, "", "", ""],
+          ],
         }] : []),
         {
           titulo: "Participação e pagamentos",
@@ -246,7 +259,7 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
       </Card>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={relatorio}><FileDown /> PDF completo do fechamento</Button>
+        <Button variant="outline" onClick={() => relatorio()}><FileDown /> Relatório geral (PDF)</Button>
         {!leitura && <Button variant="outline" onClick={() => salvar()}><Save /> Salvar</Button>}
         {!leitura && <Button variant="destructive" onClick={fechar}><Lock /> Fechar {t.nome}</Button>}
       </div>
