@@ -1,5 +1,5 @@
-> Especificação original usada para gerar a versão atual no Lovable (out/2026).
-> Stack alvo agora: Hostinger (novameta.app/passeios) + MySQL. Ver `README.md`.
+> Especificação funcional definida em out/2026 (escrita como prompt para Lovable).
+> Stack alvo agora: Hostinger (novameta.app/passeios) + PHP + MySQL, com login e base de alunos comuns. Ver `CLAUDE.md` na raiz.
 
 # Sistema de Controle de Passeios — Colégio Nova Meta
 
