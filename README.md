@@ -6,7 +6,7 @@ Portal de gestão das BUs do Colégio Nova Meta, publicado em **novameta.app** (
 |---|---|---|
 | `/` | Portal (escolha da BU) | pronto |
 | `/uniforme` | Uniformes: vendas, encomendas, estoque, compras, trocas, DRE | pronto (validado como artefato) |
-| `/passeios` | Passeios | aguardando migração do código |
+| `/passeios` | Passeios e eventos | código no repositório; falta migrar para API PHP + MySQL |
 | — | Limpeza e manutenção, Cantina, Cursos extras | planejado |
 
 ## Arquitetura alvo

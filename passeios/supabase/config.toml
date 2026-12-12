@@ -1,0 +1,7 @@
+project_id = "nova-meta-passeios"
+
+[functions.ai]
+verify_jwt = true
+
+[functions.admin-usuarios]
+verify_jwt = true

@@ -1,0 +1,250 @@
+// Comunicados às famílias pela agenda digital (Layers): comunicado oficial e régua de lembretes.
+import type { Comunicado, Papel, Participacao, Passeio, PublicoDisparo, StatusCobrancaEfetivo } from "./types";
+import { data, moeda, somarDias } from "./format";
+import { termos } from "./termos";
+import { FORMAS } from "./rotulos";
+
+export const ASSINATURA = "Coordenação Pedagógica – Colégio Nova Meta";
+
+export type FaseRegua = "adesao" | "cobranca" | "logistica" | "pos";
+
+export const FASES: Record<FaseRegua, { titulo: string; descricao: string }> = {
+  adesao: { titulo: "Respostas", descricao: "Lembretes para quem ainda não respondeu" },
+  cobranca: { titulo: "Pagamento", descricao: "Vencimento e atraso" },
+  logistica: { titulo: "Preparação e dia", descricao: "Orientações finais e do dia" },
+  pos: { titulo: "Pós", descricao: "Encerramento" },
+};
+
+export interface ItemRegua {
+  chave: string;
+  titulo: string;
+  publico: PublicoDisparo;
+  data_prevista: string | null;
+  ordem: number;
+  fase: FaseRegua;
+  responsavel: Papel;
+  objetivo: string;
+}
+
+/** Chaves da régua padrão (outras chaves antigas não enviadas são removidas ao recalcular). */
+export const CHAVES_REGUA = ["oficial", "resposta+7", "prazo-0", "venc-0", "venc+1", "orientacoes", "dia"];
+
+/**
+ * Régua padrão derivada das datas. `abertura` = dia do comunicado oficial (D0).
+ * Cada lembrete vai só para quem ainda precisa agir.
+ */
+export function reguaPadrao(p: Passeio, abertura: string): ItemRegua[] {
+  const t = termos(p.tipo);
+  const itens: Omit<ItemRegua, "ordem">[] = [
+    { chave: "oficial", titulo: `Comunicado oficial ${t.do}`, publico: "todos", data_prevista: abertura, fase: "adesao", responsavel: "coordenacao", objetivo: `Apresentar ${t.o} e abrir as respostas.` },
+    { chave: "resposta+7", titulo: "Lembrete: 7 dias do comunicado", publico: "pendentes", data_prevista: somarDias(abertura, 7), fase: "adesao", responsavel: "coordenacao", objetivo: "Reforçar o convite para quem ainda não respondeu." },
+  ];
+  if (p.prazo_confirmacao) {
+    itens.push({ chave: "prazo-0", titulo: "Hoje é o último dia de respostas", publico: "pendentes", data_prevista: p.prazo_confirmacao, fase: "adesao", responsavel: "coordenacao", objetivo: "Último aviso para responder SIM ou NÃO." });
+  }
+  if (p.vencimento_pagamento) {
+    itens.push(
+      { chave: "venc-0", titulo: "Hoje é o último dia para pagar", publico: "emitidos_nao_pagos", data_prevista: p.vencimento_pagamento, fase: "cobranca", responsavel: "financeiro", objetivo: "Aviso no dia do vencimento para quem confirmou e não pagou." },
+      { chave: "venc+1", titulo: "Pagamento em atraso", publico: "vencidos", data_prevista: somarDias(p.vencimento_pagamento, 1), fase: "cobranca", responsavel: "financeiro", objetivo: "Avisar o atraso e orientar a regularização." },
+    );
+  }
+  itens.push(
+    { chave: "orientacoes", titulo: `Orientações finais ${t.do}`, publico: "sim", data_prevista: somarDias(p.data, -2), fase: "logistica", responsavel: "coordenacao", objetivo: "O que levar, horários e cuidados." },
+    { chave: "dia", titulo: `Orientações do dia ${t.do}`, publico: "pagos", data_prevista: p.data, fase: "logistica", responsavel: "coordenacao", objetivo: "Horário de chegada e lembretes do dia." },
+  );
+  return itens.map((i, ordem) => ({ ...i, ordem }));
+}
+
+const MAPA_PADRAO = new Map<string, Pick<ItemRegua, "fase" | "responsavel" | "objetivo">>();
+/** Fase, responsável e objetivo de um disparo (inclusive personalizados). */
+export function infoDisparo(c: Pick<Comunicado, "chave" | "publico">): Pick<ItemRegua, "fase" | "responsavel" | "objetivo"> {
+  if (!MAPA_PADRAO.size) {
+    const fake = { data: "2000-02-01", prazo_confirmacao: "2000-01-20", vencimento_pagamento: "2000-01-25", tipo: "passeio" } as Passeio;
+    for (const i of reguaPadrao(fake, "2000-01-01")) MAPA_PADRAO.set(i.chave, i);
+  }
+  const m = MAPA_PADRAO.get(c.chave);
+  if (m) return { fase: m.fase, responsavel: m.responsavel, objetivo: m.objetivo };
+  const fin = ["emitidos_nao_pagos", "vencidos"].includes(c.publico);
+  return { fase: fin ? "cobranca" : c.publico === "presentes" ? "pos" : "adesao", responsavel: fin ? "financeiro" : "coordenacao", objetivo: "Disparo personalizado." };
+}
+
+const SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+function diaDaSemana(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+/** "08:00" → "08h00" */
+const hh = (h: string | null) => (h ? h.slice(0, 5).replace(":", "h") : "—");
+
+/** Texto com uma linha por item vira lista com marcador. */
+function lista(texto: string | null | undefined, marcador = "•"): string[] {
+  return (texto ?? "").split(/\n|;/).map((l) => l.trim()).filter(Boolean).map((l) => `${marcador} ${l.replace(/^[-•*]\s*/, "")}`);
+}
+
+function formasTexto(p: Passeio): string {
+  const f = (p.formas_pagamento || []).map((x) => FORMAS[x].toLowerCase());
+  const txt = f.length > 1 ? `${f.slice(0, -1).join(", ")} ou ${f.at(-1)}` : f[0] ?? "";
+  return txt + (p.parcelas_max > 1 ? ` (cartão em até ${p.parcelas_max}x)` : "");
+}
+
+const linhas = (...l: (string | string[] | false | null | undefined)[]) =>
+  l.flat().filter((x): x is string => typeof x === "string").join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+/** Comunicado oficial no estilo do colégio: emojis, seções curtas e chamada para ação. */
+export function comunicadoOficialPadrao(p: Passeio): { titulo: string; texto: string } {
+  const t = termos(p.tipo);
+  const titulo = `${t.Nome}: ${p.nome}`;
+  const ev = p.tipo === "evento";
+  const texto = linhas(
+    `${ev ? "🎉✨" : "🚌🌟"} ${t.Nome.toUpperCase()} ${ev ? "" : "AO "}${p.nome.toUpperCase()} ${ev ? "✨🎉" : "🌟🚌"}`.replace(/\s+/g, " "),
+    p.chamada && `${p.chamada} 🥳`,
+    "",
+    "Queridos pais e responsáveis,",
+    "",
+    `Está chegando ${t.o} ${ev ? "" : "ao "}${p.nome}! 💙`.replace(/\s+/g, " "),
+    p.objetivo ?? `Preparamos um dia especial para os alunos aproveitarem muito, com segurança, diversão e muitas lembranças boas!`,
+    "",
+    `📅 DATA: ${data(p.data)} — ${diaDaSemana(p.data)}`,
+    p.hora_saida && (ev ? `⏰ INÍCIO: ${hh(p.hora_saida)}` : `🚌 SAÍDA DO COLÉGIO: ${hh(p.hora_saida)}`),
+    p.hora_retorno && (ev ? `🏁 TÉRMINO: ${hh(p.hora_retorno)}` : `🏫 RETORNO AO COLÉGIO: ${hh(p.hora_retorno)}`),
+    p.local_embarque && (ev ? `📍 LOCAL: ${p.local_embarque}` : `📍 EMBARQUE: ${p.local_embarque}`),
+    p.programacao && ["", "🗓️ PROGRAMAÇÃO", ...lista(p.programacao)],
+    (p.lanche_obs || p.lanche_incluso) && [
+      "",
+      "🍎 ALIMENTAÇÃO",
+      p.lanche_incluso ? "O lanche está incluso! 😋" : "Sugerimos levar na mochila:",
+      ...lista(p.lanche_obs),
+    ],
+    p.uniforme && ["", ev ? "👕 VESTIMENTA" : "👕 O QUE VESTIR", ...lista(p.uniforme, "•")],
+    p.o_que_levar && ["", "🎒 NÃO ESQUECER", ...lista(p.o_que_levar, "✔️")],
+    p.nao_permitido && ["", "🚫 O QUE NÃO É PERMITIDO?", ...lista(p.nao_permitido)],
+    p.avisos && ["", "⚠️ IMPORTANTE", ...lista(p.avisos, "👉")],
+    "",
+    "💰 INVESTIMENTO",
+    p.valor_final != null ? moeda(p.valor_final) : "Valor a confirmar",
+    p.valor_inclui && ["", "O valor inclui:", ...lista(p.valor_inclui, "✅")],
+    "",
+    `📌 Pagamento: via ${formasTexto(p)}`,
+    p.vencimento_pagamento && `📅 Vencimento: ${data(p.vencimento_pagamento)}`,
+    "",
+    `✅ CONFIRMAÇÃO ${t.do.toUpperCase()}`,
+    ev ? "Para organizarmos tudo com carinho, precisamos da sua confirmação." : "Para garantirmos a compra antecipada dos ingressos e a reserva dos lugares no ônibus, precisamos da sua confirmação.",
+    `👉 Responda à pendência com SIM ou NÃO${p.prazo_confirmacao ? ` até ${data(p.prazo_confirmacao)}` : ""}. A resposta SIM vale como autorização.`,
+    p.contato_responsavel && ["", `💬 Dúvidas: ${p.contato_responsavel}`],
+    "",
+    `💙 Será um dia muito especial! Contamos com a participação de vocês para que nossos alunos aproveitem cada momento dessa experiência!`,
+    "",
+    ev ? `${p.nome}, estamos chegando! 🥳🎉` : `${p.nome}, aí vamos nós! 🥳🚌`,
+    "",
+    ASSINATURA,
+  );
+  return { titulo, texto };
+}
+
+/** Textos padrão da régua de lembretes (agenda digital), no mesmo tom do comunicado. */
+export function textoLembretePadrao(chave: string, p: Passeio): string {
+  const t = termos(p.tipo);
+  const n = p.nome;
+  const fim = (...l: (string | string[] | false | null | undefined)[]) => linhas("Queridos pais e responsáveis,", "", ...l, "", ASSINATURA);
+  switch (chave) {
+    case "resposta+7":
+      return fim(
+        `⏳ Ainda dá tempo! ${t.O} ${n} está chegando e ainda não recebemos a sua resposta.`,
+        `📅 ${data(p.data)} — ${diaDaSemana(p.data)}`,
+        p.chamada && `${p.chamada} 💙`,
+        "",
+        `👉 Responda à pendência com SIM ou NÃO${p.prazo_confirmacao ? ` até ${data(p.prazo_confirmacao)}` : ""}. Assim garantimos a vaga do seu filho(a)!`,
+      );
+    case "prazo-0":
+      return fim(
+        `🚨 HOJE é o último dia para responder sobre ${t.o} ${n}!`,
+        "",
+        "👉 Responda à pendência com SIM ou NÃO até o fim do dia.",
+        p.tipo === "evento" ? "Depois do prazo não conseguimos garantir a participação. 💙" : "Depois do prazo não conseguimos garantir ingresso e lugar no ônibus. 💙",
+      );
+    case "venc-0":
+      return fim(
+        `💰 HOJE é o último dia para o pagamento ${t.do} ${n}.`,
+        `Valor: ${moeda(p.valor_final)} · Forma: ${formasTexto(p)}`,
+        "",
+        "Se você já pagou, por favor desconsidere esta mensagem. Obrigado! 💙",
+      );
+    case "venc+1":
+      return fim(
+        `⚠️ Não identificamos o pagamento ${t.do} ${n} (vencimento ${data(p.vencimento_pagamento)}).`,
+        "",
+        `👉 Regularize o quanto antes para garantir a participação do seu filho(a). Em caso de dificuldade, fale com o financeiro — estamos aqui para ajudar.`,
+        "Se já pagou, envie o comprovante pela agenda digital. 💙",
+      );
+    case "orientacoes":
+      return fim(
+        `🎒 Está chegando! Seguem as orientações finais ${t.do} ${n}:`,
+        "",
+        `📅 ${data(p.data)} — ${diaDaSemana(p.data)}`,
+        p.hora_saida && (p.tipo === "evento" ? `⏰ Início: ${hh(p.hora_saida)}` : `🚌 Saída do colégio: ${hh(p.hora_saida)} (chegue 15 minutos antes)`),
+        p.hora_retorno && (p.tipo === "evento" ? `🏁 Término: ${hh(p.hora_retorno)}` : `🏫 Retorno: ${hh(p.hora_retorno)}`),
+        p.uniforme && ["", "👕 O que vestir:", ...lista(p.uniforme)],
+        p.o_que_levar && ["", "✔️ Não esquecer:", ...lista(p.o_que_levar, "✔️")],
+        p.lanche_obs && ["", "🍎 Alimentação:", ...lista(p.lanche_obs)],
+        p.nao_permitido && ["", "🚫 Não é permitido:", ...lista(p.nao_permitido)],
+      );
+    case "dia":
+      return fim(
+        `🥳 É HOJE! ${t.O} ${n} chegou!`,
+        p.hora_saida && (p.tipo === "evento" ? `⏰ Início às ${hh(p.hora_saida)}.` : `🚌 Saída às ${hh(p.hora_saida)} — chegue com 15 minutos de antecedência.`),
+        p.hora_retorno && (p.tipo === "evento" ? `🏁 Término previsto às ${hh(p.hora_retorno)}.` : `🏫 Retorno previsto às ${hh(p.hora_retorno)}. Qualquer alteração será avisada por aqui.`),
+        "",
+        "Confira a mochila, capriche no protetor solar e aproveite muito! 💙",
+      );
+    default:
+      return fim(`Informativo sobre ${t.o} ${n}.`);
+  }
+}
+
+/** Status de pagamento visto por quem gera a lista. Coordenação só enxerga "pago"/"nao_pago". */
+export type StatusVisivel = StatusCobrancaEfetivo | "nao_pago";
+
+export function destinatarios(
+  publico: PublicoDisparo,
+  participacoes: Participacao[],
+  statusDe: (participacaoId: string) => StatusVisivel,
+): Participacao[] {
+  return participacoes.filter((p) => {
+    switch (publico) {
+      case "todos": return true;
+      case "pendentes": return p.resposta === "pendente";
+      case "sim": return p.resposta === "sim";
+      case "sem_autorizacao": return p.resposta === "sim" && !p.autorizacao;
+      case "emitidos_nao_pagos": {
+        if (p.resposta !== "sim") return false;
+        const s = statusDe(p.id);
+        return s === "emitido" || s === "vencido" || s === "nao_pago";
+      }
+      case "vencidos": {
+        if (p.resposta !== "sim") return false;
+        const s = statusDe(p.id);
+        return s === "vencido" || s === "nao_pago";
+      }
+      case "pagos": {
+        if (p.resposta !== "sim") return false;
+        const s = statusDe(p.id);
+        return s === "pago" || s === "isento";
+      }
+      case "presentes": return p.presenca_ida;
+    }
+  });
+}
+
+/** Pendentes de envio com data até hoje (inclui atrasados). */
+export function disparosDoDia(comunicados: Comunicado[], hoje: string): Comunicado[] {
+  return comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && c.data_prevista != null && c.data_prevista <= hoje);
+}
+
+/** Recado individual de cobrança para a agenda digital do aluno. */
+export function mensagemCobranca(nomeResponsavel: string | null, aluno: string, p: Passeio, valor: number | null, vencimento: string | null, vencido: boolean): string {
+  const saud = nomeResponsavel ? `Prezado(a) ${nomeResponsavel.split(" ")[0]},` : "Prezada família,";
+  const corpo = vencido
+    ? `não identificamos o pagamento do passeio "${p.nome}" de ${aluno}, no valor de ${moeda(valor)}, com vencimento em ${data(vencimento)}. Pedimos que regularize o quanto antes para garantir a vaga.`
+    : `lembramos que o pagamento do passeio "${p.nome}" de ${aluno}, no valor de ${moeda(valor)}, vence em ${data(vencimento)}.`;
+  return `${saud}\n\n${corpo}\n\nSe já efetuou o pagamento, por favor desconsidere ou envie o comprovante pela agenda digital.\n\nAtenciosamente,\nFinanceiro – Colégio Nova Meta`;
+}

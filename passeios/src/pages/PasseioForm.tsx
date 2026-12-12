@@ -1,0 +1,226 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "sonner";
+import { db, mudou, useDados } from "@/data";
+import { useAuth } from "@/auth/AuthContext";
+import type { FormaPagamento, Passeio } from "@/lib/types";
+import { FORMAS, SEGMENTOS } from "@/lib/rotulos";
+import { somenteLeitura } from "@/lib/passeio";
+import { termos } from "@/lib/termos";
+import { CHAVE_SIMULACAO, type Simulacao } from "./Simulador";
+import { Cabecalho, Carregando, Erro } from "@/components/comum";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Campo, Checkbox, Input, Textarea } from "@/components/ui/input";
+
+type Form = Omit<Passeio, "id" | "status" | "valor_final" | "aprendizados" | "fechado_em">;
+
+const VAZIO: Form = {
+  tipo: "passeio", chamada: "", nao_permitido: "", avisos: "",
+  nome: "", destino: "", objetivo: "", data: "", hora_saida: "07:30", hora_retorno: "17:00", local_embarque: "Portão principal do colégio",
+  programacao: "", valor_inclui: "", politica_cancelamento: "",
+  prazo_confirmacao: "", vencimento_pagamento: "", formas_pagamento: ["pix", "boleto"], parcelas_max: 1, o_que_levar: "", uniforme: "Uniforme do colégio",
+  lanche_incluso: false, lanche_obs: "", contato_responsavel: "", meta_adesao: 80, minimo_alunos: 0,
+};
+
+export default function PasseioForm() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const { pode } = useAuth();
+  const { dados, carregando, erro } = useDados(async () => {
+    const [turmas, alunos] = await Promise.all([db.select("turmas", { ativo: true }), db.select("alunos", { ativo: true })]);
+    const passeio = id ? (await db.select("passeios", { id }))[0] : null;
+    const pts = id ? await db.select("passeio_turmas", { passeio_id: id }) : [];
+    const cont = new Map<string, number>();
+    alunos.forEach((a) => a.turma_id && cont.set(a.turma_id, (cont.get(a.turma_id) ?? 0) + 1));
+    return { turmas: turmas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), passeio, turmasSel: pts.map((p) => p.turma_id), cont };
+  }, [id]);
+  const [f, setF] = useState<Form>(VAZIO);
+  const [turmasSel, setTurmasSel] = useState<string[]>([]);
+  const [salvando, setSalvando] = useState(false);
+
+  // Vindo do Simulador de preço: já traz nome e séries.
+  const [simulacao] = useState<Simulacao | null>(() => {
+    if (id) return null;
+    try {
+      const s = sessionStorage.getItem(CHAVE_SIMULACAO);
+      return s ? (JSON.parse(s) as Simulacao) : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (simulacao) {
+      if (simulacao.nome) setF((x) => ({ ...x, nome: simulacao.nome }));
+      setTurmasSel(simulacao.turmas);
+      if (simulacao.formas?.length) setF((x) => ({ ...x, formas_pagamento: simulacao.formas! }));
+    }
+  }, [simulacao]);
+
+  useEffect(() => {
+    if (dados?.passeio) {
+      const { id: _i, status: _s, valor_final: _v, aprendizados: _a, fechado_em: _f, created_at: _c, ...resto } = dados.passeio as Passeio & { created_at?: string };
+      setF({ ...VAZIO, ...resto, hora_saida: resto.hora_saida?.slice(0, 5) ?? null, hora_retorno: resto.hora_retorno?.slice(0, 5) ?? null });
+      setTurmasSel(dados.turmasSel);
+    }
+  }, [dados]);
+
+  if (!pode.editarPedagogico) return <Erro msg="Somente Coordenação e Direção criam ou editam passeios e eventos." />;
+  if (carregando) return <Carregando />;
+  if (erro) return <Erro msg={erro} />;
+  if (dados?.passeio && somenteLeitura(dados.passeio)) return <Erro msg="Encerrado: somente leitura." />;
+
+  const t = termos(f.tipo);
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const toggleForma = (fp: FormaPagamento) => set("formas_pagamento", f.formas_pagamento.includes(fp) ? f.formas_pagamento.filter((x) => x !== fp) : [...f.formas_pagamento, fp]);
+  const elegiveis = turmasSel.reduce((s, t) => s + (dados?.cont.get(t) ?? 0), 0);
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!turmasSel.length) return toast.error("Selecione ao menos uma turma participante.");
+    if (!f.formas_pagamento.length) return toast.error("Selecione ao menos uma forma de pagamento.");
+    if (f.prazo_confirmacao && f.prazo_confirmacao > f.data) return toast.error(`O prazo de confirmação deve ser antes ${t.do}.`);
+    setSalvando(true);
+    try {
+      const campos = {
+        ...f,
+        objetivo: f.objetivo || null, local_embarque: f.local_embarque || null, prazo_confirmacao: f.prazo_confirmacao || null,
+        vencimento_pagamento: f.vencimento_pagamento || null, o_que_levar: f.o_que_levar || null, uniforme: f.uniforme || null,
+        lanche_obs: f.lanche_obs || null, chamada: f.chamada || null, nao_permitido: f.nao_permitido || null, avisos: f.avisos || null, programacao: f.programacao || null, valor_inclui: f.valor_inclui || null, politica_cancelamento: f.politica_cancelamento || null, contato_responsavel: f.contato_responsavel || null, hora_saida: f.hora_saida || null, hora_retorno: f.hora_retorno || null,
+        parcelas_max: Number(f.parcelas_max) || 1, meta_adesao: Number(f.meta_adesao) || 0, minimo_alunos: Number(f.minimo_alunos) || 0,
+      };
+      let pid = id;
+      if (id) {
+        await db.update("passeios", { id }, campos);
+        const antes = new Set(dados?.turmasSel);
+        const remover = [...antes].filter((t) => !turmasSel.includes(t));
+        const adicionar = turmasSel.filter((t) => !antes.has(t));
+        if (remover.length) {
+          await db.remove("passeio_turmas", { passeio_id: id, turma_id: remover });
+          // Remove pendentes das turmas retiradas; quem já respondeu fica (histórico).
+          await db.remove("participacoes", { passeio_id: id, turma_id: remover, resposta: "pendente" });
+        }
+        if (adicionar.length) await db.insert("passeio_turmas", adicionar.map((t) => ({ passeio_id: id, turma_id: t })));
+      } else {
+        const [novo] = await db.insert("passeios", [{ ...campos, status: "precificacao" }]); // já nasce em precificação
+        pid = novo.id;
+        await db.insert("passeio_turmas", turmasSel.map((t) => ({ passeio_id: pid!, turma_id: t })));
+      }
+      const n = await db.gerarParticipacoes(pid!);
+      // Direção: leva os custos e premissas do simulador para a precificação do passeio.
+      if (!id && pode.direcao && simulacao) {
+        await db.insert("custos_passeio", simulacao.custos.filter((c) => c.categoria.trim()).map(({ id: _i, ...c }) => ({ ...c, passeio_id: pid! })));
+        await db.upsert("parametros_precificacao", [{ ...simulacao.params, mix_pagamento: [], passeio_id: pid! }], "passeio_id");
+        try { sessionStorage.removeItem(CHAVE_SIMULACAO); } catch { /* */ }
+      }
+      toast.success(id ? `${t.Nome} atualizado${n ? ` · ${n} aluno(s) incluído(s)` : ""}.` : `${t.Nome} criado com ${n} aluno(s) pendente(s).`);
+      mudou();
+      // A Direção cai direto na precificação do passeio novo.
+      nav(!id && pode.direcao ? `/passeios/${pid}?aba=precificacao` : `/passeios/${pid}`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <form onSubmit={salvar} className="space-y-4">
+      <Cabecalho titulo={id ? `Editar ${t.nome}` : `Novo ${t.nome}`} descricao="Ao salvar, cada aluno ativo das séries selecionadas entra como Pendente." />
+      <div className="inline-flex overflow-hidden rounded-lg border bg-card p-1" role="radiogroup" aria-label="Tipo">
+        {(["passeio", "evento"] as const).map((tp) => (
+          <button key={tp} type="button" role="radio" aria-checked={f.tipo === tp} onClick={() => set("tipo", tp)}
+            className={`rounded-md px-5 py-2 text-sm font-semibold transition-colors ${f.tipo === tp ? "bg-marca-amarelo text-marca-grafite" : "text-muted-foreground hover:bg-muted"}`}>
+            {tp === "passeio" ? "🚌 Passeio" : "🎉 Evento"}
+          </button>
+        ))}
+      </div>
+      <Card>
+        <CardHeader><CardTitle>Dados gerais</CardTitle><CardDescription>O que é {t.o} e por que ele acontece.</CardDescription></CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo rotulo={`Nome ${t.do} *`} className="sm:col-span-2"><Input required value={f.nome} onChange={(e) => set("nome", e.target.value)} /></Campo>
+          <Campo rotulo={f.tipo === "evento" ? "Local *" : "Destino *"} className="sm:col-span-2"><Input required value={f.destino} onChange={(e) => set("destino", e.target.value)} /></Campo>
+          <Campo rotulo="Frase de impacto" ajuda="Abre o comunicado. Ex.: Um dia de muita diversão, aventura e momentos inesquecíveis!" className="sm:col-span-2 lg:col-span-4">
+            <Input value={f.chamada ?? ""} onChange={(e) => set("chamada", e.target.value)} />
+          </Campo>
+          <Campo rotulo="Apresentação / objetivo" ajuda="Parágrafo de abertura do comunicado: por que vale a pena participar." className="sm:col-span-2 lg:col-span-4"><Textarea value={f.objetivo ?? ""} onChange={(e) => set("objetivo", e.target.value)} /></Campo>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Data, horários e roteiro</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo rotulo="Data *"><Input type="date" required value={f.data} onChange={(e) => set("data", e.target.value)} /></Campo>
+          <Campo rotulo={f.tipo === "evento" ? "Início" : "Saída do colégio"}><Input type="time" value={f.hora_saida ?? ""} onChange={(e) => set("hora_saida", e.target.value)} /></Campo>
+          <Campo rotulo={f.tipo === "evento" ? "Término" : "Retorno ao colégio"}><Input type="time" value={f.hora_retorno ?? ""} onChange={(e) => set("hora_retorno", e.target.value)} /></Campo>
+          <Campo rotulo={f.tipo === "evento" ? "Local de encontro" : "Local de embarque"}><Input value={f.local_embarque ?? ""} onChange={(e) => set("local_embarque", e.target.value)} /></Campo>
+          <Campo rotulo="Programação do dia" ajuda="Ex.: 07h30 saída · 09h00 chegada e visita monitorada · 12h00 lanche · 15h30 retorno" className="sm:col-span-2 lg:col-span-4">
+            <Textarea value={f.programacao ?? ""} onChange={(e) => set("programacao", e.target.value)} />
+          </Campo>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Séries participantes</CardTitle></CardHeader>
+        <CardContent>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {dados?.turmas.map((t) => (
+              <label key={t.id} className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm hover:bg-muted/40">
+                <Checkbox checked={turmasSel.includes(t.id)} onChange={(v) => setTurmasSel(v ? [...turmasSel, t.id] : turmasSel.filter((x) => x !== t.id))} />
+                <span className="font-medium">{t.nome}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{SEGMENTOS[t.segmento]} · {dados.cont.get(t.id) ?? 0}</span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">{elegiveis} aluno(s) elegíveis. Alunos avulsos podem ser incluídos depois, no controle pedagógico.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Prazos e pagamento</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo rotulo="Prazo de confirmação"><Input type="date" value={f.prazo_confirmacao ?? ""} onChange={(e) => set("prazo_confirmacao", e.target.value)} /></Campo>
+          <Campo rotulo="Vencimento do pagamento"><Input type="date" value={f.vencimento_pagamento ?? ""} onChange={(e) => set("vencimento_pagamento", e.target.value)} /></Campo>
+          <Campo rotulo="Parcelamento máximo"><Input type="number" min={1} max={12} value={f.parcelas_max} onChange={(e) => set("parcelas_max", Number(e.target.value))} /></Campo>
+          <div />
+          <Campo rotulo="Formas de pagamento aceitas" className="sm:col-span-2 lg:col-span-4">
+            <div className="flex flex-wrap gap-3">
+              {(Object.keys(FORMAS) as FormaPagamento[]).map((fp) => (
+                <label key={fp} className="flex items-center gap-2 text-sm"><Checkbox checked={f.formas_pagamento.includes(fp)} onChange={() => toggleForma(fp)} /> {FORMAS[fp]}</label>
+              ))}
+            </div>
+          </Campo>
+          <Campo rotulo="Meta de adesão (%)"><Input type="number" min={0} max={100} value={f.meta_adesao} onChange={(e) => set("meta_adesao", Number(e.target.value))} /></Campo>
+          <Campo rotulo="Mínimo de alunos"><Input type="number" min={0} value={f.minimo_alunos} onChange={(e) => set("minimo_alunos", Number(e.target.value))} /></Campo>
+          <p className="self-end text-xs text-muted-foreground sm:col-span-2">O valor {t.do} é definido pela Direção na Precificação.</p>
+          <Campo rotulo="O que o valor inclui" ajuda="Um item por linha. Ex.: Transporte de ônibus / Ingresso para o parque." className="sm:col-span-2 lg:col-span-4">
+            <Input value={f.valor_inclui ?? ""} onChange={(e) => set("valor_inclui", e.target.value)} />
+          </Campo>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Orientações às famílias</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <p className="text-sm text-muted-foreground sm:col-span-2">Escreva <strong>um item por linha</strong>: no comunicado cada linha vira um tópico com marcador.</p>
+          <Campo rotulo="Não esquecer (o que levar)"><Textarea rows={5} value={f.o_que_levar ?? ""} onChange={(e) => set("o_que_levar", e.target.value)} placeholder={"Chinelo\nToalha\nProtetor solar"} /></Campo>
+          <Campo rotulo="O que vestir"><Textarea rows={5} value={f.uniforme ?? ""} onChange={(e) => set("uniforme", e.target.value)} placeholder={"Uniforme do colégio\nTênis confortável"} /></Campo>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium"><Checkbox checked={f.lanche_incluso} onChange={(v) => set("lanche_incluso", v)} /> Alimentação inclusa</label>
+            <Textarea rows={5} placeholder={"1 sanduíche\n1 fruta\n1 garrafinha de água"} value={f.lanche_obs ?? ""} onChange={(e) => set("lanche_obs", e.target.value)} />
+          </div>
+          <Campo rotulo="O que não é permitido"><Textarea rows={5} value={f.nao_permitido ?? ""} onChange={(e) => set("nao_permitido", e.target.value)} placeholder={"Isopor ou caixas térmicas\nCaixas de som"} /></Campo>
+          <Campo rotulo="Avisos importantes" className="sm:col-span-2" ajuda="Ex.: chuva, objetos perdidos, guarda-volumes, se haverá aula no dia.">
+            <Textarea rows={4} value={f.avisos ?? ""} onChange={(e) => set("avisos", e.target.value)} />
+          </Campo>
+          <Campo rotulo="Contato para dúvidas"><Input value={f.contato_responsavel ?? ""} onChange={(e) => set("contato_responsavel", e.target.value)} placeholder="Ex.: Coordenação, pela agenda digital ou (11) 3333-4444" /></Campo>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => nav(-1)}>Cancelar</Button>
+        <Button type="submit" variant="marca" disabled={salvando}>{id ? "Salvar alterações" : pode.direcao ? "Criar e ir para a precificação" : `Criar e enviar para a precificação`}</Button>
+      </div>
+    </form>
+  );
+}

@@ -12,7 +12,7 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 |---|---|---|
 | `/` (index.html) | Portal: escolha da BU | pronto (estático) |
 | `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 pronto, em modo demonstração; falta backend |
-| `passeios/` | Adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | versão atual feita em outra sessão do Claude Code (Vercel + Supabase); código ainda não está aqui |
+| `passeios/` | Passeios e eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | código trazido (React + Vite + TS, Supabase); ainda no ar no Vercel; falta migrar para API PHP + MySQL |
 | `limpeza-manutencao/` | Limpeza e manutenção | planejado |
 | `cantina/` | Cantina | planejado |
 | `cursos/` | Cursos extras | planejado |
@@ -69,4 +69,4 @@ SophiA (ERP escolar), Layers (app dos pais; comunicados via copiar e colar), Cre
 
 - Repositório: passar para privado.
 - Uniforme: ver "Perguntas sem resposta" em `docs/historico/uniforme.md`.
-- Passeios: trazer o código da sessão atual do Claude Code; exportar os dados do Supabase (CSV por tabela) antes de desligá-lo.
+- Passeios: exportar os dados do Supabase (CSV por tabela) antes de desligá-lo; escrever `passeios/src/data/apiBackend.ts` para a API PHP.
