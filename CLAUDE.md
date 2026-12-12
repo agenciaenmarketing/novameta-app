@@ -10,7 +10,8 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 
 | Pasta | BU | Situação |
 |---|---|---|
-| `/` (index.html) | Portal: escolha da BU | pronto (estático) |
+| `/` (index.html + `portal/`) | Portal: login único, BUs liberadas, usuários, alunos, histórico | pronto (base comum) |
+| `api/` | API PHP + MySQL da base comum | pronto: login, usuários, permissões, alunos, auditoria |
 | `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 pronto, em modo demonstração; falta backend |
 | `passeios/` | Adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | versão atual feita em outra sessão do Claude Code (Vercel + Supabase); código ainda não está aqui |
 | `limpeza-manutencao/` | Limpeza e manutenção | planejado |
@@ -37,6 +38,17 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 - Escudo: `uniforme/assets/logo-cor.svg` (fundo claro) e `logo-neg.svg` (fundo escuro).
 - Tokens completos: `uniforme/src/part1-style.html`. Novas BUs reutilizam esses tokens.
 
+## Base comum (pronta)
+
+- `api/`: PHP 8 + PDO MySQL, sem dependências. Rotas em `api/index.php`; regras em `api/lib/auth.php` (lista `BUS` com os perfis de cada BU: nova BU entra ali).
+- Schema: `api/sql/001_base_comum.sql` (usuarios, permissoes, sessoes, tentativas_login, alunos, auditoria). Mudanças de schema = novo arquivo numerado.
+- Config real fora do repositório: `~/novameta-config.php` no servidor (modelo em `api/config.exemplo.php`).
+- Sessão: token aleatório em cookie HttpOnly; só o hash fica no banco. Escritas exigem o cabeçalho `X-NM: 1` (anti-CSRF).
+- Perfis: `admin` = Direção geral (todas as BUs como direção + usuários + histórico). Por BU: `direcao`, `secretaria`, `consulta`.
+- Senha provisória gerada pela Direção; troca obrigatória no primeiro acesso. 5 erros de senha bloqueiam 15 min.
+- `comum/nm.js`: cliente da API para as BUs. `NM.exigirBU('uniforme')` devolve `{usuario, perfil}` ou manda para o login do portal e volta depois.
+- Testes: `tests/README.md` (API em PHP + portal no Playwright, computador e celular 390 px).
+
 ## Padrão de front
 
 Novas BUs seguem o padrão do Uniforme:
@@ -60,7 +72,7 @@ SophiA (ERP escolar), Layers (app dos pais; comunicados via copiar e colar), Cre
 
 ## Ordem de trabalho combinada
 
-1. **Base comum:** API PHP + MySQL com login, usuários e permissões por BU, alunos e turmas com importação do SophiA.
+1. ~~**Base comum:** API PHP + MySQL com login, usuários e permissões por BU, alunos e turmas com importação do SophiA.~~ Feito (falta publicar).
 2. **Uniforme:** trocar o modo demonstração pela API e publicar em `/uniforme`.
 3. **Passeios:** trazer o código para `passeios/`, migrar os dados do Supabase para o MySQL e publicar em `/passeios`.
 4. Próximas BUs: limpeza e manutenção, cantina, cursos.

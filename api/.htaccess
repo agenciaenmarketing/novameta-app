@@ -1,0 +1,7 @@
+# Tudo em /api passa pelo index.php; lib/, rotas/ e sql/ não são acessíveis pela web.
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(lib|rotas|sql)(/|$) - [F,L]
+RewriteRule ^config\.exemplo\.php$ - [F,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L,QSA]

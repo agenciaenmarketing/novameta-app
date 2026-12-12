@@ -1,0 +1,7 @@
+# Raiz do novameta.app no Hostinger. A API tem o próprio .htaccess em /api.
+Options -Indexes
+# Arquivos do repositório que não são do site.
+RedirectMatch 404 ^/(tests|docs|\.git|\.claude)(/|$)
+RedirectMatch 404 (^|/)(uniforme/)?tests(/|$)
+RedirectMatch 404 \.(md|py|sql)$
+RedirectMatch 404 (^|/)\.gitignore$

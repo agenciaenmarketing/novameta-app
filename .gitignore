@@ -6,3 +6,5 @@ dados/
 *.xlsx
 *.csv
 .env*
+tests/out/
+novameta-config.php
