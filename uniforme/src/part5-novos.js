@@ -54,7 +54,12 @@ function CupomModal({c0, onClose}){
     setBusy(true); const id=f.id||uid();
     const r=await salvar(()=>dbSet('cupons',id,{codigo:cod,descricao:f.descricao.trim(),tipo:f.tipo,valor,banca:f.banca,validade:f.validade||'',limite:f.limite===''?null:parseInt(f.limite),produtoId:f.produtoId||null,ativo:f.ativo!==false,criadoEm:f.criadoEm||agoraISO(),atualizadoEm:agoraISO(),por:S.me.id||null}),'Cupom salvo'); setBusy(false); if(r) onClose();
   }
-  return html`<${Modal} title=${f.id?'Editar cupom':'Novo cupom'} onClose=${onClose} footer=${html`<label class="check small" style="margin-right:auto"><input type="checkbox" checked=${f.ativo!==false} onChange=${e=>up({ativo:e.target.checked})}/> Ativo</label><button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy} onClick=${ok}>Salvar cupom</button>`}>
+  const usos=f.id? CTX.data.vendas.filter(v=>!v.cancelada&&v.cupom?.id===f.id).length : 0; const [del,setDel]=useState(false);
+  async function excluir(){ setBusy(true); await auditar('Cupom excluído',f.codigo+(usos?' · usado em '+usos+' venda(s)':''),'Excluído pela direção',c0); const r=await salvar(()=>dbDel('cupons',f.id),'Cupom excluído'); setBusy(false); if(r) onClose(); }
+  if (del) return html`<${Modal} title=${'Excluir o cupom '+f.codigo+'?'} onClose=${()=>setDel(false)} footer=${html`<button class="btn" onClick=${()=>setDel(false)}>Voltar</button><button class="btn dangerfill" disabled=${busy} onClick=${excluir}>Excluir cupom</button>`}>
+    <p>${usos?`Ele foi usado em ${usos} venda(s). Essas vendas continuam com o desconto e o código registrados, e o painel e a DRE seguem contando esse desconto. O cupom só some desta lista e não pode mais ser aplicado.`:'Ele ainda não foi usado em nenhuma venda.'}</p>
+    ${usos?html`<p class="small muted">Se a ideia é só parar de usar, prefira desmarcar "Ativo": o cupom fica na lista com o histórico de usos.</p>`:null}<//>`;
+  return html`<${Modal} title=${f.id?'Editar cupom':'Novo cupom'} onClose=${onClose} footer=${html`<label class="check small" style="margin-right:auto"><input type="checkbox" checked=${f.ativo!==false} onChange=${e=>up({ativo:e.target.checked})}/> Ativo</label>${f.id?html`<button class="btn ghost" style="color:var(--bad)" onClick=${()=>setDel(true)}>${I('trash','ic sm')} Excluir</button>`:null}<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy} onClick=${ok}>Salvar cupom</button>`}>
     <div class="frow"><div class="fld"><label for="cp-cod">Código</label><input id="cp-cod" style="text-transform:uppercase" value=${f.codigo} placeholder="MATRICULA2027" onInput=${e=>up({codigo:e.target.value})}/></div>
       <div class="fld"><label for="cp-desc">Descrição / campanha</label><input id="cp-desc" value=${f.descricao} placeholder="Matrícula grátis com uniforme" onInput=${e=>up({descricao:e.target.value})}/></div></div>
     <div class="seg"><button class=${f.tipo==='pct'?'on':''} onClick=${()=>up({tipo:'pct'})}>Percentual (%)</button><button class=${f.tipo==='valor'?'on':''} onClick=${()=>up({tipo:'valor'})}>Valor fixo (R$)</button></div>
@@ -62,7 +67,8 @@ function CupomModal({c0, onClose}){
       <div class="fld"><label for="cp-banca">Quem banca o desconto</label><select id="cp-banca" value=${f.banca} onChange=${e=>up({banca:e.target.value})}><option value="Colégio">Colégio (marketing/matrícula)</option><option value="BU Uniforme">BU Uniforme</option></select></div>
       <div class="fld"><label for="cp-vld">Válido até</label><input id="cp-vld" type="date" value=${f.validade} onInput=${e=>up({validade:e.target.value})}/></div>
       <div class="fld"><label for="cp-prod">Vale para</label><select id="cp-prod" value=${f.produtoId||''} onChange=${e=>up({produtoId:e.target.value})}><option value="">Todos os produtos</option>${CTX.data.produtos.filter(p=>tamanhosVenda(p).length).sort(byNome).map(p=>html`<option value=${p.id}>Só ${p.nome}</option>`)}</select></div>
-      <div class="fld"><label for="cp-lim">Limite de usos</label><input id="cp-lim" type="number" min="1" placeholder="sem limite" value=${f.limite} onInput=${e=>up({limite:e.target.value})}/></div></div>
+      <div class="fld"><label for="cp-lim">Limite de usos</label><input id="cp-lim" type="number" min="1" placeholder="sem limite" value=${f.limite} onInput=${e=>up({limite:e.target.value})}/><span class="hint">Nº de vendas que podem usar o cupom${f.id?` · já usado ${usos}×`:''}</span></div></div>
+    <p class="small muted">Como valem os limites: cada venda que usa o cupom conta 1 uso (não importa quantas peças). Venda cancelada devolve o uso. Em branco = sem limite. Depois da data de validade, ou desmarcado "Ativo", o cupom é recusado na venda.</p>
   <//>`;
 }
 function ViewCupons(){
@@ -257,11 +263,11 @@ function TrocaModal({it, onClose, onOk}){
   const [tam,setTam]=useState(tams.find(t=>t.tam!==it.tamanho)?.tam||tams[0]?.tam||''); const [cond,setCond]=useState(false);
   useEffect(()=>{ if(!tams.some(t=>t.tam===tam)) setTam(tams[0]?.tam||''); },[pid]);
   const livre=(calc.est.get(sku(pid,tam))||ZERO).livre; const novoPreco=precoDe(p,tam)??it.preco; const dif=r2((novoPreco-it.preco)*it.qtd);
-  return html`<${Modal} title="Registrar troca" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${!cond||!tam} onClick=${()=>onOk({produtoId:pid,nome:p.nome,categoria:p.categoria||'',tamanho:tam,preco:novoPreco,custo:custoDe(p,tam),tipo:livre>=it.qtd?'pronta':'encomenda'})}>Confirmar troca</button>`}>
-    <p>Devolvendo: <b>${it.nome}</b> <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''}. A peça devolvida volta para o estoque.</p>
+  return html`<${Modal} title="Registrar troca" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${(it.status==='entregue'&&!cond)||!tam} onClick=${()=>onOk({produtoId:pid,nome:p.nome,categoria:p.categoria||'',tamanho:tam,preco:novoPreco,custo:custoDe(p,tam),tipo:livre>=it.qtd?'pronta':'encomenda'})}>Confirmar troca</button>`}>
+    <p>${it.status==='entregue'?'Devolvendo':'Trocando a encomenda'}: <b>${it.nome}</b> <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''}. ${it.status==='entregue'?'A peça devolvida volta para o estoque.':it.status==='chegou'?'A peça separada volta para o estoque livre.':'Se já foi pedida à confecção, entra no estoque livre quando chegar.'}</p>
     <div class="frow"><div class="fld"><label for="tr-p">Trocar por</label><select id="tr-p" value=${pid} onChange=${e=>setPid(e.target.value)}>${prods.map(x=>html`<option value=${x.id}>${x.nome}</option>`)}</select></div>
       <div class="fld"><label for="tr-t">Tamanho</label><select id="tr-t" value=${tam} onChange=${e=>setTam(e.target.value)}>${tams.map(t=>html`<option value=${t.tam}>${tamLabel(t.tam)}</option>`)}</select></div></div>
-    <div class="note">${livre>=it.qtd?`Tem ${livre} em estoque: sai na hora.`:'Sem estoque neste tamanho: a nova peça vira encomenda.'} ${dif>0?`O responsável paga a diferença de ${brl(dif)}.`:dif<0?`Fica um crédito de ${brl(-dif)} para o responsável.`:'Mesmo preço, sem diferença.'}</div>
-    <label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: a peça está sem lavar e sem uso</label>
+    <div class="note">${livre>=it.qtd?(it.status==='entregue'?`Tem ${livre} em estoque: sai na hora.`:`Tem ${livre} em estoque: fica separada para retirada.`):'Sem estoque neste tamanho: a nova peça vira encomenda.'} ${dif>0?`O responsável paga a diferença de ${brl(dif)}.`:dif<0?`Fica um crédito de ${brl(-dif)} para o responsável.`:'Mesmo preço, sem diferença.'}</div>
+    ${it.status==='entregue'?html`<label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: a peça está sem lavar e sem uso</label>`:null}
   <//>`;
 }

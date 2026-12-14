@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Uniformes Nova Meta</title>
+<title>Uniformes · Nova Meta</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFF200">
+<meta name="apple-mobile-web-app-title" content="Uniformes">
+<meta name="robots" content="noindex">
 <meta name="claude:search" content="Sistema de vendas e controle de uniformes escolares do Colégio Nova Meta. A secretaria registra vendas, encomendas, chegada de peças das confecções e conferências; a direção acompanha painel, DRE, precificação e cupons. Visual amarelo e cosmos com fontes Fraunces e Poppins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1195,6 +1201,7 @@ async function boot(){
 /* ================= componentes base ================= */
 const CTX = {};
 const ICON = {
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
   venda:'<path d="M3 4h2l2.4 10.3c.1.5.6.9 1.1.9h8.4c.5 0 1-.3 1.1-.8L20 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
   encomendas:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   chegada:'<path d="M2.5 6.5h11v9h-11zM13.5 10h4l3 3.2v2.3h-7"/><circle cx="7" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/>',
@@ -1436,7 +1443,7 @@ function ViewVenda(){
   function setTipo(l,tipo){ if (tipo==='pronta' && disp(l.k,l.id)<l.qtd) return toast('Estoque insuficiente para pronta entrega.','aviso'); setCart(c=>c.map(x=>x.id===l.id?{...x,tipo}:x)); }
   const subP=r2(soma(cart.filter(l=>l.tipo==='pronta'),l=>l.qtd*l.preco)), subE=r2(soma(cart.filter(l=>l.tipo==='encomenda'),l=>l.qtd*l.preco));
   const sub=r2(subP+subE); const baseCupom=cupom? (cupom.produtoId? r2(soma(cart.filter(l=>l.produtoId===cupom.produtoId),l=>l.qtd*l.preco)) : sub) : 0; const descCupom=cupom? r2(Math.min(baseCupom, cupom.tipo==='pct'? baseCupom*(+cupom.valor||0)/100 : (+cupom.valor||0))) : 0; const descN=r2(Math.min(sub,Math.max(0,parseNum(desc))+descCupom)); const total=r2(sub-descN); const f=sub>0?total/sub:1;
-  function aplicarCupom(){ const c=validarCupom(cupomTxt); if (c.erro) return toast(c.erro,'erro'); setCupom(c.cupom); setCupomTxt(''); toast('Cupom '+c.cupom.codigo+' aplicado'); }
+  function aplicarCupom(){ const c=validarCupom(cupomTxt); if (c.erro) return toast(c.erro,'erro'); setCupom(c.cupom); setCupomTxt(''); const rest=c.cupom.limite? +c.cupom.limite-CTX.data.vendas.filter(v=>!v.cancelada&&v.cupom?.id===c.cupom.id).length-1 : null; toast('Cupom '+c.cupom.codigo+' aplicado'+(rest!==null?` · restam ${rest} uso(s) depois desta venda`:'')); }
   let agora=0; if (subP>0&&pag.pronta==='pago') agora+=subP*f; if (subE>0){ if(pag.enc==='pago') agora+=subE*f; else if(pag.enc==='sinal') agora+=parseNum(pag.sinal); }
   agora=r2(Math.min(agora,total)); const depois=r2(total-agora);
   async function registrar(){
@@ -1787,7 +1794,12 @@ function CupomModal({c0, onClose}){
     setBusy(true); const id=f.id||uid();
     const r=await salvar(()=>dbSet('cupons',id,{codigo:cod,descricao:f.descricao.trim(),tipo:f.tipo,valor,banca:f.banca,validade:f.validade||'',limite:f.limite===''?null:parseInt(f.limite),produtoId:f.produtoId||null,ativo:f.ativo!==false,criadoEm:f.criadoEm||agoraISO(),atualizadoEm:agoraISO(),por:S.me.id||null}),'Cupom salvo'); setBusy(false); if(r) onClose();
   }
-  return html`<${Modal} title=${f.id?'Editar cupom':'Novo cupom'} onClose=${onClose} footer=${html`<label class="check small" style="margin-right:auto"><input type="checkbox" checked=${f.ativo!==false} onChange=${e=>up({ativo:e.target.checked})}/> Ativo</label><button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy} onClick=${ok}>Salvar cupom</button>`}>
+  const usos=f.id? CTX.data.vendas.filter(v=>!v.cancelada&&v.cupom?.id===f.id).length : 0; const [del,setDel]=useState(false);
+  async function excluir(){ setBusy(true); await auditar('Cupom excluído',f.codigo+(usos?' · usado em '+usos+' venda(s)':''),'Excluído pela direção',c0); const r=await salvar(()=>dbDel('cupons',f.id),'Cupom excluído'); setBusy(false); if(r) onClose(); }
+  if (del) return html`<${Modal} title=${'Excluir o cupom '+f.codigo+'?'} onClose=${()=>setDel(false)} footer=${html`<button class="btn" onClick=${()=>setDel(false)}>Voltar</button><button class="btn dangerfill" disabled=${busy} onClick=${excluir}>Excluir cupom</button>`}>
+    <p>${usos?`Ele foi usado em ${usos} venda(s). Essas vendas continuam com o desconto e o código registrados, e o painel e a DRE seguem contando esse desconto. O cupom só some desta lista e não pode mais ser aplicado.`:'Ele ainda não foi usado em nenhuma venda.'}</p>
+    ${usos?html`<p class="small muted">Se a ideia é só parar de usar, prefira desmarcar "Ativo": o cupom fica na lista com o histórico de usos.</p>`:null}<//>`;
+  return html`<${Modal} title=${f.id?'Editar cupom':'Novo cupom'} onClose=${onClose} footer=${html`<label class="check small" style="margin-right:auto"><input type="checkbox" checked=${f.ativo!==false} onChange=${e=>up({ativo:e.target.checked})}/> Ativo</label>${f.id?html`<button class="btn ghost" style="color:var(--bad)" onClick=${()=>setDel(true)}>${I('trash','ic sm')} Excluir</button>`:null}<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy} onClick=${ok}>Salvar cupom</button>`}>
     <div class="frow"><div class="fld"><label for="cp-cod">Código</label><input id="cp-cod" style="text-transform:uppercase" value=${f.codigo} placeholder="MATRICULA2027" onInput=${e=>up({codigo:e.target.value})}/></div>
       <div class="fld"><label for="cp-desc">Descrição / campanha</label><input id="cp-desc" value=${f.descricao} placeholder="Matrícula grátis com uniforme" onInput=${e=>up({descricao:e.target.value})}/></div></div>
     <div class="seg"><button class=${f.tipo==='pct'?'on':''} onClick=${()=>up({tipo:'pct'})}>Percentual (%)</button><button class=${f.tipo==='valor'?'on':''} onClick=${()=>up({tipo:'valor'})}>Valor fixo (R$)</button></div>
@@ -1795,7 +1807,8 @@ function CupomModal({c0, onClose}){
       <div class="fld"><label for="cp-banca">Quem banca o desconto</label><select id="cp-banca" value=${f.banca} onChange=${e=>up({banca:e.target.value})}><option value="Colégio">Colégio (marketing/matrícula)</option><option value="BU Uniforme">BU Uniforme</option></select></div>
       <div class="fld"><label for="cp-vld">Válido até</label><input id="cp-vld" type="date" value=${f.validade} onInput=${e=>up({validade:e.target.value})}/></div>
       <div class="fld"><label for="cp-prod">Vale para</label><select id="cp-prod" value=${f.produtoId||''} onChange=${e=>up({produtoId:e.target.value})}><option value="">Todos os produtos</option>${CTX.data.produtos.filter(p=>tamanhosVenda(p).length).sort(byNome).map(p=>html`<option value=${p.id}>Só ${p.nome}</option>`)}</select></div>
-      <div class="fld"><label for="cp-lim">Limite de usos</label><input id="cp-lim" type="number" min="1" placeholder="sem limite" value=${f.limite} onInput=${e=>up({limite:e.target.value})}/></div></div>
+      <div class="fld"><label for="cp-lim">Limite de usos</label><input id="cp-lim" type="number" min="1" placeholder="sem limite" value=${f.limite} onInput=${e=>up({limite:e.target.value})}/><span class="hint">Nº de vendas que podem usar o cupom${f.id?` · já usado ${usos}×`:''}</span></div></div>
+    <p class="small muted">Como valem os limites: cada venda que usa o cupom conta 1 uso (não importa quantas peças). Venda cancelada devolve o uso. Em branco = sem limite. Depois da data de validade, ou desmarcado "Ativo", o cupom é recusado na venda.</p>
   <//>`;
 }
 function ViewCupons(){
@@ -1990,12 +2003,12 @@ function TrocaModal({it, onClose, onOk}){
   const [tam,setTam]=useState(tams.find(t=>t.tam!==it.tamanho)?.tam||tams[0]?.tam||''); const [cond,setCond]=useState(false);
   useEffect(()=>{ if(!tams.some(t=>t.tam===tam)) setTam(tams[0]?.tam||''); },[pid]);
   const livre=(calc.est.get(sku(pid,tam))||ZERO).livre; const novoPreco=precoDe(p,tam)??it.preco; const dif=r2((novoPreco-it.preco)*it.qtd);
-  return html`<${Modal} title="Registrar troca" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${!cond||!tam} onClick=${()=>onOk({produtoId:pid,nome:p.nome,categoria:p.categoria||'',tamanho:tam,preco:novoPreco,custo:custoDe(p,tam),tipo:livre>=it.qtd?'pronta':'encomenda'})}>Confirmar troca</button>`}>
-    <p>Devolvendo: <b>${it.nome}</b> <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''}. A peça devolvida volta para o estoque.</p>
+  return html`<${Modal} title="Registrar troca" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${(it.status==='entregue'&&!cond)||!tam} onClick=${()=>onOk({produtoId:pid,nome:p.nome,categoria:p.categoria||'',tamanho:tam,preco:novoPreco,custo:custoDe(p,tam),tipo:livre>=it.qtd?'pronta':'encomenda'})}>Confirmar troca</button>`}>
+    <p>${it.status==='entregue'?'Devolvendo':'Trocando a encomenda'}: <b>${it.nome}</b> <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''}. ${it.status==='entregue'?'A peça devolvida volta para o estoque.':it.status==='chegou'?'A peça separada volta para o estoque livre.':'Se já foi pedida à confecção, entra no estoque livre quando chegar.'}</p>
     <div class="frow"><div class="fld"><label for="tr-p">Trocar por</label><select id="tr-p" value=${pid} onChange=${e=>setPid(e.target.value)}>${prods.map(x=>html`<option value=${x.id}>${x.nome}</option>`)}</select></div>
       <div class="fld"><label for="tr-t">Tamanho</label><select id="tr-t" value=${tam} onChange=${e=>setTam(e.target.value)}>${tams.map(t=>html`<option value=${t.tam}>${tamLabel(t.tam)}</option>`)}</select></div></div>
-    <div class="note">${livre>=it.qtd?`Tem ${livre} em estoque: sai na hora.`:'Sem estoque neste tamanho: a nova peça vira encomenda.'} ${dif>0?`O responsável paga a diferença de ${brl(dif)}.`:dif<0?`Fica um crédito de ${brl(-dif)} para o responsável.`:'Mesmo preço, sem diferença.'}</div>
-    <label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: a peça está sem lavar e sem uso</label>
+    <div class="note">${livre>=it.qtd?(it.status==='entregue'?`Tem ${livre} em estoque: sai na hora.`:`Tem ${livre} em estoque: fica separada para retirada.`):'Sem estoque neste tamanho: a nova peça vira encomenda.'} ${dif>0?`O responsável paga a diferença de ${brl(dif)}.`:dif<0?`Fica um crédito de ${brl(-dif)} para o responsável.`:'Mesmo preço, sem diferença.'}</div>
+    ${it.status==='entregue'?html`<label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: a peça está sem lavar e sem uso</label>`:null}
   <//>`;
 }
 
@@ -2026,22 +2039,24 @@ function ViewTrocas(){
   if (v){ const now=agoraISO(); let itens=clone(v.itens||[]); const novos=[];
     for (const [iid,a] of Object.entries(acoes)){ const it=itens.find(i=>i.id===iid); if(!it) continue;
       if (a.tipo==='devolver'){ it.status='devolvido'; it.devolvidoEm=now; }
-      if (a.tipo==='trocar'){ it.status='trocado'; it.trocadoEm=now; novos.push({id:uid(),...a.novo,qtd:it.qtd,status:a.novo.tipo==='pronta'?'entregue':'aguardando',chegouEm:null,entregueEm:a.novo.tipo==='pronta'?now:null,trocaDe:it.id}); } }
+      if (a.tipo==='trocar'){ const jaLevou=it.status==='entregue'; it.status='trocado'; it.trocadoEm=now; const tem=a.novo.tipo==='pronta';
+        // Peça já entregue: a nova sai na hora (se tem estoque). Encomenda ainda não retirada: a nova fica separada para retirada ou vira encomenda.
+        novos.push({id:uid(),...a.novo,tipo:jaLevou&&tem?'pronta':'encomenda',qtd:it.qtd,status:tem?(jaLevou?'entregue':'chegou'):'aguardando',chegouEm:tem&&!jaLevou?now:null,entregueEm:tem&&jaLevou?now:null,trocaDe:it.id}); } }
     nv={...v,itens:[...itens,...novos]}; nv.desconto=Math.min(+v.desconto||0, subV(nv)); dif=r2(totV(nv)-pagoV(v)); }
-  const nAc=Object.keys(acoes).length;
+  const nAc=Object.keys(acoes).length; const temEntregue=v? Object.keys(acoes).some(iid=>v.itens.find(i=>i.id===iid)?.status==='entregue') : false;
   async function confirmar(){
-    if (!nAc) return toast('Escolha ao menos um item para trocar ou devolver.','erro'); if (!cond) return toast('Confirme que as peças estão sem lavar e sem uso.','erro');
+    if (!nAc) return toast('Escolha ao menos um item para trocar ou devolver.','erro'); if (temEntregue && !cond) return toast('Confirme que as peças estão sem lavar e sem uso.','erro');
     setBusy(true); const now=agoraISO(); const pag=[...(v.pagamentos||[])];
     if (dif>0.005) pag.push({id:uid(),valor:dif,forma,parcelas:1,data:hoje(),em:now,por:S.me.id||null,obs:'Diferença de troca'});
     if (dif<-0.005) pag.push({id:uid(),valor:dif,forma,parcelas:1,data:hoje(),em:now,por:S.me.id||null,estorno:true,obs:'Devolução ao responsável'});
-    const reg={id:uid(),em:now,por:S.me.id||null,motivo,itens:Object.entries(acoes).map(([iid,a])=>{ const it=v.itens.find(i=>i.id===iid); return {de:it.nome+' '+tamLabel(it.tamanho), tipo:a.tipo, para:a.novo? a.novo.nome+' '+tamLabel(a.novo.tamanho):null}; }), diferenca:dif};
+    const reg={id:uid(),em:now,por:S.me.id||null,motivo,itens:Object.entries(acoes).map(([iid,a])=>{ const it=v.itens.find(i=>i.id===iid); return {de:it.nome+' '+tamLabel(it.tamanho), tipo:a.tipo, encomenda:it.status!=='entregue', para:a.novo? a.novo.nome+' '+tamLabel(a.novo.tamanho):null}; }), diferenca:dif};
     const resumo=reg.itens.map(x=>x.tipo==='trocar'?`troca ${x.de} → ${x.para}`:`devolução ${x.de}`).join('; ');
     const ok=await salvar(()=>dbUpdate('vendas',v.id,{itens:nv.itens,desconto:nv.desconto,pagamentos:pag,trocas:[...(v.trocas||[]),reg],atualizadoEm:now,log:[...(v.log||[]),{em:now,por:S.me.id||null,acao:'Troca/devolução: '+resumo+(dif?` · ${dif>0?'recebido':'devolvido'} ${brl(Math.abs(dif))}`:'')}]}),'Troca/devolução registrada');
     setBusy(false); if (ok){ setAcoes({}); setCond(false); setMotivo(''); }
   }
   const hist=[]; data.vendas.forEach(x=>(x.trocas||[]).forEach(t=>hist.push({v:x,t}))); hist.sort((a,b)=>(b.t.em||'').localeCompare(a.t.em||''));
   return html`<div>
-    <div class="pagehead"><div><h1>Trocas e devoluções</h1><p class="sub">A peça volta para o estoque, a nova sai do estoque (ou vira encomenda) e a diferença de valor é cobrada ou devolvida ao responsável, tudo registrado na venda.</p></div></div>
+    <div class="pagehead"><div><h1>Trocas e devoluções</h1><p class="sub">Vale para peças já entregues e para itens encomendados (aguardando a confecção ou prontos para retirada). A peça volta para o estoque, a nova sai do estoque (ou vira encomenda) e a diferença de valor é cobrada ou devolvida ao responsável, tudo registrado na venda.</p></div></div>
     ${troca?html`<${TrocaModal} it=${troca} onClose=${()=>setTroca(null)} onOk=${n=>{ setAcoes(a=>({...a,[troca.id]:{tipo:'trocar',novo:n}})); setTroca(null); }}/>`:null}
     <div class="grid2" style="align-items:start">
       <div class="stack gap12">
@@ -2049,13 +2064,14 @@ function ViewTrocas(){
         ${res.map(x=>html`<button class=${'al'+(vid===x.id?' sel':'')} onClick=${()=>{ setVid(x.id); setQ(''); }}><div class="grow"><b>${x.aluno?.nome}</b> <span class="tagnum">nº ${nVenda(x.numero)}</span><div class="small muted">${fData(x.data)} · ${resumoItens(x,3)}</div></div></button>`)}
         ${v ? html`<div class="card pad stack gap12">
           <div class="row gap8"><b>Venda nº ${nVenda(v.numero)}</b><span class="small muted">${v.aluno?.nome} · ${fData(v.data)}</span><button class="btn ghost sm right" onClick=${()=>setVid(null)}>Trocar venda</button></div>
-          ${ativos(v).map(it=>{ const a=acoes[it.id]; const pode=it.status==='entregue'; return html`<div class="row gap8 wrap" style="border-bottom:1px dashed var(--line);padding-bottom:8px"><${UIco} sm nome=${it.nome}/><span class="grow">${it.nome} <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''} <span class="muted small">${brl(it.preco)}</span>${a?html`<br/><b class="small">${a.tipo==='devolver'?'Será devolvido':'Troca por '+a.novo.nome+' '+tamLabel(a.novo.tamanho)}</b>`:null}</span>
-            ${!pode?html`<span class="small muted">${itemInfo(it)[0]}</span>`: a? html`<button class="btn sm ghost" onClick=${()=>setAcoes(x=>{ const n={...x}; delete n[it.id]; return n; })}>Desfazer</button>` : html`<button class="btn sm" onClick=${()=>setTroca(it)}>Trocar</button><button class="btn sm" onClick=${()=>setAcoes(x=>({...x,[it.id]:{tipo:'devolver'}}))}>Devolver</button>`}</div>`; })}
+          ${ativos(v).map(it=>{ const a=acoes[it.id]; const pode=['entregue','aguardando','chegou'].includes(it.status); return html`<div class="row gap8 wrap" style="border-bottom:1px dashed var(--line);padding-bottom:8px"><${UIco} sm nome=${it.nome}/><span class="grow">${it.nome} <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''} <span class="muted small">${brl(it.preco)}</span>${it.status!=='entregue'?html` ${Pill(itemInfo(it))}`:null}${a?html`<br/><b class="small">${a.tipo==='devolver'?'Será devolvido':'Troca por '+a.novo.nome+' '+tamLabel(a.novo.tamanho)}</b>`:null}</span>
+            ${!pode?html`<span class="small muted">${itemInfo(it)[0]}</span>`: a? html`<button class="btn sm ghost" onClick=${()=>setAcoes(x=>{ const n={...x}; delete n[it.id]; return n; })}>Desfazer</button>` : html`<button class="btn sm" onClick=${()=>setTroca(it)}>Trocar</button><button class="btn sm" onClick=${()=>setAcoes(x=>({...x,[it.id]:{tipo:'devolver'}}))}>${it.status==='entregue'?'Devolver':'Cancelar item'}</button>`}</div>`; })}
           ${nAc ? html`<div class="note">${dif>0.005?html`<b>O responsável paga ${brl(dif)} de diferença.</b>`:dif<-0.005?html`<b>Devolver ${brl(-dif)} ao responsável.</b>`:html`<b>Sem diferença de valor.</b>`} Total da venda passa de ${brl(totV(v))} para ${brl(totV(nv))}.</div>
             ${Math.abs(dif)>0.005?html`<div class="fld"><label for="tr-forma">${dif>0?'Forma de recebimento':'Forma da devolução'}</label><select id="tr-forma" value=${forma} onChange=${e=>setForma(e.target.value)}>${FORMAS.map(x=>html`<option value=${x}>${x}</option>`)}</select></div>`:null}
             <div class="fld"><label for="tr-mot">Motivo</label><input id="tr-mot" value=${motivo} placeholder="Ex.: tamanho pequeno" onInput=${e=>setMotivo(e.target.value)}/></div>
-            <label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: peças sem lavar e sem uso</label>
-            <button class="btn pri" disabled=${busy} onClick=${confirmar}>Registrar troca/devolução</button>` : html`<p class="small muted">Só peças já entregues podem ser trocadas ou devolvidas.</p>`}
+            ${temEntregue?html`<label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: peças sem lavar e sem uso</label>`:null}
+            ${Object.keys(acoes).some(iid=>v.itens.find(i=>i.id===iid)?.status==='aguardando')?html`<p class="small muted">Item encomendado que já foi pedido à confecção: quando a peça chegar, ela entra no estoque livre.</p>`:null}
+            <button class="btn pri" disabled=${busy} onClick=${confirmar}>Registrar troca/devolução</button>` : html`<p class="small muted">Peças entregues, encomendas aguardando a confecção e encomendas prontas para retirada podem ser trocadas ou devolvidas.</p>`}
         </div>` : !q ? html`<${Empty} t="Busque a venda">Digite o número do pedido ou o nome do aluno.<//>` : null}
       </div>
       <div class="stack gap12"><div class="sect-h" style="margin:0"><h2>Últimas trocas e devoluções</h2></div>
@@ -2129,6 +2145,43 @@ function vendaTeste(){
   return {id:'teste',numero:0,data:now,aluno:{nome:'ALUNO TESTE',serie:'5º ano',turma:'A',responsavel:'Responsável Teste',telefone:''},canal:'Presencial',vendedorId:S.me.id||null,
     itens:[{id:'t1',nome:'Camiseta Manga Curta',tamanho:'10',qtd:1,preco:77.99,tipo:'pronta',status:'entregue'},{id:'t2',nome:'Calça Helanca',tamanho:'12',qtd:1,preco:101.99,tipo:'encomenda',status:'chegou',chegouEm:now},{id:'t3',nome:'Agasalho Helanca (Calça e Jaqueta)',tamanho:'P',qtd:1,preco:254.99,tipo:'encomenda',status:'aguardando'}],
     desconto:0,pagamentos:[{id:'p',valor:179.98,forma:'PIX',parcelas:1,data:hoje()}],cancelada:false,log:[]};
+}
+
+/* ================= CONCILIAR VENDAS SEM CADASTRO ================= */
+// Venda feita "sem cadastro" (aluno novo, ainda fora da base) fica com o nome digitado e sem alunoId.
+// Depois que a base é atualizada, liga cada venda ao aluno certo, sem criar aluno duplicado.
+const nomeChave = s => norm(s).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function sugestaoAluno(v){
+  const k=nomeChave(v.aluno?.nome); if(!k) return null; const al=CTX.data.alunos;
+  const exatos=al.filter(a=>nomeChave(a.nome)===k);
+  if (exatos.length===1) return {a:exatos[0], certeza:'exato'};
+  if (exatos.length>1){ const s=norm(v.aluno?.serie); const m=exatos.filter(a=>s&&norm(a.serie)===s); return m.length===1? {a:m[0], certeza:'exato'} : {opcoes:exatos}; }
+  const tk=k.split(' ').filter(t=>t.length>2); if (tk.length<2) return null;
+  const parecidos=al.filter(a=>{ const ka=' '+nomeChave(a.nome)+' '; return tk.every(t=>ka.includes(' '+t+' ')); });
+  return parecidos.length===1? {a:parecidos[0], certeza:'parecido'} : parecidos.length? {opcoes:parecidos} : null;
+}
+const vendasSemCadastro = () => CTX.data.vendas.filter(v=>!v.alunoId && !v.cancelada && (v.aluno?.nome||'').trim());
+async function ligarVendaAluno(v, a){ const now=agoraISO(); const ant=v.aluno||{};
+  return dbUpdate('vendas',v.id,{alunoId:a.id, aluno:{nome:a.nome, serie:a.serie||ant.serie||'', turma:a.turma||ant.turma||'', responsavel:a.responsavel||ant.responsavel||'', telefone:a.telefone||ant.telefone||''}, atualizadoEm:now,
+    log:[...(v.log||[]),{em:now,por:S.me.id||null,acao:'Venda ligada ao aluno da base: '+a.nome+(a.matricula?' (matr. '+a.matricula+')':'')+' · antes: '+(ant.nome||'')}]}); }
+function ConciliarModal({onClose}){
+  const pend=vendasSemCadastro().sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const [esc,setEsc]=useState(()=>{ const o={}; for (const v of pend){ const s=sugestaoAluno(v); if (s?.a && s.certeza==='exato') o[v.id]=s.a; } return o; });
+  const [busy,setBusy]=useState(false); const [manual,setManual]=useState(null);
+  const n=Object.keys(esc).length;
+  async function ok(){ setBusy(true); let f=0,e=0; for (const v of pend){ const a=esc[v.id]; if(!a) continue; try{ await ligarVendaAluno(v,a); f++; }catch(er){ e++; console.warn(er); } }
+    setBusy(false); toast(`${f} venda(s) ligada(s) ao cadastro${e?` · ${e} com erro`:''}`, e?'aviso':'ok'); if(!e) onClose(); }
+  return html`<${Modal} wide title="Ligar vendas sem cadastro aos alunos da base" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Fechar</button><button class="btn pri" disabled=${busy||!n} onClick=${ok}>Ligar ${n} venda(s)</button>`}>
+    <p class="ink2">Vendas feitas como "sem cadastro" (por exemplo, aluno que comprou na matrícula). Depois de atualizar a lista de alunos, ligue cada venda ao aluno certo: o histórico de compras passa para o cadastro dele e nada fica duplicado.</p>
+    ${!pend.length?html`<${Empty} t="Nenhuma venda sem cadastro">Todas as vendas já estão ligadas a um aluno da base.<//>`:html`<div class="tblwrap"><table class="tbl"><thead><tr><th>Venda</th><th>Nome digitado</th><th>Aluno da base</th><th></th></tr></thead><tbody>${pend.map(v=>{ const s=sugestaoAluno(v); const a=esc[v.id];
+      return html`<tr><td class="nowrap"><span class="tagnum">nº ${nVenda(v.numero)}</span><span class="sub">${fData(v.data)}</span></td><td><b>${v.aluno?.nome}</b><span class="sub">${[v.aluno?.serie,v.aluno?.responsavel].filter(Boolean).join(' · ')}</span></td>
+        <td>${a?html`<b>${a.nome}</b><span class="sub">${[a.serie,a.turma,a.matricula&&'matr. '+a.matricula].filter(Boolean).join(' · ')}</span>`
+          : s?.a? html`<span class="small">Parecido: <b>${s.a.nome}</b> ${a?'':html`<button class="btn sm" onClick=${()=>setEsc(x=>({...x,[v.id]:s.a}))}>É este</button>`}</span>`
+          : s?.opcoes? html`<select class="sm" onChange=${e=>{ const x=s.opcoes.find(o=>o.id===e.target.value); setEsc(o=>{ const n={...o}; if(x) n[v.id]=x; else delete n[v.id]; return n; }); }}><option value="">${s.opcoes.length} alunos com esse nome: escolha</option>${s.opcoes.map(o=>html`<option value=${o.id}>${o.nome} · ${[o.serie,o.turma,o.matricula].filter(Boolean).join(' ')}</option>`)}</select>`
+          : html`<span class="small muted">Não achei na base</span>`}</td>
+        <td class="acts nowrap">${a?html`<button class="btn sm ghost" onClick=${()=>setEsc(x=>{ const n={...x}; delete n[v.id]; return n; })}>Não ligar</button>`:html`<button class="btn sm ghost" onClick=${()=>setManual(v)}>Buscar</button>`}</td></tr>`; })}</tbody></table></div>`}
+    ${manual?html`<div class="card pad stack gap8"><b>Aluno da venda nº ${nVenda(manual.numero)} (${manual.aluno?.nome})</b><${AlunoPicker} onPick=${a=>{ if(a.novo) return toast('Cadastre o aluno na base (ou importe a lista) e volte aqui.','aviso'); setEsc(x=>({...x,[manual.id]:a})); setManual(null); }}/><div><button class="btn sm ghost" onClick=${()=>setManual(null)}>Cancelar</button></div></div>`:null}
+  <//>`;
 }
 
 /* ================= ACESSO (login único do novameta.app) ================= */
@@ -2586,15 +2639,23 @@ function ImportModal({onClose}){
   }
   const corpo=rows? rows.slice(1) : [];
   const get=(r,k)=>map[k]>=0? String(r[map[k]]??'').trim() : '';
-  const exist=CTX.data.alunos; const porMat=new Map(exist.filter(a=>a.matricula).map(a=>[String(a.matricula),a])); const porNome=new Map(exist.map(a=>[norm(a.nome)+'|'+norm(a.serie),a]));
-  const plano=corpo.map(r=>{ const o={}; CAMPOS_ALUNO.forEach(c=>o[c.k]=get(r,c.k)); if(!o.nome) return null; const ex=(o.matricula&&porMat.get(o.matricula))||porNome.get(norm(o.nome)+'|'+norm(o.serie)); return {o, ex}; }).filter(Boolean);
+  const exist=CTX.data.alunos; const porMat=new Map(exist.filter(a=>a.matricula).map(a=>[String(a.matricula),a]));
+  const porNome=new Map(); exist.forEach(a=>{ const k=nomeChave(a.nome); porNome.set(k,[...(porNome.get(k)||[]),a]); });
+  // Mesmo aluno: mesma matrícula; senão, mesmo nome (sem matrícula diferente), preferindo a mesma série. Nunca cria duplicado de quem entrou sem matrícula.
+  const acharExistente=o=>{ if (o.matricula&&porMat.get(o.matricula)) return porMat.get(o.matricula);
+    let c=(porNome.get(nomeChave(o.nome))||[]).filter(a=>!o.matricula||!a.matricula||String(a.matricula)===o.matricula);
+    if (c.length>1){ const s=c.filter(a=>norm(a.serie)===norm(o.serie)); if (s.length) c=s; }
+    return c.length===1? c[0] : null; };
+  const plano=corpo.map(r=>{ const o={}; CAMPOS_ALUNO.forEach(c=>o[c.k]=get(r,c.k)); if(!o.nome) return null; return {o, ex:acharExistente(o)}; }).filter(Boolean);
   const novos=plano.filter(x=>!x.ex).length, atual=plano.length-novos;
+  const [inativar,setInativar]=useState(false); const naLista=new Set(plano.filter(x=>x.ex).map(x=>x.ex.id)); const fora=exist.filter(a=>a.ativo!==false&&!naLista.has(a.id));
   async function importar(){
     setProg({f:0,t:plano.length,e:0}); let f=0,e=0; const now=agoraISO(); const fila=[...plano];
     const worker=async()=>{ while(fila.length){ const {o,ex}=fila.shift(); const id=ex?.id||novoIdAluno(); const body={...(ex?{...ex}:{criadoEm:now,ativo:true}),...Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''||!ex)),atualizadoEm:now};
       try{ await dbSet('alunos',id,body); f++; }catch(er){ e++; console.warn(er); } setProg({f,t:plano.length,e}); } };
     await Promise.all([worker(),worker(),worker()]);
-    toast(`${f} aluno(s) importado(s)${e?` · ${e} com erro`:''}`, e?'aviso':'ok');
+    let ni=0; if (inativar) for (const a of fora){ try{ await dbUpdate('alunos',a.id,{ativo:false,atualizadoEm:now}); ni++; }catch(er){ e++; console.warn(er); } }
+    toast(`${f} aluno(s) importado(s)${ni?` · ${ni} marcado(s) como inativo(s)`:''}${e?` · ${e} com erro`:''}`, e?'aviso':'ok');
   }
   return html`<${Modal} wide title="Importar base de alunos" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${prog&&prog.f+prog.e>=prog.t?'Concluir':'Cancelar'}</button>${rows&&!prog?html`<button class="btn pri" disabled=${!plano.length||map.nome<0} onClick=${importar}>Importar ${plano.length} aluno(s)</button>`:null}`}>
     ${!rows ? html`<div class="stack gap12">
@@ -2603,12 +2664,14 @@ function ImportModal({onClose}){
       <div class="fld"><label for="imp-txt">Ou cole aqui as linhas da planilha</label><textarea id="imp-txt" rows="6" placeholder=${'Nome;Série;Turma;Responsável;Telefone\nAna Souza;3º ano;A;Maria Souza;21999990000'} value=${txt} onInput=${e=>setTxt(e.target.value)}></textarea></div>
       <div><button class="btn" disabled=${!txt.trim()} onClick=${()=>carregar(parseCSV(txt))}>Ler texto colado</button></div>
       ${err ? html`<div class="banner warn">${err}</div>` : null}
-    </div>` : prog ? html`<div class="stack gap12"><b>${prog.f+prog.e>=prog.t?'Importação concluída':'Importando…'} ${prog.f} de ${prog.t}</b><div class="progress"><div style=${{width:(prog.t?(prog.f+prog.e)/prog.t*100:0)+'%'}}></div></div>${prog.e?html`<p class="small" style="color:var(--bad)">${prog.e} linha(s) não foram salvas. Tente importar de novo; as já salvas serão atualizadas, sem duplicar.</p>`:null}</div>`
+    </div>` : prog ? html`<div class="stack gap12"><b>${prog.f+prog.e>=prog.t?'Importação concluída':'Importando…'} ${prog.f} de ${prog.t}</b><div class="progress"><div style=${{width:(prog.t?(prog.f+prog.e)/prog.t*100:0)+'%'}}></div></div>${prog.e?html`<p class="small" style="color:var(--bad)">${prog.e} linha(s) não foram salvas. Tente importar de novo; as já salvas serão atualizadas, sem duplicar.</p>`:null}
+      ${prog.f+prog.e>=prog.t && vendasSemCadastro().length?html`<div class="banner"><span><b>${vendasSemCadastro().length} venda(s) sem cadastro</b> podem ser ligadas aos alunos que acabaram de entrar.</span> <button class="btn sm pri" onClick=${()=>{ onClose(); CTX.go('alunos',{conciliar:1}); }}>Ligar agora</button></div>`:null}</div>`
     : html`<div class="stack gap12">
       <p class="ink2">${corpo.length} linha(s) lidas. Confira qual coluna corresponde a cada campo:</p>
       <div class="frow">${CAMPOS_ALUNO.map(c=>html`<div class="fld"><label>${c.l}</label><select value=${map[c.k]} onChange=${e=>setMap({...map,[c.k]:+e.target.value})}><option value="-1">— não importar —</option>${rows[0].map((h,i)=>html`<option value=${i}>${h||'Coluna '+(i+1)}</option>`)}</select></div>`)}</div>
       ${map.nome<0 ? html`<div class="banner warn">Escolha a coluna do nome do aluno.</div>` : null}
-      <p class="small"><b>${novos}</b> novo(s) · <b>${atual}</b> já cadastrado(s) serão atualizados (mesma matrícula, ou mesmo nome e série).</p>
+      <p class="small"><b>${novos}</b> novo(s) · <b>${atual}</b> já cadastrado(s) serão atualizados (mesma matrícula, ou mesmo nome). Nenhum aluno é apagado: o histórico de quem saiu do colégio fica guardado.</p>
+      ${fora.length?html`<label class="check small"><input type="checkbox" checked=${inativar} onChange=${e=>setInativar(e.target.checked)}/> Marcar como <b>inativos</b> os ${fora.length} aluno(s) ativos que não estão nesta lista (saíram do colégio). Eles continuam na base, com o histórico de compras.</label>`:null}
       <div class="tblwrap"><table class="tbl"><thead><tr>${CAMPOS_ALUNO.map(c=>html`<th>${c.l}</th>`)}</tr></thead><tbody>${plano.slice(0,6).map(({o})=>html`<tr>${CAMPOS_ALUNO.map(c=>html`<td class="small">${o[c.k]}</td>`)}</tr>`)}</tbody></table></div>
     </div>`}
   <//>`;
@@ -2632,8 +2695,8 @@ function AlunoModal({a, onClose}){
     </div>
   <//>`;
 }
-function ViewAlunos(){
-  const {data}=CTX; const [q,setQ]=useState(''); const [serie,setSerie]=useState(''); const [m,setM]=useState(null); const [imp,setImp]=useState(false); const [lim,setLim]=useState(150); const [inat,setInat]=useState(false);
+function ViewAlunos({params}){
+  const {data}=CTX; const [conc,setConc]=useState(!!params?.conciliar); const semCad=vendasSemCadastro(); const [q,setQ]=useState(''); const [serie,setSerie]=useState(''); const [m,setM]=useState(null); const [imp,setImp]=useState(false); const [lim,setLim]=useState(150); const [inat,setInat]=useState(false);
   const stats=useMemo(()=>{ const s=new Map(); for (const v of data.vendas){ if(!v.alunoId) continue; let o=s.get(v.alunoId); if(!o){ o={n:0,tot:0,saldo:0,ult:''}; s.set(v.alunoId,o); } if(!v.cancelada){ o.n++; o.tot+=totV(v); o.saldo+=saldoV(v); if((v.data||'')>o.ult) o.ult=v.data; } } return s; },[CTX.ver]);
   const series=[...new Set(data.alunos.map(a=>a.serie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
   const nq=norm(q);
@@ -2642,6 +2705,8 @@ function ViewAlunos(){
     <div class="pagehead"><div><h1>Alunos</h1><p class="sub">Base usada nas vendas. Cada aluno guarda o histórico de compras e os tamanhos que já levou.</p></div>
       <div class="acts"><button class="btn" onClick=${()=>setImp(true)}>${I('upload')} Importar planilha</button><button class="btn pri" onClick=${()=>setM({})}>${I('plus')} Novo aluno</button></div></div>
     ${imp ? html`<${ImportModal} onClose=${()=>setImp(false)}/>` : null}
+    ${conc ? html`<${ConciliarModal} onClose=${()=>setConc(false)}/>` : null}
+    ${semCad.length ? html`<div class="banner" style="margin-bottom:12px"><span><b>${semCad.length} venda(s) sem cadastro.</b> Depois de atualizar a lista de alunos, ligue essas vendas ao aluno certo para o histórico não ficar duplicado.</span> <button class="btn sm" onClick=${()=>setConc(true)}>Ligar vendas</button></div>` : null}
     ${m ? html`<${AlunoModal} key=${m.id||'novo'} a=${m} onClose=${()=>setM(null)}/>` : null}
     ${!data.alunos.length ? html`<${Empty} t="A base de alunos está vazia"><p>Importe a planilha de alunos do sistema da escola (CSV ou Excel) para ter o histórico de compras por aluno.</p><div style="margin-top:12px"><button class="btn pri" onClick=${()=>setImp(true)}>${I('upload')} Importar planilha</button></div><//>` : html`
     <div class="row gap8 wrap">
@@ -3176,7 +3241,7 @@ function App(){
       <div class="side-foot">
         ${S.me.id && S.me.id!=='local' ? html`<span class="who">${names[S.me.id]||'Você'}</span>` : null}
         <span class="lvl">${S.mode==='local'?'Demonstração local':S.mode==='api'?'Acesso: '+PAPEIS_UNI[S.me.papel]:admin?'Acesso de direção':'Acesso de vendedor'}</span>
-        ${S.mode==='api' ? html`<button class="swap" onClick=${sairApi}>${I('x','ic sm')} Sair</button>`
+        ${S.mode==='api' ? html`<a class="swap" href="../" style="text-decoration:none">${I('home','ic sm')} Portal</a><button class="swap" onClick=${sairApi}>${I('x','ic sm')} Sair</button>`
           : html`<button class="swap" onClick=${()=>{ setPerfil(null); lsSet('nm-uniformes-perfil',null); }}>${I('swap','ic sm')} Trocar acesso</button>`}
       </div>
     </nav>

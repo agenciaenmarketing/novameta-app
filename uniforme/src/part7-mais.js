@@ -25,22 +25,24 @@ function ViewTrocas(){
   if (v){ const now=agoraISO(); let itens=clone(v.itens||[]); const novos=[];
     for (const [iid,a] of Object.entries(acoes)){ const it=itens.find(i=>i.id===iid); if(!it) continue;
       if (a.tipo==='devolver'){ it.status='devolvido'; it.devolvidoEm=now; }
-      if (a.tipo==='trocar'){ it.status='trocado'; it.trocadoEm=now; novos.push({id:uid(),...a.novo,qtd:it.qtd,status:a.novo.tipo==='pronta'?'entregue':'aguardando',chegouEm:null,entregueEm:a.novo.tipo==='pronta'?now:null,trocaDe:it.id}); } }
+      if (a.tipo==='trocar'){ const jaLevou=it.status==='entregue'; it.status='trocado'; it.trocadoEm=now; const tem=a.novo.tipo==='pronta';
+        // Peça já entregue: a nova sai na hora (se tem estoque). Encomenda ainda não retirada: a nova fica separada para retirada ou vira encomenda.
+        novos.push({id:uid(),...a.novo,tipo:jaLevou&&tem?'pronta':'encomenda',qtd:it.qtd,status:tem?(jaLevou?'entregue':'chegou'):'aguardando',chegouEm:tem&&!jaLevou?now:null,entregueEm:tem&&jaLevou?now:null,trocaDe:it.id}); } }
     nv={...v,itens:[...itens,...novos]}; nv.desconto=Math.min(+v.desconto||0, subV(nv)); dif=r2(totV(nv)-pagoV(v)); }
-  const nAc=Object.keys(acoes).length;
+  const nAc=Object.keys(acoes).length; const temEntregue=v? Object.keys(acoes).some(iid=>v.itens.find(i=>i.id===iid)?.status==='entregue') : false;
   async function confirmar(){
-    if (!nAc) return toast('Escolha ao menos um item para trocar ou devolver.','erro'); if (!cond) return toast('Confirme que as peças estão sem lavar e sem uso.','erro');
+    if (!nAc) return toast('Escolha ao menos um item para trocar ou devolver.','erro'); if (temEntregue && !cond) return toast('Confirme que as peças estão sem lavar e sem uso.','erro');
     setBusy(true); const now=agoraISO(); const pag=[...(v.pagamentos||[])];
     if (dif>0.005) pag.push({id:uid(),valor:dif,forma,parcelas:1,data:hoje(),em:now,por:S.me.id||null,obs:'Diferença de troca'});
     if (dif<-0.005) pag.push({id:uid(),valor:dif,forma,parcelas:1,data:hoje(),em:now,por:S.me.id||null,estorno:true,obs:'Devolução ao responsável'});
-    const reg={id:uid(),em:now,por:S.me.id||null,motivo,itens:Object.entries(acoes).map(([iid,a])=>{ const it=v.itens.find(i=>i.id===iid); return {de:it.nome+' '+tamLabel(it.tamanho), tipo:a.tipo, para:a.novo? a.novo.nome+' '+tamLabel(a.novo.tamanho):null}; }), diferenca:dif};
+    const reg={id:uid(),em:now,por:S.me.id||null,motivo,itens:Object.entries(acoes).map(([iid,a])=>{ const it=v.itens.find(i=>i.id===iid); return {de:it.nome+' '+tamLabel(it.tamanho), tipo:a.tipo, encomenda:it.status!=='entregue', para:a.novo? a.novo.nome+' '+tamLabel(a.novo.tamanho):null}; }), diferenca:dif};
     const resumo=reg.itens.map(x=>x.tipo==='trocar'?`troca ${x.de} → ${x.para}`:`devolução ${x.de}`).join('; ');
     const ok=await salvar(()=>dbUpdate('vendas',v.id,{itens:nv.itens,desconto:nv.desconto,pagamentos:pag,trocas:[...(v.trocas||[]),reg],atualizadoEm:now,log:[...(v.log||[]),{em:now,por:S.me.id||null,acao:'Troca/devolução: '+resumo+(dif?` · ${dif>0?'recebido':'devolvido'} ${brl(Math.abs(dif))}`:'')}]}),'Troca/devolução registrada');
     setBusy(false); if (ok){ setAcoes({}); setCond(false); setMotivo(''); }
   }
   const hist=[]; data.vendas.forEach(x=>(x.trocas||[]).forEach(t=>hist.push({v:x,t}))); hist.sort((a,b)=>(b.t.em||'').localeCompare(a.t.em||''));
   return html`<div>
-    <div class="pagehead"><div><h1>Trocas e devoluções</h1><p class="sub">A peça volta para o estoque, a nova sai do estoque (ou vira encomenda) e a diferença de valor é cobrada ou devolvida ao responsável, tudo registrado na venda.</p></div></div>
+    <div class="pagehead"><div><h1>Trocas e devoluções</h1><p class="sub">Vale para peças já entregues e para itens encomendados (aguardando a confecção ou prontos para retirada). A peça volta para o estoque, a nova sai do estoque (ou vira encomenda) e a diferença de valor é cobrada ou devolvida ao responsável, tudo registrado na venda.</p></div></div>
     ${troca?html`<${TrocaModal} it=${troca} onClose=${()=>setTroca(null)} onOk=${n=>{ setAcoes(a=>({...a,[troca.id]:{tipo:'trocar',novo:n}})); setTroca(null); }}/>`:null}
     <div class="grid2" style="align-items:start">
       <div class="stack gap12">
@@ -48,13 +50,14 @@ function ViewTrocas(){
         ${res.map(x=>html`<button class=${'al'+(vid===x.id?' sel':'')} onClick=${()=>{ setVid(x.id); setQ(''); }}><div class="grow"><b>${x.aluno?.nome}</b> <span class="tagnum">nº ${nVenda(x.numero)}</span><div class="small muted">${fData(x.data)} · ${resumoItens(x,3)}</div></div></button>`)}
         ${v ? html`<div class="card pad stack gap12">
           <div class="row gap8"><b>Venda nº ${nVenda(v.numero)}</b><span class="small muted">${v.aluno?.nome} · ${fData(v.data)}</span><button class="btn ghost sm right" onClick=${()=>setVid(null)}>Trocar venda</button></div>
-          ${ativos(v).map(it=>{ const a=acoes[it.id]; const pode=it.status==='entregue'; return html`<div class="row gap8 wrap" style="border-bottom:1px dashed var(--line);padding-bottom:8px"><${UIco} sm nome=${it.nome}/><span class="grow">${it.nome} <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''} <span class="muted small">${brl(it.preco)}</span>${a?html`<br/><b class="small">${a.tipo==='devolver'?'Será devolvido':'Troca por '+a.novo.nome+' '+tamLabel(a.novo.tamanho)}</b>`:null}</span>
-            ${!pode?html`<span class="small muted">${itemInfo(it)[0]}</span>`: a? html`<button class="btn sm ghost" onClick=${()=>setAcoes(x=>{ const n={...x}; delete n[it.id]; return n; })}>Desfazer</button>` : html`<button class="btn sm" onClick=${()=>setTroca(it)}>Trocar</button><button class="btn sm" onClick=${()=>setAcoes(x=>({...x,[it.id]:{tipo:'devolver'}}))}>Devolver</button>`}</div>`; })}
+          ${ativos(v).map(it=>{ const a=acoes[it.id]; const pode=['entregue','aguardando','chegou'].includes(it.status); return html`<div class="row gap8 wrap" style="border-bottom:1px dashed var(--line);padding-bottom:8px"><${UIco} sm nome=${it.nome}/><span class="grow">${it.nome} <${Tam} t=${it.tamanho}/> ${it.qtd>1?'× '+it.qtd:''} <span class="muted small">${brl(it.preco)}</span>${it.status!=='entregue'?html` ${Pill(itemInfo(it))}`:null}${a?html`<br/><b class="small">${a.tipo==='devolver'?'Será devolvido':'Troca por '+a.novo.nome+' '+tamLabel(a.novo.tamanho)}</b>`:null}</span>
+            ${!pode?html`<span class="small muted">${itemInfo(it)[0]}</span>`: a? html`<button class="btn sm ghost" onClick=${()=>setAcoes(x=>{ const n={...x}; delete n[it.id]; return n; })}>Desfazer</button>` : html`<button class="btn sm" onClick=${()=>setTroca(it)}>Trocar</button><button class="btn sm" onClick=${()=>setAcoes(x=>({...x,[it.id]:{tipo:'devolver'}}))}>${it.status==='entregue'?'Devolver':'Cancelar item'}</button>`}</div>`; })}
           ${nAc ? html`<div class="note">${dif>0.005?html`<b>O responsável paga ${brl(dif)} de diferença.</b>`:dif<-0.005?html`<b>Devolver ${brl(-dif)} ao responsável.</b>`:html`<b>Sem diferença de valor.</b>`} Total da venda passa de ${brl(totV(v))} para ${brl(totV(nv))}.</div>
             ${Math.abs(dif)>0.005?html`<div class="fld"><label for="tr-forma">${dif>0?'Forma de recebimento':'Forma da devolução'}</label><select id="tr-forma" value=${forma} onChange=${e=>setForma(e.target.value)}>${FORMAS.map(x=>html`<option value=${x}>${x}</option>`)}</select></div>`:null}
             <div class="fld"><label for="tr-mot">Motivo</label><input id="tr-mot" value=${motivo} placeholder="Ex.: tamanho pequeno" onInput=${e=>setMotivo(e.target.value)}/></div>
-            <label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: peças sem lavar e sem uso</label>
-            <button class="btn pri" disabled=${busy} onClick=${confirmar}>Registrar troca/devolução</button>` : html`<p class="small muted">Só peças já entregues podem ser trocadas ou devolvidas.</p>`}
+            ${temEntregue?html`<label class="check"><input type="checkbox" checked=${cond} onChange=${e=>setCond(e.target.checked)}/> Conferi: peças sem lavar e sem uso</label>`:null}
+            ${Object.keys(acoes).some(iid=>v.itens.find(i=>i.id===iid)?.status==='aguardando')?html`<p class="small muted">Item encomendado que já foi pedido à confecção: quando a peça chegar, ela entra no estoque livre.</p>`:null}
+            <button class="btn pri" disabled=${busy} onClick=${confirmar}>Registrar troca/devolução</button>` : html`<p class="small muted">Peças entregues, encomendas aguardando a confecção e encomendas prontas para retirada podem ser trocadas ou devolvidas.</p>`}
         </div>` : !q ? html`<${Empty} t="Busque a venda">Digite o número do pedido ou o nome do aluno.<//>` : null}
       </div>
       <div class="stack gap12"><div class="sect-h" style="margin:0"><h2>Últimas trocas e devoluções</h2></div>
@@ -128,4 +131,41 @@ function vendaTeste(){
   return {id:'teste',numero:0,data:now,aluno:{nome:'ALUNO TESTE',serie:'5º ano',turma:'A',responsavel:'Responsável Teste',telefone:''},canal:'Presencial',vendedorId:S.me.id||null,
     itens:[{id:'t1',nome:'Camiseta Manga Curta',tamanho:'10',qtd:1,preco:77.99,tipo:'pronta',status:'entregue'},{id:'t2',nome:'Calça Helanca',tamanho:'12',qtd:1,preco:101.99,tipo:'encomenda',status:'chegou',chegouEm:now},{id:'t3',nome:'Agasalho Helanca (Calça e Jaqueta)',tamanho:'P',qtd:1,preco:254.99,tipo:'encomenda',status:'aguardando'}],
     desconto:0,pagamentos:[{id:'p',valor:179.98,forma:'PIX',parcelas:1,data:hoje()}],cancelada:false,log:[]};
+}
+
+/* ================= CONCILIAR VENDAS SEM CADASTRO ================= */
+// Venda feita "sem cadastro" (aluno novo, ainda fora da base) fica com o nome digitado e sem alunoId.
+// Depois que a base é atualizada, liga cada venda ao aluno certo, sem criar aluno duplicado.
+const nomeChave = s => norm(s).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function sugestaoAluno(v){
+  const k=nomeChave(v.aluno?.nome); if(!k) return null; const al=CTX.data.alunos;
+  const exatos=al.filter(a=>nomeChave(a.nome)===k);
+  if (exatos.length===1) return {a:exatos[0], certeza:'exato'};
+  if (exatos.length>1){ const s=norm(v.aluno?.serie); const m=exatos.filter(a=>s&&norm(a.serie)===s); return m.length===1? {a:m[0], certeza:'exato'} : {opcoes:exatos}; }
+  const tk=k.split(' ').filter(t=>t.length>2); if (tk.length<2) return null;
+  const parecidos=al.filter(a=>{ const ka=' '+nomeChave(a.nome)+' '; return tk.every(t=>ka.includes(' '+t+' ')); });
+  return parecidos.length===1? {a:parecidos[0], certeza:'parecido'} : parecidos.length? {opcoes:parecidos} : null;
+}
+const vendasSemCadastro = () => CTX.data.vendas.filter(v=>!v.alunoId && !v.cancelada && (v.aluno?.nome||'').trim());
+async function ligarVendaAluno(v, a){ const now=agoraISO(); const ant=v.aluno||{};
+  return dbUpdate('vendas',v.id,{alunoId:a.id, aluno:{nome:a.nome, serie:a.serie||ant.serie||'', turma:a.turma||ant.turma||'', responsavel:a.responsavel||ant.responsavel||'', telefone:a.telefone||ant.telefone||''}, atualizadoEm:now,
+    log:[...(v.log||[]),{em:now,por:S.me.id||null,acao:'Venda ligada ao aluno da base: '+a.nome+(a.matricula?' (matr. '+a.matricula+')':'')+' · antes: '+(ant.nome||'')}]}); }
+function ConciliarModal({onClose}){
+  const pend=vendasSemCadastro().sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const [esc,setEsc]=useState(()=>{ const o={}; for (const v of pend){ const s=sugestaoAluno(v); if (s?.a && s.certeza==='exato') o[v.id]=s.a; } return o; });
+  const [busy,setBusy]=useState(false); const [manual,setManual]=useState(null);
+  const n=Object.keys(esc).length;
+  async function ok(){ setBusy(true); let f=0,e=0; for (const v of pend){ const a=esc[v.id]; if(!a) continue; try{ await ligarVendaAluno(v,a); f++; }catch(er){ e++; console.warn(er); } }
+    setBusy(false); toast(`${f} venda(s) ligada(s) ao cadastro${e?` · ${e} com erro`:''}`, e?'aviso':'ok'); if(!e) onClose(); }
+  return html`<${Modal} wide title="Ligar vendas sem cadastro aos alunos da base" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Fechar</button><button class="btn pri" disabled=${busy||!n} onClick=${ok}>Ligar ${n} venda(s)</button>`}>
+    <p class="ink2">Vendas feitas como "sem cadastro" (por exemplo, aluno que comprou na matrícula). Depois de atualizar a lista de alunos, ligue cada venda ao aluno certo: o histórico de compras passa para o cadastro dele e nada fica duplicado.</p>
+    ${!pend.length?html`<${Empty} t="Nenhuma venda sem cadastro">Todas as vendas já estão ligadas a um aluno da base.<//>`:html`<div class="tblwrap"><table class="tbl"><thead><tr><th>Venda</th><th>Nome digitado</th><th>Aluno da base</th><th></th></tr></thead><tbody>${pend.map(v=>{ const s=sugestaoAluno(v); const a=esc[v.id];
+      return html`<tr><td class="nowrap"><span class="tagnum">nº ${nVenda(v.numero)}</span><span class="sub">${fData(v.data)}</span></td><td><b>${v.aluno?.nome}</b><span class="sub">${[v.aluno?.serie,v.aluno?.responsavel].filter(Boolean).join(' · ')}</span></td>
+        <td>${a?html`<b>${a.nome}</b><span class="sub">${[a.serie,a.turma,a.matricula&&'matr. '+a.matricula].filter(Boolean).join(' · ')}</span>`
+          : s?.a? html`<span class="small">Parecido: <b>${s.a.nome}</b> ${a?'':html`<button class="btn sm" onClick=${()=>setEsc(x=>({...x,[v.id]:s.a}))}>É este</button>`}</span>`
+          : s?.opcoes? html`<select class="sm" onChange=${e=>{ const x=s.opcoes.find(o=>o.id===e.target.value); setEsc(o=>{ const n={...o}; if(x) n[v.id]=x; else delete n[v.id]; return n; }); }}><option value="">${s.opcoes.length} alunos com esse nome: escolha</option>${s.opcoes.map(o=>html`<option value=${o.id}>${o.nome} · ${[o.serie,o.turma,o.matricula].filter(Boolean).join(' ')}</option>`)}</select>`
+          : html`<span class="small muted">Não achei na base</span>`}</td>
+        <td class="acts nowrap">${a?html`<button class="btn sm ghost" onClick=${()=>setEsc(x=>{ const n={...x}; delete n[v.id]; return n; })}>Não ligar</button>`:html`<button class="btn sm ghost" onClick=${()=>setManual(v)}>Buscar</button>`}</td></tr>`; })}</tbody></table></div>`}
+    ${manual?html`<div class="card pad stack gap8"><b>Aluno da venda nº ${nVenda(manual.numero)} (${manual.aluno?.nome})</b><${AlunoPicker} onPick=${a=>{ if(a.novo) return toast('Cadastre o aluno na base (ou importe a lista) e volte aqui.','aviso'); setEsc(x=>({...x,[manual.id]:a})); setManual(null); }}/><div><button class="btn sm ghost" onClick=${()=>setManual(null)}>Cancelar</button></div></div>`:null}
+  <//>`;
 }

@@ -1,6 +1,7 @@
 /* ================= componentes base ================= */
 const CTX = {};
 const ICON = {
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
   venda:'<path d="M3 4h2l2.4 10.3c.1.5.6.9 1.1.9h8.4c.5 0 1-.3 1.1-.8L20 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
   encomendas:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
   chegada:'<path d="M2.5 6.5h11v9h-11zM13.5 10h4l3 3.2v2.3h-7"/><circle cx="7" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/>',
@@ -242,7 +243,7 @@ function ViewVenda(){
   function setTipo(l,tipo){ if (tipo==='pronta' && disp(l.k,l.id)<l.qtd) return toast('Estoque insuficiente para pronta entrega.','aviso'); setCart(c=>c.map(x=>x.id===l.id?{...x,tipo}:x)); }
   const subP=r2(soma(cart.filter(l=>l.tipo==='pronta'),l=>l.qtd*l.preco)), subE=r2(soma(cart.filter(l=>l.tipo==='encomenda'),l=>l.qtd*l.preco));
   const sub=r2(subP+subE); const baseCupom=cupom? (cupom.produtoId? r2(soma(cart.filter(l=>l.produtoId===cupom.produtoId),l=>l.qtd*l.preco)) : sub) : 0; const descCupom=cupom? r2(Math.min(baseCupom, cupom.tipo==='pct'? baseCupom*(+cupom.valor||0)/100 : (+cupom.valor||0))) : 0; const descN=r2(Math.min(sub,Math.max(0,parseNum(desc))+descCupom)); const total=r2(sub-descN); const f=sub>0?total/sub:1;
-  function aplicarCupom(){ const c=validarCupom(cupomTxt); if (c.erro) return toast(c.erro,'erro'); setCupom(c.cupom); setCupomTxt(''); toast('Cupom '+c.cupom.codigo+' aplicado'); }
+  function aplicarCupom(){ const c=validarCupom(cupomTxt); if (c.erro) return toast(c.erro,'erro'); setCupom(c.cupom); setCupomTxt(''); const rest=c.cupom.limite? +c.cupom.limite-CTX.data.vendas.filter(v=>!v.cancelada&&v.cupom?.id===c.cupom.id).length-1 : null; toast('Cupom '+c.cupom.codigo+' aplicado'+(rest!==null?` · restam ${rest} uso(s) depois desta venda`:'')); }
   let agora=0; if (subP>0&&pag.pronta==='pago') agora+=subP*f; if (subE>0){ if(pag.enc==='pago') agora+=subE*f; else if(pag.enc==='sinal') agora+=parseNum(pag.sinal); }
   agora=r2(Math.min(agora,total)); const depois=r2(total-agora);
   async function registrar(){

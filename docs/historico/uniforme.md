@@ -57,7 +57,15 @@ Controle de uniformes em papel e planilha. Usado diariamente por cerca de 4 pess
 
 - Impressão: em Cadastros → Configurações cada aparelho escolhe a impressora: navegador (impressora comum/maquininha), térmica Bluetooth direto (Chrome no Android/computador, impressoras BLE, só em https) ou app RawBT (Android, qualquer térmica pareada). O cupom vai em ESC/POS, 32 colunas, sem acento. iPhone: só pelo navegador/PDF.
 
+## Impressora e novidades — 14/12/2026
+- Impressora da secretaria: TB-1025 (58 mm genérica, Bluetooth clássico). Funciona no Android pelo app RawBT (driver ESC/POS, 58 mm); o sistema abre o RawBT pelo formato `intent:` do Chrome. No Android o padrão já é RawBT. iPhone só funciona se a impressora tiver BLE (navegador Bluefy).
+- Trocas e devoluções também para itens encomendados (aguardando a confecção ou prontos para retirada). Encomenda trocada: a nova peça fica separada se tem estoque, senão vira encomenda; não pede "sem lavar".
+- Cupom pode ser excluído pela Direção (as vendas guardam código e desconto; painel e DRE não mudam). Limite = nº de vendas que usaram; venda cancelada devolve o uso.
+- Vendas "sem cadastro" podem ser ligadas ao aluno da base (Alunos → Ligar vendas; também aparece ao fim da importação). Sugestão automática pelo nome.
+- Importação de alunos nunca apaga ninguém; casa por matrícula ou nome (sem duplicar quem entrou sem matrícula). Opção de marcar como inativos os que não vieram na lista. O servidor recusa excluir aluno também pelos Passeios.
+- Portal novameta.app com login único (entrar, esqueci a senha, sair) mostrando os sistemas de cada pessoa; favicon e ícone de tela inicial no portal e no Uniforme.
+
 ## Pendências
-- Testar a impressão Bluetooth com a impressora real (modelo ainda não informado).
+- Melhorias de diagramação pedidas pela Direção: aguardando a lista de telas/pontos.
 - Consulta: o servidor ainda manda os valores das vendas (a tela esconde).
 

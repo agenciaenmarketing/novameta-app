@@ -219,15 +219,23 @@ function ImportModal({onClose}){
   }
   const corpo=rows? rows.slice(1) : [];
   const get=(r,k)=>map[k]>=0? String(r[map[k]]??'').trim() : '';
-  const exist=CTX.data.alunos; const porMat=new Map(exist.filter(a=>a.matricula).map(a=>[String(a.matricula),a])); const porNome=new Map(exist.map(a=>[norm(a.nome)+'|'+norm(a.serie),a]));
-  const plano=corpo.map(r=>{ const o={}; CAMPOS_ALUNO.forEach(c=>o[c.k]=get(r,c.k)); if(!o.nome) return null; const ex=(o.matricula&&porMat.get(o.matricula))||porNome.get(norm(o.nome)+'|'+norm(o.serie)); return {o, ex}; }).filter(Boolean);
+  const exist=CTX.data.alunos; const porMat=new Map(exist.filter(a=>a.matricula).map(a=>[String(a.matricula),a]));
+  const porNome=new Map(); exist.forEach(a=>{ const k=nomeChave(a.nome); porNome.set(k,[...(porNome.get(k)||[]),a]); });
+  // Mesmo aluno: mesma matrícula; senão, mesmo nome (sem matrícula diferente), preferindo a mesma série. Nunca cria duplicado de quem entrou sem matrícula.
+  const acharExistente=o=>{ if (o.matricula&&porMat.get(o.matricula)) return porMat.get(o.matricula);
+    let c=(porNome.get(nomeChave(o.nome))||[]).filter(a=>!o.matricula||!a.matricula||String(a.matricula)===o.matricula);
+    if (c.length>1){ const s=c.filter(a=>norm(a.serie)===norm(o.serie)); if (s.length) c=s; }
+    return c.length===1? c[0] : null; };
+  const plano=corpo.map(r=>{ const o={}; CAMPOS_ALUNO.forEach(c=>o[c.k]=get(r,c.k)); if(!o.nome) return null; return {o, ex:acharExistente(o)}; }).filter(Boolean);
   const novos=plano.filter(x=>!x.ex).length, atual=plano.length-novos;
+  const [inativar,setInativar]=useState(false); const naLista=new Set(plano.filter(x=>x.ex).map(x=>x.ex.id)); const fora=exist.filter(a=>a.ativo!==false&&!naLista.has(a.id));
   async function importar(){
     setProg({f:0,t:plano.length,e:0}); let f=0,e=0; const now=agoraISO(); const fila=[...plano];
     const worker=async()=>{ while(fila.length){ const {o,ex}=fila.shift(); const id=ex?.id||novoIdAluno(); const body={...(ex?{...ex}:{criadoEm:now,ativo:true}),...Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''||!ex)),atualizadoEm:now};
       try{ await dbSet('alunos',id,body); f++; }catch(er){ e++; console.warn(er); } setProg({f,t:plano.length,e}); } };
     await Promise.all([worker(),worker(),worker()]);
-    toast(`${f} aluno(s) importado(s)${e?` · ${e} com erro`:''}`, e?'aviso':'ok');
+    let ni=0; if (inativar) for (const a of fora){ try{ await dbUpdate('alunos',a.id,{ativo:false,atualizadoEm:now}); ni++; }catch(er){ e++; console.warn(er); } }
+    toast(`${f} aluno(s) importado(s)${ni?` · ${ni} marcado(s) como inativo(s)`:''}${e?` · ${e} com erro`:''}`, e?'aviso':'ok');
   }
   return html`<${Modal} wide title="Importar base de alunos" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${prog&&prog.f+prog.e>=prog.t?'Concluir':'Cancelar'}</button>${rows&&!prog?html`<button class="btn pri" disabled=${!plano.length||map.nome<0} onClick=${importar}>Importar ${plano.length} aluno(s)</button>`:null}`}>
     ${!rows ? html`<div class="stack gap12">
@@ -236,12 +244,14 @@ function ImportModal({onClose}){
       <div class="fld"><label for="imp-txt">Ou cole aqui as linhas da planilha</label><textarea id="imp-txt" rows="6" placeholder=${'Nome;Série;Turma;Responsável;Telefone\nAna Souza;3º ano;A;Maria Souza;21999990000'} value=${txt} onInput=${e=>setTxt(e.target.value)}></textarea></div>
       <div><button class="btn" disabled=${!txt.trim()} onClick=${()=>carregar(parseCSV(txt))}>Ler texto colado</button></div>
       ${err ? html`<div class="banner warn">${err}</div>` : null}
-    </div>` : prog ? html`<div class="stack gap12"><b>${prog.f+prog.e>=prog.t?'Importação concluída':'Importando…'} ${prog.f} de ${prog.t}</b><div class="progress"><div style=${{width:(prog.t?(prog.f+prog.e)/prog.t*100:0)+'%'}}></div></div>${prog.e?html`<p class="small" style="color:var(--bad)">${prog.e} linha(s) não foram salvas. Tente importar de novo; as já salvas serão atualizadas, sem duplicar.</p>`:null}</div>`
+    </div>` : prog ? html`<div class="stack gap12"><b>${prog.f+prog.e>=prog.t?'Importação concluída':'Importando…'} ${prog.f} de ${prog.t}</b><div class="progress"><div style=${{width:(prog.t?(prog.f+prog.e)/prog.t*100:0)+'%'}}></div></div>${prog.e?html`<p class="small" style="color:var(--bad)">${prog.e} linha(s) não foram salvas. Tente importar de novo; as já salvas serão atualizadas, sem duplicar.</p>`:null}
+      ${prog.f+prog.e>=prog.t && vendasSemCadastro().length?html`<div class="banner"><span><b>${vendasSemCadastro().length} venda(s) sem cadastro</b> podem ser ligadas aos alunos que acabaram de entrar.</span> <button class="btn sm pri" onClick=${()=>{ onClose(); CTX.go('alunos',{conciliar:1}); }}>Ligar agora</button></div>`:null}</div>`
     : html`<div class="stack gap12">
       <p class="ink2">${corpo.length} linha(s) lidas. Confira qual coluna corresponde a cada campo:</p>
       <div class="frow">${CAMPOS_ALUNO.map(c=>html`<div class="fld"><label>${c.l}</label><select value=${map[c.k]} onChange=${e=>setMap({...map,[c.k]:+e.target.value})}><option value="-1">— não importar —</option>${rows[0].map((h,i)=>html`<option value=${i}>${h||'Coluna '+(i+1)}</option>`)}</select></div>`)}</div>
       ${map.nome<0 ? html`<div class="banner warn">Escolha a coluna do nome do aluno.</div>` : null}
-      <p class="small"><b>${novos}</b> novo(s) · <b>${atual}</b> já cadastrado(s) serão atualizados (mesma matrícula, ou mesmo nome e série).</p>
+      <p class="small"><b>${novos}</b> novo(s) · <b>${atual}</b> já cadastrado(s) serão atualizados (mesma matrícula, ou mesmo nome). Nenhum aluno é apagado: o histórico de quem saiu do colégio fica guardado.</p>
+      ${fora.length?html`<label class="check small"><input type="checkbox" checked=${inativar} onChange=${e=>setInativar(e.target.checked)}/> Marcar como <b>inativos</b> os ${fora.length} aluno(s) ativos que não estão nesta lista (saíram do colégio). Eles continuam na base, com o histórico de compras.</label>`:null}
       <div class="tblwrap"><table class="tbl"><thead><tr>${CAMPOS_ALUNO.map(c=>html`<th>${c.l}</th>`)}</tr></thead><tbody>${plano.slice(0,6).map(({o})=>html`<tr>${CAMPOS_ALUNO.map(c=>html`<td class="small">${o[c.k]}</td>`)}</tr>`)}</tbody></table></div>
     </div>`}
   <//>`;
@@ -265,8 +275,8 @@ function AlunoModal({a, onClose}){
     </div>
   <//>`;
 }
-function ViewAlunos(){
-  const {data}=CTX; const [q,setQ]=useState(''); const [serie,setSerie]=useState(''); const [m,setM]=useState(null); const [imp,setImp]=useState(false); const [lim,setLim]=useState(150); const [inat,setInat]=useState(false);
+function ViewAlunos({params}){
+  const {data}=CTX; const [conc,setConc]=useState(!!params?.conciliar); const semCad=vendasSemCadastro(); const [q,setQ]=useState(''); const [serie,setSerie]=useState(''); const [m,setM]=useState(null); const [imp,setImp]=useState(false); const [lim,setLim]=useState(150); const [inat,setInat]=useState(false);
   const stats=useMemo(()=>{ const s=new Map(); for (const v of data.vendas){ if(!v.alunoId) continue; let o=s.get(v.alunoId); if(!o){ o={n:0,tot:0,saldo:0,ult:''}; s.set(v.alunoId,o); } if(!v.cancelada){ o.n++; o.tot+=totV(v); o.saldo+=saldoV(v); if((v.data||'')>o.ult) o.ult=v.data; } } return s; },[CTX.ver]);
   const series=[...new Set(data.alunos.map(a=>a.serie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
   const nq=norm(q);
@@ -275,6 +285,8 @@ function ViewAlunos(){
     <div class="pagehead"><div><h1>Alunos</h1><p class="sub">Base usada nas vendas. Cada aluno guarda o histórico de compras e os tamanhos que já levou.</p></div>
       <div class="acts"><button class="btn" onClick=${()=>setImp(true)}>${I('upload')} Importar planilha</button><button class="btn pri" onClick=${()=>setM({})}>${I('plus')} Novo aluno</button></div></div>
     ${imp ? html`<${ImportModal} onClose=${()=>setImp(false)}/>` : null}
+    ${conc ? html`<${ConciliarModal} onClose=${()=>setConc(false)}/>` : null}
+    ${semCad.length ? html`<div class="banner" style="margin-bottom:12px"><span><b>${semCad.length} venda(s) sem cadastro.</b> Depois de atualizar a lista de alunos, ligue essas vendas ao aluno certo para o histórico não ficar duplicado.</span> <button class="btn sm" onClick=${()=>setConc(true)}>Ligar vendas</button></div>` : null}
     ${m ? html`<${AlunoModal} key=${m.id||'novo'} a=${m} onClose=${()=>setM(null)}/>` : null}
     ${!data.alunos.length ? html`<${Empty} t="A base de alunos está vazia"><p>Importe a planilha de alunos do sistema da escola (CSV ou Excel) para ter o histórico de compras por aluno.</p><div style="margin-top:12px"><button class="btn pri" onClick=${()=>setImp(true)}>${I('upload')} Importar planilha</button></div><//>` : html`
     <div class="row gap8 wrap">
@@ -809,7 +821,7 @@ function App(){
       <div class="side-foot">
         ${S.me.id && S.me.id!=='local' ? html`<span class="who">${names[S.me.id]||'Você'}</span>` : null}
         <span class="lvl">${S.mode==='local'?'Demonstração local':S.mode==='api'?'Acesso: '+PAPEIS_UNI[S.me.papel]:admin?'Acesso de direção':'Acesso de vendedor'}</span>
-        ${S.mode==='api' ? html`<button class="swap" onClick=${sairApi}>${I('x','ic sm')} Sair</button>`
+        ${S.mode==='api' ? html`<a class="swap" href="../" style="text-decoration:none">${I('home','ic sm')} Portal</a><button class="swap" onClick=${sairApi}>${I('x','ic sm')} Sair</button>`
           : html`<button class="swap" onClick=${()=>{ setPerfil(null); lsSet('nm-uniformes-perfil',null); }}>${I('swap','ic sm')} Trocar acesso</button>`}
       </div>
     </nav>

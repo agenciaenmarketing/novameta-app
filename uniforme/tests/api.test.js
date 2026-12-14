@@ -59,9 +59,9 @@ const route = r => { const u = r.request().url(); for (const k in files) if (u.i
   await step(dir, 'recarregar mantém tudo (banco)', async () => {
     await dir.reload(); await dir.click('.navb span:text-is("Histórico")'); await dir.waitForSelector('text=Lia Rocha');
   });
-  await step(dir, 'sair volta ao login', async () => { await dir.click('.swap'); await dir.waitForSelector('#lg-email'); });
+  await step(dir, 'sair volta ao login', async () => { await dir.click('button.swap:has-text("Sair")'); await dir.waitForSelector('#lg-email'); });
   await step(sec, 'login com senha errada mostra erro', async () => {
-    await sec.click('.menu-btn'); await sec.click('.swap'); await sec.fill('#lg-email', 'ana@teste.com'); await sec.fill('#lg-senha', 'errada');
+    await sec.click('.menu-btn'); await sec.click('button.swap:has-text("Sair")'); await sec.fill('#lg-email', 'ana@teste.com'); await sec.fill('#lg-senha', 'errada');
     await sec.click('button:has-text("Entrar")'); await sec.waitForSelector('text=E-mail ou senha incorretos'); await semRolagem(sec);
     await sec.screenshot({ path: T + '/shots/api-login-cel.png' });
   });

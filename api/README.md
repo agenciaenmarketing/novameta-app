@@ -26,9 +26,9 @@ return [
 ## Publicação no Hostinger
 
 Nunca publicar o site inteiro com `hostinger up .`: a pasta `cronograma-pedagogico/` do servidor não está no repositório. Subir só:
-- `index.html` do portal na raiz;
+- `index.html`, `favicon.png` e `icone-180.png` do portal na raiz (login único: entra uma vez e vê todos os sistemas);
 - `passeios/dist-hostinger/*` em `public_html/passeios/` (`npm run build:hostinger`);
-- `uniforme/index.html` e `uniforme/assets/` em `public_html/uniforme/` (`python3 uniforme/build.py` antes; sem `src/` e `tests/`);
+- `uniforme/index.html`, `uniforme/manifest.webmanifest` e `uniforme/assets/` em `public_html/uniforme/` (`python3 uniforme/build.py` antes; sem `src/` e `tests/`);
 - `api/` (com `vendor/`, sem `testes/` e `config.local.php`) em `public_html/api/`.
 
 O esquema é criado sozinho na primeira chamada.

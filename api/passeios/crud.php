@@ -254,6 +254,8 @@ function crud_remove(string $t, ?array $filtro): void
 {
     if (in_array($t, TABELAS_SO_LEITURA, true) || $t === 'profiles') negar();
     if (!$filtro) throw new ErroApi('Exclusão sem filtro não é permitida.');
+    // Aluno nunca sai do histórico (Uniforme e Passeios usam a mesma base): quem saiu fica inativo.
+    if ($t === 'alunos') throw new ErroApi('Aluno não se exclui: marque como inativo.', 400);
     $m = meta($t);
     foreach (selecionar($t, $filtro, true) as $a) {
         if (!pode_escrever($t, 'delete', $a)) continue;
