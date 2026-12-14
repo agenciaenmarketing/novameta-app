@@ -814,25 +814,31 @@ function App(){
   if (!pf) return html`<${EscolhaPerfil} onPick=${p=>{ setPerfil(p); lsSet('nm-uniformes-perfil',p); const first=p==='direcao'?'painel':p==='consulta'?'consulta':'venda'; setView(first); lsSet('nm-uniformes-view',first); }}/>${toastsEl}`;
   const nav=navDe(pf,calc); const ids=nav.flatMap(g=>g.items.map(i=>i.id)); const cur=ids.includes(view)?view:ids[0]; const V=VIEWS[cur];
   return html`<div class="shell">
+    <header class="topbar"><div class="t"><${Logo} h=${32}/><span>Nova Meta Uniformes</span></div><button class="menu-btn" aria-label="Abrir menu" aria-expanded=${navOpen} onClick=${()=>setNavOpen(true)}>${I('menu')}</button></header>
+    ${navOpen?html`<div class="side-veu" onClick=${()=>setNavOpen(false)}></div>`:null}
     <nav class=${'side'+(navOpen?' open':'')} aria-label="Menu">
-      <div class="brand"><${Logo} neg h=${40}/><div><b>Nova Meta</b><span>Uniformes · ${pf==='direcao'?'Direção':pf==='consulta'?'Consulta':'Secretaria'}</span></div></div>
-      <button class="menu-btn" aria-expanded=${navOpen} onClick=${()=>setNavOpen(o=>!o)}>${navOpen?I('x','ic sm'):I('estoque','ic sm')} ${navOpen?'Fechar':'Menu'}</button>
+      <button class="side-x" aria-label="Fechar menu" onClick=${()=>setNavOpen(false)}>${I('x')}</button>
+      <div class="brand"><${Logo} h=${40}/><div><b>Nova Meta Uniformes</b><span>Colégio Nova Meta</span></div></div>
       ${nav.map(g=>html`<div class="navg"><h4>${g.t}</h4>${g.items.map(it=>html`<button class=${'navb'+(cur===it.id?' on':'')} aria-current=${cur===it.id?'page':null} onClick=${()=>go(it.id)}>${I(it.icon)}<span>${it.label}</span>${it.bdg?html`<span class=${'bdg '+(it.bk||'')}>${it.bdg}</span>`:null}</button>`)}</div>`)}
       <div class="side-foot">
-        ${S.me.id && S.me.id!=='local' ? html`<span class="who">${names[S.me.id]||'Você'}</span>` : null}
-        <span class="lvl">${S.mode==='local'?'Demonstração local':S.mode==='api'?'Acesso: '+PAPEIS_UNI[S.me.papel]:admin?'Acesso de direção':'Acesso de vendedor'}</span>
-        ${S.mode==='api' ? html`<a class="swap" href="../" style="text-decoration:none">${I('home','ic sm')} Portal</a><button class="swap" onClick=${sairApi}>${I('x','ic sm')} Sair</button>`
+        <div><span class="who">${S.me.id && S.me.id!=='local' ? (names[S.me.id]||'Você') : S.mode==='local'?'Demonstração':'Você'}</span>
+        <span class="lvl">${S.mode==='api'?PAPEIS_UNI[S.me.papel]:pf==='direcao'?'Direção':pf==='consulta'?'Consulta':'Secretaria'}</span></div>
+        <div class="foot-acts">
+        ${S.mode==='api' ? html`<a class="swap" href="../">${I('home','ic sm')} Portal</a>` : null}
+        <${BotaoTema}/>
+        ${S.mode==='api' ? html`<button class="swap" onClick=${sairApi}>${I('sair','ic sm')} Sair</button>`
           : html`<button class="swap" onClick=${()=>{ setPerfil(null); lsSet('nm-uniformes-perfil',null); }}>${I('swap','ic sm')} Trocar acesso</button>`}
+        </div>
       </div>
     </nav>
-    <main class="main">
+    <main class="main"><div class="main-in">
       ${S.mode==='local' ? html`<div class="banner">${I('alerta')}<span><b>Modo demonstração.</b> Os dados são exemplos e ficam só neste navegador. Aberto pelo Claude, o sistema usa a base compartilhada da equipe.</span></div>` : null}
       
       <${CatalogoInicial}/>
       ${S.offline ? html`<div class="banner warn" role="status">${I('alerta')}<span><b>Sem conexão.</b> As telas mostram o último dado carregado. O que você salvar agora pode falhar; tente de novo quando a internet voltar.</span></div>` : null}
       ${S.erro ? html`<div class="banner warn">${I('alerta')}<span>Parte dos dados não carregou. Recarregue a página; se continuar, confira seu acesso.</span></div>` : null}
       <${V} key=${cur}/>
-    </main>
+    </div></main>
     ${toastsEl}
   </div>`;
 }

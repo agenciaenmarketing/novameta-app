@@ -105,3 +105,12 @@ function EscolhaImpressora(){
     ${m==='rawbt' && html`<div class="stack gap8"><a class="btn" href=${urlRawBT(TESTE_RAWBT())}>Testar RawBT agora</a><span class="tiny muted">Se este botão não abrir o RawBT, o app não está instalado ou o Chrome bloqueou. Se abrir e não imprimir, confira no RawBT: conexão Bluetooth, impressora TB-1025 e driver ESC/POS.</span></div>`}
   </div>`;
 }
+
+/* Tema claro/escuro: mesma escolha dos Passeios (chave novameta-tema), vale para os dois sistemas. */
+function temaEscuroAtivo(){ const t=document.documentElement.dataset.theme; return t? t==='dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+try{ const t=localStorage.getItem('novameta-tema'); if (t==='escuro') document.documentElement.dataset.theme='dark'; else if (t==='claro') document.documentElement.dataset.theme='light'; }catch{}
+function BotaoTema(){
+  const [esc,setEsc]=useState(temaEscuroAtivo());
+  const trocar=()=>{ const n=!esc; document.documentElement.dataset.theme=n?'dark':'light'; try{ localStorage.setItem('novameta-tema',n?'escuro':'claro'); }catch{} setEsc(n); };
+  return html`<button class="swap" onClick=${trocar}>${I(esc?'sol':'lua','ic sm')} ${esc?'Tema claro':'Tema escuro'}</button>`;
+}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { CalendarHeart, Calculator, Home, LayoutDashboard, LogOut, Menu, Moon, School, Settings, Sun, Users, UserCog, X, FlaskConical } from "lucide-react";
+import { CalendarHeart, Calculator, Home, LayoutDashboard, LayoutGrid, LogOut, Menu, Moon, School, Settings, Sun, Users, UserCog, X, FlaskConical } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { db } from "@/data";
 import { DEMO_USUARIOS } from "@/data/seed";
@@ -74,6 +74,11 @@ export function AppShell() {
         <p className="truncate font-medium">{usuario?.profile.nome}</p>
         <p className="truncate text-xs text-white/60">{usuario?.papeis.map((p) => PAPEIS[p]).join(" · ")}</p>
       </div>
+      {db.modo !== "demo" && (
+        <Button asChild variant="ghost" size="sm" className="w-full justify-start text-white/80 hover:bg-white/10 hover:text-white">
+          <a href="/"><LayoutGrid /> Portal</a>
+        </Button>
+      )}
       <Button variant="ghost" size="sm" className="w-full justify-start text-white/80 hover:bg-white/10 hover:text-white" onClick={alternarTema}>
         {escuro ? <Sun /> : <Moon />} {escuro ? "Tema claro" : "Tema escuro"}
       </Button>
