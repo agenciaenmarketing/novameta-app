@@ -7,10 +7,11 @@ import { normalizar } from "./utils";
 
 export const CAMPOS_BAIXA = [
   { campo: "nome", rotulo: "Aluno / sacado", apelidos: ["sacado", "aluno", "nome", "nome do aluno", "estudante", "pagador"] },
+  { campo: "turma", rotulo: "Série / turma", apelidos: ["turma", "serie", "serie turma", "classe"] },
   { campo: "matricula", rotulo: "Matrícula", apelidos: ["matricula", "ra", "codigo do aluno", "cod aluno"] },
   { campo: "data_pagamento", rotulo: "Data do pagamento", apelidos: ["data", "data pagamento", "data de pagamento", "data baixa", "data da baixa", "dt pagamento", "data recebimento", "data credito"] },
-  { campo: "valor_pago", rotulo: "Valor recebido", apelidos: ["recebido", "valor recebido", "valor pago", "vl pago", "valor baixa", "valor liquidado"] },
-  { campo: "valor", rotulo: "Valor previsto", apelidos: ["previsto", "valor", "valor titulo", "valor do titulo", "valor original"] },
+  { campo: "valor_pago", rotulo: "Valor recebido", apelidos: ["recebido", "valor recebido", "valor pago", "valor pagamento", "vl pagamento", "vl pago", "valor baixa", "valor liquidado"] },
+  { campo: "valor", rotulo: "Valor previsto", apelidos: ["previsto", "total previsto", "valor", "valor titulo", "valor do titulo", "valor original"] },
   { campo: "vencimento", rotulo: "Vencimento", apelidos: ["vcto", "vencimento", "data vencimento", "dt vencimento", "venc"] },
   { campo: "situacao", rotulo: "Situação", apelidos: ["situacao", "status"] },
   { campo: "forma", rotulo: "Forma de pagamento", apelidos: ["forma pg", "forma pg.", "forma", "forma de pagamento", "forma recebimento"] },
@@ -20,7 +21,7 @@ export const CAMPOS_BAIXA = [
 export type CampoBaixa = (typeof CAMPOS_BAIXA)[number]["campo"];
 export type MapaBaixa = Partial<Record<CampoBaixa, number>>;
 
-const limpa = (h: string) => normalizar(h).replace(/[.:º°]/g, "").replace(/\s+/g, " ").trim();
+const limpa = (h: string) => normalizar(h).replace(/[.:º°]/g, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
 
 export function sugerirMapaBaixa(cabecalho: string[]): MapaBaixa {
   const m: MapaBaixa = {};
@@ -157,7 +158,7 @@ export function lerRecebidos(matriz: string[][], mapaManual?: MapaBaixa): Leitur
       linha: i + 1,
       nome,
       matricula: get("matricula"),
-      turma,
+      turma: get("turma") || turma,
       situacao: situacaoDaLinha(get("situacao"), dataPagamento, valorPago),
       dataPagamento,
       valorPago,
