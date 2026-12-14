@@ -1,5 +1,5 @@
 <?php
-// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*.
+// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*, /api/uniforme/*.
 declare(strict_types=1);
 
 require __DIR__ . '/nucleo/base.php';
@@ -25,6 +25,7 @@ migrar();
 match ($modulo) {
     'auth' => rotas_auth($acao, $metodo),
     'passeios' => (function () use ($acao, $metodo) { require __DIR__ . '/passeios/rotas.php'; rotas_passeios($acao, $metodo); })(),
+    'uniforme' => (function () use ($acao, $metodo) { require __DIR__ . '/uniforme/rotas.php'; rotas_uniforme($acao, $metodo); })(),
     'saude' => responder(['ok' => true]),
     default => throw new ErroApi('Rota não encontrada.', 404),
 };

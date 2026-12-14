@@ -11,9 +11,9 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 | Pasta | BU | Situação |
 |---|---|---|
 | `/` (index.html) | Portal: escolha da BU | pronto (estático) |
-| `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 pronto, em modo demonstração; falta backend. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
+| `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 ligado à API (`/api/uniforme`, login único); modo demonstração só sem API. Falta publicar. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
 | `passeios/` | Nova Meta Eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | React + Vite + TS rodando na API PHP + MySQL (`npm run build:hostinger`); Vercel + Supabase antigos ainda no ar até a importação |
-| `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios; ver `api/README.md` |
+| `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios e Uniforme; ver `api/README.md` |
 | `limpeza-manutencao/` | Higienização, checklist por QR Code, estoque de limpeza e compras | Fase 0 (fundação) em Google Apps Script + Sheets; migrar para API PHP + MySQL |
 | `cantina/` | Cantina | planejado |
 | `cursos/` | Cursos extras | planejado |
@@ -35,7 +35,7 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 
 - PHP 8.3 sem framework, PDO MySQL. Entrada única `api/index.php`; `.htaccess` bloqueia as pastas internas.
 - Config fora do repositório: `domains/novameta.app/config/novameta.php` no servidor (banco, `admin_email`, e-mail remetente, chave da IA). Em dev: `api/config.local.php` (ignorado pelo git).
-- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios).
+- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios, `uni_` = Uniforme). O primeiro cadastro vira Direção em todas as BUs de `cfg('bus')` (padrão: passeios e uniforme).
 - Login único: cookie `nm_sessao` (HttpOnly, 30 dias). Primeiro cadastro só com o `admin_email` (vira Direção em todas as BUs); os demais entram por convite. Pedidos que alteram dados exigem o cabeçalho `X-Requested-With: novameta`.
 - Testes: `api/testes/rodar.sh` (MySQL/MariaDB local).
 
@@ -70,7 +70,7 @@ SophiA (ERP escolar), Layers (app dos pais; comunicados via copiar e colar), Cre
 ## Ordem de trabalho combinada
 
 1. **Base comum:** API PHP + MySQL com login, usuários e permissões por BU, alunos e turmas com importação do SophiA.
-2. **Uniforme:** trocar o modo demonstração pela API e publicar em `/uniforme`.
+2. **Uniforme:** ~~trocar o modo demonstração pela API~~ (feito em 14/12/2026) e publicar em `/uniforme`.
 3. **Passeios:** trazer o código para `passeios/`, migrar os dados do Supabase para o MySQL e publicar em `/passeios`.
 4. Próximas BUs: limpeza e manutenção, cantina, cursos.
 
@@ -81,6 +81,6 @@ Em 12/12/2026 todo o código do repositório antigo `agenciaenmarketing/colegion
 ## Pendências abertas
 
 - Repositório: passar para privado.
-- Uniforme: ver "Perguntas sem resposta" em `docs/historico/uniforme.md`.
+- Uniforme: publicar e pendências em `docs/historico/uniforme.md`.
 - Passeios: publicar no Hostinger, importar os dados do Supabase (Configurações → Trazer os dados do sistema antigo) e depois desligar Vercel e Supabase.
-- Uniforme e limpeza: ainda não usam a API comum.
+- Limpeza: ainda não usa a API comum.

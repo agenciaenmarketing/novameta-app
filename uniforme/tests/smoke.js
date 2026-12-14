@@ -3,7 +3,7 @@ const fs=require('fs'); const path=require('path'); const T=path.join(__dirname,
 const files={'htm@3.1.1/preact/standalone.umd.js':L+'/htm-3.1.1/preact/standalone.umd.js','jspdf/2.5.1/jspdf.umd.min.js':L+'/jspdf-2.5.1/dist/jspdf.umd.min.js','xlsx/0.18.5/xlsx.full.min.js':L+'/xlsx-0.18.5/dist/xlsx.full.min.js'};
 const route=r=>{ const u=r.request().url(); for (const k in files) if (u.includes(k)) return r.fulfill({path:files[k], contentType:'application/javascript'}); if (u.startsWith('file:')) return r.continue(); return r.abort(); };
 (async()=>{
-  const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:1366,height:900},acceptDownloads:true}); await ctx.route('**/*',route);
+  const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{}); const ctx=await b.newContext({viewport:{width:1366,height:900},acceptDownloads:true}); await ctx.route('**/*',route);
   const page=await ctx.newPage(); page.setDefaultTimeout(8000); const errs=[]; page.on('pageerror',e=>errs.push('PAGEERR '+e.message));
   const step=async(n,fn)=>{ try{ await fn(); console.log('OK  ',n);}catch(e){ console.log('FAIL',n,e.message.split('\n')[0]); await page.screenshot({path:T+'/shots/fail-'+n.replace(/\W+/g,'_')+'.png'}); } };
   const dl=async(click,name)=>{ const [d]=await Promise.all([page.waitForEvent('download',{timeout:20000}), click()]); await d.saveAs(T+'/'+name); console.log('   ',name,fs.statSync(T+'/'+name).size); };

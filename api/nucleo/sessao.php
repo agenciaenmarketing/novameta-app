@@ -9,7 +9,7 @@ const SENHA_MINIMA = 8;
 /** BUs que existem no portal (o primeiro cadastro vira Direção em todas). */
 function bus(): array
 {
-    return (array) cfg('bus', ['passeios']);
+    return (array) cfg('bus', ['passeios', 'uniforme']);
 }
 
 function usuario_logado(): ?array

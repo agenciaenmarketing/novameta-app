@@ -224,7 +224,7 @@ function ImportModal({onClose}){
   const novos=plano.filter(x=>!x.ex).length, atual=plano.length-novos;
   async function importar(){
     setProg({f:0,t:plano.length,e:0}); let f=0,e=0; const now=agoraISO(); const fila=[...plano];
-    const worker=async()=>{ while(fila.length){ const {o,ex}=fila.shift(); const id=ex?.id||uid(); const body={...(ex?{...ex}:{criadoEm:now,ativo:true}),...Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''||!ex)),atualizadoEm:now};
+    const worker=async()=>{ while(fila.length){ const {o,ex}=fila.shift(); const id=ex?.id||novoIdAluno(); const body={...(ex?{...ex}:{criadoEm:now,ativo:true}),...Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==''||!ex)),atualizadoEm:now};
       try{ await dbSet('alunos',id,body); f++; }catch(er){ e++; console.warn(er); } setProg({f,t:plano.length,e}); } };
     await Promise.all([worker(),worker(),worker()]);
     toast(`${f} aluno(s) importado(s)${e?` · ${e} com erro`:''}`, e?'aviso':'ok');
@@ -713,13 +713,19 @@ function ViewCadastros(){
         <div><button class="btn pri" disabled=${busy} onClick=${salvarCfg}>Salvar configurações</button></div>
       </div>
       <div class="card pad stack gap12"><b>Quem acessa o quê</b>
+        ${S.mode==='api' ? html`<p class="small ink2">O acesso vem do login único do novameta.app. A Direção convida e muda o acesso em <b>Usuários</b>.</p>
+          <div class="tblwrap"><table class="tbl"><thead><tr><th>Acesso</th><th>O que faz</th></tr></thead><tbody>
+          <tr><td><b>Direção</b></td><td>Painel, financeiro e DRE, cadastros e preços, cupons, contagem de estoque, exclusões, usuários e tudo da secretaria</td></tr>
+          <tr><td><b>Secretaria</b></td><td>Vendas, encomendas, chegada de produtos, entregas, trocas, histórico, estoque, alunos e compras</td></tr>
+          <tr><td><b>Consulta</b></td><td>Só consulta, sem valores e sem registrar nada</td></tr></tbody></table></div>
+          <p class="small">Seu acesso agora: <b>${PAPEIS_UNI[S.me.papel]}</b></p>` : html`
         <p class="small ink2">O acesso vem do nível de compartilhamento deste sistema no Claude.</p>
         <div class="tblwrap"><table class="tbl"><thead><tr><th>Nível no compartilhamento</th><th>Acesso</th></tr></thead><tbody>
           <tr><td><b>Editor</b></td><td>Direção: painel, financeiro e DRE, cadastros e preços, além de tudo da secretaria</td></tr>
           <tr><td><b>Contributor</b></td><td>Vendedor: vendas, encomendas, chegada de produtos, entregas, histórico, alunos e compras</td></tr>
           <tr><td><b>Viewer</b></td><td>Só consulta, sem registrar nada</td></tr></tbody></table></div>
         <p class="small ink2">Os lançamentos financeiros só são lidos por quem é Editor. Preços, produtos e fornecedores só são alterados pela direção.</p>
-        <p class="small">Seu acesso agora: <b>${S.mode==='local'?'demonstração local':S.me.owner?'dono do sistema':S.me.admin?'Editor (direção)':'Contributor (vendedor)'}</b></p>
+        <p class="small">Seu acesso agora: <b>${S.mode==='local'?'demonstração local':S.me.owner?'dono do sistema':S.me.admin?'Editor (direção)':'Contributor (vendedor)'}</b></p>`}
       </div>
       <div class="card pad stack gap12"><b>Teste de impressão</b><p class="small ink2">Gera um pedido de exemplo (marcado como TESTE) para conferir a impressora térmica de 58 mm e a etiqueta. Não entra em nenhum relatório.</p>
         <div class="row gap8 wrap"><button class="btn pri" onClick=${()=>cupomTermico(vendaTeste())}>${I('file')} Cupom 58 mm de teste</button><button class="btn" onClick=${()=>etiquetaPDF(vendaTeste(),[vendaTeste().itens[1]])}>${I('tag')} Etiqueta de teste</button><button class="btn" onClick=${()=>reciboPDF(vendaTeste())}>${I('download')} Recibo A4 de teste</button></div>
@@ -729,7 +735,7 @@ function ViewCadastros(){
 }
 
 /* ================= APP ================= */
-const VIEWS={trocas:ViewTrocas,professores:ViewProfessores,auditoria:ViewAuditoria,conferencia:ViewConferencia,consulta:ViewConsulta,cupons:ViewCupons,precificacao:ViewPrecificacao,venda:ViewVenda,encomendas:ViewEncomendas,recebimento:ViewRecebimento,historico:ViewHistorico,estoque:ViewEstoque,alunos:ViewAlunos,compras:ViewCompras,prazos:ViewPrazos,painel:ViewPainel,financeiro:ViewFinanceiro,cadastros:ViewCadastros};
+const VIEWS={usuarios:ViewUsuarios,trocas:ViewTrocas,professores:ViewProfessores,auditoria:ViewAuditoria,conferencia:ViewConferencia,consulta:ViewConsulta,cupons:ViewCupons,precificacao:ViewPrecificacao,venda:ViewVenda,encomendas:ViewEncomendas,recebimento:ViewRecebimento,historico:ViewHistorico,estoque:ViewEstoque,alunos:ViewAlunos,compras:ViewCompras,prazos:ViewPrazos,painel:ViewPainel,financeiro:ViewFinanceiro,cadastros:ViewCadastros};
 function navDe(perfil, calc){
   const b={
     venda:{id:'venda',label:'Nova venda',icon:'venda'},
@@ -752,7 +758,8 @@ function navDe(perfil, calc){
     auditoria:{id:'auditoria',label:'Histórico de alterações',icon:'historico'},
   };
   if (perfil==='consulta') return [{t:'Consulta',items:[b.consulta]}];
-  if (perfil==='direcao') return [{t:'Direção e financeiro',items:[b.painel,b.financeiro,b.precificacao,b.cupons,b.prazos,b.compras,b.cadastros,b.auditoria]},{t:'Secretaria',items:[b.venda,b.encomendas,b.trocas,b.recebimento,b.conferencia,b.historico,b.estoque,b.professores,b.alunos]}];
+  const usuarios = S.mode==='api' ? [{id:'usuarios',label:'Usuários',icon:'alunos'}] : [];
+  if (perfil==='direcao') return [{t:'Direção e financeiro',items:[b.painel,b.financeiro,b.precificacao,b.cupons,b.prazos,b.compras,b.cadastros,b.auditoria,...usuarios]},{t:'Secretaria',items:[b.venda,b.encomendas,b.trocas,b.recebimento,b.conferencia,b.historico,b.estoque,b.professores,b.alunos]}];
   return [{t:'Atendimento',items:[b.venda,b.encomendas,b.trocas,b.recebimento,b.conferencia,b.historico]},{t:'Apoio',items:[b.estoque,b.professores,b.alunos,b.compras,b.prazos]}];
 }
 function Toasts({list}){
@@ -780,14 +787,18 @@ function App(){
   const [params,setParams]=useState({});
   const [names,setNames]=useState({}); const [navOpen,setNavOpen]=useState(false);
   const calc=useMemo(()=>computeAll(S.data),[ver]);
-  useEffect(()=>{ if(!S.user) return; const ids=new Set(); S.data.vendas.forEach(v=>{ if(v.vendedorId) ids.add(v.vendedorId); (v.log||[]).forEach(l=>l.por&&ids.add(l.por)); }); S.data.ajustes.forEach(a=>a.por&&ids.add(a.por)); if(S.me.id) ids.add(S.me.id); const arr=[...ids].filter(x=>x!=='local'); if(!arr.length) return;
+  useEffect(()=>{ if(S.mode==='api'){ setNames(S.nomes||{}); return; } if(!S.user) return; const ids=new Set(); S.data.vendas.forEach(v=>{ if(v.vendedorId) ids.add(v.vendedorId); (v.log||[]).forEach(l=>l.por&&ids.add(l.por)); }); S.data.ajustes.forEach(a=>a.por&&ids.add(a.por)); if(S.me.id) ids.add(S.me.id); const arr=[...ids].filter(x=>x!=='local'); if(!arr.length) return;
     S.user.profiles(arr).then(ps=>{ const o={}; arr.forEach(id=>o[id]=ps[id]?.name||''); setNames(prev=>JSON.stringify(prev)===JSON.stringify(o)?prev:o); }).catch(()=>{}); },[ver]);
   const admin=S.me.admin; let pf=perfil==='direcao'&&!admin?'vendedor':perfil; if (S.mode==='db' && S.me.canWrite===false) pf='consulta';
+  // Na API o papel vem do login: Direção, Secretaria (tela de vendedor) ou Consulta.
+  if (S.mode==='api') pf = S.me.papel==='direcao' ? 'direcao' : S.me.papel==='secretaria' ? 'vendedor' : 'consulta';
   const go=(v,p={})=>{ setNavOpen(false); setView(v); setParams({...p,_t:Date.now()}); lsSet('nm-uniformes-view',v); try{ window.scrollTo(0,0); }catch{} };
   Object.assign(CTX,{data:S.data, calc, go, params, ver, perfil:pf, admin, names});
   const toastsEl=html`<${Toasts} list=${toasts} set=${setToasts}/>`;
   const carregando = S.mode==='init' || (S.mode==='db' && !(S.loaded.produtos && S.loaded.vendas && S.loaded.config));
   if (carregando) return html`<div class="gate"><div class="loading"><span class="spin"></span>Carregando uniformes…</div></div>`;
+  if (S.mode==='api' && !S.sessao) return html`<${Login} key=${S.ver}/>${toastsEl}`;
+  if (S.mode==='api' && S.criarSenha) return html`<${CriarSenha}/>${toastsEl}`;
   if (!pf) return html`<${EscolhaPerfil} onPick=${p=>{ setPerfil(p); lsSet('nm-uniformes-perfil',p); const first=p==='direcao'?'painel':p==='consulta'?'consulta':'venda'; setView(first); lsSet('nm-uniformes-view',first); }}/>${toastsEl}`;
   const nav=navDe(pf,calc); const ids=nav.flatMap(g=>g.items.map(i=>i.id)); const cur=ids.includes(view)?view:ids[0]; const V=VIEWS[cur];
   return html`<div class="shell">
@@ -797,13 +808,16 @@ function App(){
       ${nav.map(g=>html`<div class="navg"><h4>${g.t}</h4>${g.items.map(it=>html`<button class=${'navb'+(cur===it.id?' on':'')} aria-current=${cur===it.id?'page':null} onClick=${()=>go(it.id)}>${I(it.icon)}<span>${it.label}</span>${it.bdg?html`<span class=${'bdg '+(it.bk||'')}>${it.bdg}</span>`:null}</button>`)}</div>`)}
       <div class="side-foot">
         ${S.me.id && S.me.id!=='local' ? html`<span class="who">${names[S.me.id]||'Você'}</span>` : null}
-        <span class="lvl">${S.mode==='local'?'Demonstração local':admin?'Acesso de direção':'Acesso de vendedor'}</span>
-        <button class="swap" onClick=${()=>{ setPerfil(null); lsSet('nm-uniformes-perfil',null); }}>${I('swap','ic sm')} Trocar acesso</button>
+        <span class="lvl">${S.mode==='local'?'Demonstração local':S.mode==='api'?'Acesso: '+PAPEIS_UNI[S.me.papel]:admin?'Acesso de direção':'Acesso de vendedor'}</span>
+        ${S.mode==='api' ? html`<button class="swap" onClick=${sairApi}>${I('x','ic sm')} Sair</button>`
+          : html`<button class="swap" onClick=${()=>{ setPerfil(null); lsSet('nm-uniformes-perfil',null); }}>${I('swap','ic sm')} Trocar acesso</button>`}
       </div>
     </nav>
     <main class="main">
       ${S.mode==='local' ? html`<div class="banner">${I('alerta')}<span><b>Modo demonstração.</b> Os dados são exemplos e ficam só neste navegador. Aberto pelo Claude, o sistema usa a base compartilhada da equipe.</span></div>` : null}
       
+      <${CatalogoInicial}/>
+      ${S.offline ? html`<div class="banner warn" role="status">${I('alerta')}<span><b>Sem conexão.</b> As telas mostram o último dado carregado. O que você salvar agora pode falhar; tente de novo quando a internet voltar.</span></div>` : null}
       ${S.erro ? html`<div class="banner warn">${I('alerta')}<span>Parte dos dados não carregou. Recarregue a página; se continuar, confira seu acesso.</span></div>` : null}
       <${V} key=${cur}/>
     </main>

@@ -1,6 +1,6 @@
 # API comum (PHP + MySQL)
 
-Servida em `novameta.app/api`. Uma entrada (`index.php`); `nucleo/` (banco, sessão, migração), `passeios/` (rotas e regras da BU), `sql/` (esquema), `ferramentas/` (importação do Supabase), `testes/`.
+Servida em `novameta.app/api`. Uma entrada (`index.php`); `nucleo/` (banco, sessão, migração), `passeios/` e `uniforme/` (rotas e regras de cada BU), `sql/` (esquema), `ferramentas/` (importação do Supabase), `testes/`.
 
 ## Config (fora do repositório)
 
@@ -11,7 +11,7 @@ Arquivo `domains/novameta.app/config/novameta.php` no servidor (ou `NOVAMETA_CON
 return [
   'db_host' => '127.0.0.1', 'db_porta' => 3306,
   'db_nome' => '...', 'db_usuario' => '...', 'db_senha' => '...',
-  'url_base' => 'https://novameta.app/passeios',
+  'url_base' => 'https://novameta.app',   // links de convite/senha voltam para a BU que pediu (precisa ser a raiz para valer em todas)
   'cookie_seguro' => true,
   'admin_email' => '...',          // só este e-mail faz o primeiro cadastro (Direção)
   'email_remetente' => '...',      // From dos convites e recuperação de senha
@@ -28,10 +28,13 @@ return [
 Nunca publicar o site inteiro com `hostinger up .`: a pasta `cronograma-pedagogico/` do servidor não está no repositório. Subir só:
 - `index.html` do portal na raiz;
 - `passeios/dist-hostinger/*` em `public_html/passeios/` (`npm run build:hostinger`);
+- `uniforme/index.html` e `uniforme/assets/` em `public_html/uniforme/` (`python3 uniforme/build.py` antes; sem `src/` e `tests/`);
 - `api/` (com `vendor/`, sem `testes/` e `config.local.php`) em `public_html/api/`.
 
 O esquema é criado sozinho na primeira chamada.
 
 ## Testes
 
-`NM_DB_SOCKET=... NM_DB_PORTA=... api/testes/rodar.sh` — cria o banco `nm_teste`, sobe `php -S` e roda os testes de regras, login, convite, importação e IA.
+`NM_DB_SOCKET=... NM_DB_PORTA=... api/testes/rodar.sh` — cria o banco `nm_teste`, sobe `php -S` e roda os testes de regras, login, convite, importação e IA (Passeios) e de permissões e sincronização (Uniforme).
+
+Para abrir as BUs no navegador com a API local: `NOVAMETA_CONFIG=... php -S 127.0.0.1:8090 api/testes/servidor-dev.php` na raiz do repositório.

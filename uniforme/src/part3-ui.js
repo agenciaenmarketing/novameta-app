@@ -168,7 +168,7 @@ function AlunoForm({f, set}){
 }
 async function salvarAluno(f){
   if (!(f.nome||'').trim()) { toast('Informe o nome do aluno.','erro'); return null; }
-  const id=f.id||uid(); const o={nome:f.nome.trim(), serie:(f.serie||'').trim(), turma:(f.turma||'').trim(), matricula:(f.matricula||'').trim(), responsavel:(f.responsavel||'').trim(), telefone:(f.telefone||'').trim(), email:(f.email||'').trim(), ativo:f.ativo!==false, atualizadoEm:agoraISO(), criadoEm:f.criadoEm||agoraISO()};
+  const id=f.id||novoIdAluno(); const o={nome:f.nome.trim(), serie:(f.serie||'').trim(), turma:(f.turma||'').trim(), matricula:(f.matricula||'').trim(), responsavel:(f.responsavel||'').trim(), telefone:(f.telefone||'').trim(), email:(f.email||'').trim(), ativo:f.ativo!==false, atualizadoEm:agoraISO(), criadoEm:f.criadoEm||agoraISO()};
   const ok=await salvar(()=>dbSet('alunos',id,o),'Aluno salvo'); return ok? {...o,id} : null;
 }
 function NovoAlunoModal({inicial, onClose, onSaved}){

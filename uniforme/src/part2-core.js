@@ -75,6 +75,7 @@ const fDias = d => d===null||d===undefined ? '—' : (Math.round(d*10)/10).toLoc
 let toastSet = null;
 function toast(msg, kind='ok'){ if(!toastSet) return; const id=uid(); toastSet(t=>[...t.slice(-3),{id,msg,kind}]); setTimeout(()=>toastSet&&toastSet(t=>t.filter(x=>x.id!==id)), kind==='erro'?6500:3400); }
 function msgErro(e){
+  if (e && e.api) return e.message;
   const c=e&&e.code;
   if (c==='invalid_argument') return 'Seu acesso não permite salvar isso. Peça à direção para ajustar seu nível de acesso.';
   if (c==='quota_exceeded') return 'O armazenamento do sistema está cheio. Exporte e arquive registros antigos.';
@@ -106,15 +107,18 @@ async function retry(fn){
 }
 async function dbSet(c,id,obj){
   obj=clean(obj); delete obj.id;
+  if (S.mode==='api') return gravarApi(c,{op:'set',c,id,dados:obj},()=>{ S.raw[c][id]=obj; });
   if (S.mode==='db') return retry(()=>S.db.collection(c).doc(id).set(obj));
   S.raw[c][id]=obj; localSave(); rebuild(c); emit();
 }
 async function dbUpdate(c,id,part){
   part=clean(part); delete part.id;
+  if (S.mode==='api') return gravarApi(c,{op:'update',c,id,dados:part},()=>{ S.raw[c][id]={...(S.raw[c][id]||{}),...part}; });
   if (S.mode==='db') return retry(()=>S.db.collection(c).doc(id).update(part));
   S.raw[c][id]={...(S.raw[c][id]||{}),...part}; localSave(); rebuild(c); emit();
 }
 async function dbDel(c,id){
+  if (S.mode==='api') return gravarApi(c,{op:'delete',c,id},()=>{ delete S.raw[c][id]; });
   if (S.mode==='db') return retry(()=>S.db.collection(c).doc(id).delete());
   delete S.raw[c][id]; localSave(); rebuild(c); emit();
 }
@@ -123,6 +127,7 @@ async function aguardar(pred, ms=4000){ const t0=Date.now(); while(Date.now()-t0
 async function proximoNumero(kind){
   const col = kind==='venda' ? 'vendas' : 'pedidosForn';
   const maxLocal = Math.max(0, ...S.data[col].map(x=>+x.numero||0));
+  if (S.mode==='api') return (await api('uniforme/numero',{tipo:kind==='venda'?'venda':'pedido', minimo:maxLocal})).numero;
   if (S.mode!=='db') return maxLocal+1;
   const ref = S.db.doc('contadores/geral');
   for (let i=0;i<6;i++){
@@ -138,6 +143,81 @@ async function proximoNumero(kind){
   }
   return maxLocal+1;
 }
+
+/* ================= API do novameta.app (Hostinger) ================= */
+// Publicado em novameta.app/uniforme, os dados ficam no MySQL pela API comum (/api/uniforme/*).
+// Sem a API (arquivo aberto direto, artefato), o sistema cai no modo demonstração.
+const SYNC_MS = 8000;
+class ErroApi extends Error{ constructor(status,msg){ super(msg); this.status=status; this.api=true; } }
+async function api(rota, corpo){
+  let r;
+  try{ r=await fetch('/api/'+rota,{method:corpo===undefined?'GET':'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-Requested-With':'novameta'}, body:corpo===undefined?undefined:JSON.stringify(corpo)}); }
+  catch{ throw new ErroApi(0,'Sem conexão com o servidor. Verifique a internet e tente de novo.'); }
+  let d=null; try{ d=await r.json(); }catch{ d=null; }
+  if (!r.ok){
+    if (r.status===401 && S.mode==='api' && S.sessao){ S.sessao=false; emit(); }
+    throw new ErroApi(r.status, (d&&d.error) || (r.status===404?'Serviço não encontrado.':'Erro no servidor ('+r.status+'). Tente de novo.'));
+  }
+  return d;
+}
+async function gravarApi(c, op, aplicar){
+  await api('uniforme/gravar',{ops:[op]});
+  aplicar(); rebuild(c); emit();
+}
+/** Novo id de aluno: a base comum usa UUID. */
+const novoIdAluno = () => (S.mode==='api' && crypto.randomUUID) ? crypto.randomUUID() : uid();
+function aplicarCarga(r){
+  S.mode='api'; S.sessao=true; S.erro=null;
+  const p=r.eu.papel;
+  S.me={id:r.eu.id, nome:r.eu.nome, email:r.eu.email, papel:p, admin:p==='direcao', owner:false, canWrite:p!=='consulta'};
+  S.nomes=r.nomes||{}; S.seq=r.seq; S.alunosEm=r.alunosEm;
+  for (const c of COLS){ S.raw[c]=r.docs[c]||{}; rebuild(c); S.loaded[c]=true; }
+  emit();
+}
+async function sincronizar(){
+  if (S.mode!=='api' || !S.sessao || S.sincronizando) return;
+  S.sincronizando=true;
+  try{
+    const r=await api('uniforme/mudancas',{desde:S.seq, alunosEm:S.alunosEm});
+    const mud=new Set();
+    for (const x of r.docs){ if(!S.raw[x.c]) continue; if (x.dados===null) delete S.raw[x.c][x.id]; else S.raw[x.c][x.id]=x.dados; mud.add(x.c); }
+    if (r.alunos){ S.raw.alunos=r.alunos; mud.add('alunos'); }
+    S.seq=r.seq; S.alunosEm=r.alunosEm;
+    mud.forEach(rebuild);
+    if (mud.size || S.offline){ S.offline=false; emit(); }
+  }catch(e){ if (e.status===0 && !S.offline){ S.offline=true; emit(); } }
+  finally{ S.sincronizando=false; }
+}
+let _sync=null;
+function iniciarSync(){
+  if (_sync) return;
+  _sync=setInterval(()=>{ if (document.visibilityState==='visible') sincronizar(); }, SYNC_MS);
+  window.addEventListener('focus', sincronizar);
+  document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible') sincronizar(); });
+}
+/** Link de convite ou de nova senha (?type=invite|recovery&token=…): abre a sessão e pede a senha. */
+async function tratarLinkAcesso(){
+  const q=new URLSearchParams(location.search); const token=q.get('token');
+  if (!token) return;
+  history.replaceState(null,'',location.pathname);
+  await api('auth/token',{token});
+  S.criarSenha=q.get('type')==='invite'?'convite':'recuperacao';
+}
+/** Tenta a API. Devolve false quando não há API (modo demonstração). */
+async function bootApi(){
+  if (!/^https?:$/.test(location.protocol) || new URLSearchParams(location.search).has('demo')) return false;
+  S.authErro='';
+  try{ await tratarLinkAcesso(); }catch(e){ S.authErro=e.message; }
+  try{ aplicarCarga(await api('uniforme/carregar',{})); iniciarSync(); return true; }
+  catch(e){
+    if (e.status===404 && !S.criarSenha) return false;
+    S.mode='api'; S.sessao=false;
+    if (e.status===403) S.authErro=e.message;
+    else if (e.status!==401) S.authErro=e.message;
+    emit(); return true;
+  }
+}
+async function sairApi(){ try{ await api('auth/sair',{}); }catch{} S.sessao=false; S.criarSenha=null; for (const c of COLS){ S.raw[c]={}; rebuild(c); } emit(); }
 
 /* ================= domínio ================= */
 const sku = (pid,t) => pid+'|'+t;
@@ -403,7 +483,7 @@ async function exportarExcel(nome, sheets){
   await salvarArquivo(nome, out, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }
 const pdfT = s => String(s??'').replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/[^\x00-\xFF]/g,'');
-function nomeUsuario(id){ if(!id) return '—'; if (id==='local') return 'Você'; return (CTX.names&&CTX.names[id]) || 'Equipe'; }
+function nomeUsuario(id){ if(!id) return '—'; if (id==='local') return 'Você'; return (CTX.names&&CTX.names[id]) || (S.nomes&&S.nomes[id]) || 'Equipe'; }
 async function reciboPDF(v){
   try{ await loadScript(CDN.jspdf); }catch{ return toast('Não foi possível carregar o gerador de PDF. Verifique a conexão.','erro'); }
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
@@ -649,6 +729,7 @@ function demoDados(){
 async function boot(){
   let db=null, user=null;
   const temClaude = !!(window.claude && typeof window.claude.use==='function');
+  if (!temClaude && await bootApi()) return;
   if (temClaude){ try{ [db,user]=await Promise.all([window.claude.use('db'), window.claude.use('user')]); }catch(e){ console.warn(e); } }
   if (db){
     S.mode='db'; S.db=db; S.user=user;

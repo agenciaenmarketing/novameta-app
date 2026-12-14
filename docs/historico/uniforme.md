@@ -37,13 +37,25 @@ Controle de uniformes em papel e planilha. Usado diariamente por cerca de 4 pess
 6. Fechamento de caixa diário com conferência do dinheiro.
 7. Importar o histórico de encomendas da planilha (231 linhas, nov/2025 em diante).
 
-## Perguntas sem resposta
-1. Camiseta Manga Curta e Baby Look são produtos separados (mesmo preço)? E Regata e Nadador?
-2. Qual o custo do Meião de Futebol?
-3. Peças [Professor] são vendidas em algum caso? A que preço?
-4. Contatos reais das confecções (e-mail, WhatsApp, condição de pagamento).
-5. O histórico de 231 encomendas entra no sistema ou começamos zerados?
+## Respostas da Direção (14/12/2026)
+1. Camiseta Manga Curta e Baby Look são produtos separados (mesmo preço); Regata e Nadador também. O catálogo já está assim.
+2. Custo do Meião de Futebol: a Direção valida; fica editável em Precificação.
+3. Peças [Professor] não são vendidas. Entram só com custo, para a DRE do Uniforme mostrar o custo total (tela Professores).
+4. Contatos das confecções Padrão e Marabá: a Direção preenche em Cadastros → Fornecedores (cadastro livre: nome, contato, telefone, e-mail, prazo, condição de pagamento).
+5. As 231 encomendas antigas não entram: o sistema começa do zero, junto com a recontagem do estoque (Estoque → contagem de inventário, só Direção).
 
-## Para produção
-- O front roda em modo demonstração (dados no navegador). Falta o adaptador para a API PHP + MySQL da base comum.
+## Produção (API PHP + MySQL) — 14/12/2026
+- Publicado em `/uniforme`, o front usa a API comum (`/api/uniforme/*`). Aberto como arquivo, no artefato ou com `?demo`, continua em modo demonstração.
+- Login único do novameta.app (mesmo e-mail e senha do Passeios). Papéis no Uniforme: Direção, Secretaria, Consulta. A Direção convida em **Usuários** (link por e-mail ou para mandar no WhatsApp).
+- Dados: tabela `uni_docs` (uma linha por documento de cada coleção do front: vendas, produtos, pedidos às confecções…), `uni_contadores` (número de venda/pedido sem repetir). Toda gravação entra na `auditoria` comum com antes e depois.
+- Alunos vêm da base comum (`alunos` + `turmas`): "5º Ano A" vira série "5º Ano" e turma "A". Aluno cadastrado no PDV entra na base comum (sem matrícula, a chave é `NOME-…`, igual ao Passeios). Aluno não se exclui, só desativa.
+- Permissões no servidor (não só na tela): Secretaria não mexe em preços, cadastros, cupons, financeiro e config; não exclui venda; não faz contagem de inventário nem desfaz ajuste; só exclui pedido em rascunho. Consulta não grava e não recebe financeiro, pedidos, cupons nem fornecedores.
+- Sincronização: cada tela busca o que mudou a cada 8 s e ao voltar para a aba (venda feita no celular aparece no computador da secretaria sem recarregar).
+- Banco novo: a Direção clica em "Carregar catálogo 2027" (custos de exemplo: ajustar em Precificação antes de vender).
 - Custos reais ficam só no banco, nunca no repositório.
+- Testes: `api/testes/rodar.sh` (inclui `uniforme_test.php`) e `uniforme/tests/api.test.js` (navegador, com o servidor de `api/testes/servidor-dev.php`).
+
+## Pendências
+- Impressão direta na térmica Bluetooth (ESC/POS) trazida da versão React.
+- Consulta: o servidor ainda manda os valores das vendas (a tela esconde).
+
