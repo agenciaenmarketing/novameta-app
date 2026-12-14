@@ -578,6 +578,7 @@ function htmlCupom(v){
 }
 async function cupomTermico(v){
   if (!(window.claude && typeof window.claude.use==='function')){
+    if (await imprimirTermica(v)) return;
     let el=document.getElementById('print-cupom'); if(!el){ el=document.createElement('div'); el.id='print-cupom'; document.body.appendChild(el); }
     el.innerHTML=htmlCupom(v); document.body.classList.add('imprimindo-cupom');
     setTimeout(()=>{ try{ window.print(); }catch{} setTimeout(()=>document.body.classList.remove('imprimindo-cupom'),500); },50); return;

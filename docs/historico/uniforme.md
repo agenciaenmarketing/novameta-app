@@ -55,7 +55,9 @@ Controle de uniformes em papel e planilha. Usado diariamente por cerca de 4 pess
 - Custos reais ficam só no banco, nunca no repositório.
 - Testes: `api/testes/rodar.sh` (inclui `uniforme_test.php`) e `uniforme/tests/api.test.js` (navegador, com o servidor de `api/testes/servidor-dev.php`).
 
+- Impressão: em Cadastros → Configurações cada aparelho escolhe a impressora: navegador (impressora comum/maquininha), térmica Bluetooth direto (Chrome no Android/computador, impressoras BLE, só em https) ou app RawBT (Android, qualquer térmica pareada). O cupom vai em ESC/POS, 32 colunas, sem acento. iPhone: só pelo navegador/PDF.
+
 ## Pendências
-- Impressão direta na térmica Bluetooth (ESC/POS) trazida da versão React.
+- Testar a impressão Bluetooth com a impressora real (modelo ainda não informado).
 - Consulta: o servidor ainda manda os valores das vendas (a tela esconde).
 

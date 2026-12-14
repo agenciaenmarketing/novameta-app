@@ -729,7 +729,7 @@ function ViewCadastros(){
       </div>
       <div class="card pad stack gap12"><b>Teste de impressão</b><p class="small ink2">Gera um pedido de exemplo (marcado como TESTE) para conferir a impressora térmica de 58 mm e a etiqueta. Não entra em nenhum relatório.</p>
         <div class="row gap8 wrap"><button class="btn pri" onClick=${()=>cupomTermico(vendaTeste())}>${I('file')} Cupom 58 mm de teste</button><button class="btn" onClick=${()=>etiquetaPDF(vendaTeste(),[vendaTeste().itens[1]])}>${I('tag')} Etiqueta de teste</button><button class="btn" onClick=${()=>reciboPDF(vendaTeste())}>${I('download')} Recibo A4 de teste</button></div>
-        <p class="tiny muted">No celular: baixe o PDF e mande para o app da impressora Bluetooth (ex.: RawBT ou o app do fabricante). No sistema publicado no Hostinger, o botão abre a impressão direto.</p></div>
+        ${window.claude ? html`<p class="tiny muted">No celular: baixe o PDF e mande para o app da impressora Bluetooth (ex.: RawBT ou o app do fabricante). No sistema publicado no Hostinger, o botão imprime direto.</p>` : html`<${EscolhaImpressora}/>`}</div>
     </div>` : null}
   </div>`;
 }
