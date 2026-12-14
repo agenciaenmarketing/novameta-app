@@ -21,10 +21,10 @@ const route = r => { const u = r.request().url(); for (const k in files) if (u.i
   console.log(r.linhas.join('\n'));
   await p.click('.menu-btn'); await p.click('.navb >> text=Cadastros'); await p.click('text=Configurações e acessos');
   await p.click('text=Térmica Bluetooth pelo app RawBT'); 
-  const destino = p.waitForRequest(rq => rq.url().startsWith('rawbt:'), { timeout: 4000 }).then(rq => rq.url()).catch(() => null);
+  const destino = p.waitForRequest(rq => /^(rawbt|intent):/.test(rq.url()), { timeout: 4000 }).then(rq => rq.url()).catch(() => null);
   await p.click('text=Cupom 58 mm de teste');
   const url = await destino;
-  ok(!!url && url.startsWith('rawbt:base64,'), 'RawBT recebe o cupom em base64', url && url.slice(0, 40));
+  ok(!!url && url.startsWith('intent:base64,'), 'RawBT recebe o cupom (intent do Android)', url && url.slice(0, 40));
   ok(!errs.length, 'sem erros na página', errs);
   await b.close(); console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTODOS OS TESTES PASSARAM'); process.exit(falhas ? 1 : 0);
 })();

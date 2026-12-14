@@ -72,7 +72,9 @@ async function enviarBT(dados){
     await sleep(20);
   }
 }
-function enviarRawBT(dados){ let bin=''; dados.forEach(b=>bin+=String.fromCharCode(b)); window.location.href='rawbt:base64,'+btoa(bin); }
+function enviarRawBT(dados){ let bin=''; dados.forEach(b=>bin+=String.fromCharCode(b)); const b64=btoa(bin);
+  // Chrome no Android só abre o app pelo formato intent: (o link rawbt: puro é ignorado em silêncio).
+  window.location.href=ehAndroid() ? 'intent:base64,'+b64+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;' : 'rawbt:base64,'+b64; }
 
 /** Imprime pelo jeito escolhido neste aparelho. Devolve false para cair na impressão do navegador. */
 async function imprimirTermica(v){
