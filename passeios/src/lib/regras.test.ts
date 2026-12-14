@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cenario, precoParaMargem, resultado, pontoEquilibrio, sensibilidade, sugestoes, arredondarPara, PARAMETROS_PADRAO, TAXAS_PADRAO, mixDasFormas, taxaDaCobranca, precificarPlanos, resultadoPlanos, cenariosComparados } from "./precificacao";
 import { statusCobrancaEfetivo, totaisFinanceiros } from "./cobranca";
 import { semaforo, metricasPorSala, projecaoAdesao, priorizarCobranca } from "./metricas";
-import { reguaPadrao, destinatarios, comunicadoOficialPadrao } from "./comunicados";
+import { reguaPadrao, destinatarios, comunicadoOficialPadrao, disparosDoDia, foraDeHora } from "./comunicados";
 import { aplicarMapeamento, planejarImportacao, sugerirMapeamento } from "./importacao";
 import { podeTransicionar } from "./passeio";
 import { interpretarResposta } from "./layers";
@@ -371,5 +371,25 @@ describe("planos e DRE", () => {
     expect(dre.isencoes).toBe(100);
     expect(dre.custos.get("Coordenação")).toBe(1250);
     expect(somarDre([dre, dre]).recebido).toBe(200);
+  });
+});
+
+describe("avisos fora de hora", () => {
+  const p = { data: "2027-03-10", prazo_confirmacao: "2027-03-01" } as Passeio;
+  const c = (chave: string, publico: string, data_prevista: string) =>
+    ({ id: chave, passeio_id: "p1", chave, publico, data_prevista, status: "aprovado" } as unknown as import("./types").Comunicado);
+  const lista = [c("prazo-0", "pendentes", "2027-03-01"), c("venc+1", "vencidos", "2027-03-06"), c("dia", "pagos", "2027-03-10"), c("oficial", "todos", "2027-02-01")];
+
+  it("depois do evento só a cobrança continua", () => {
+    const r = disparosDoDia(lista, "2027-03-12", () => p).map((x) => x.chave);
+    expect(r).toEqual(["venc+1"]);
+  });
+  it("passado o prazo de respostas, os lembretes de resposta param", () => {
+    expect(foraDeHora(lista[0], p, "2027-03-02")).toBe(true);
+    expect(foraDeHora(lista[0], p, "2027-03-01")).toBe(false);
+    expect(foraDeHora(lista[2], p, "2027-03-10")).toBe(false);
+  });
+  it("sem o evento informado, nada é escondido", () => {
+    expect(disparosDoDia(lista, "2027-03-12").length).toBe(4);
   });
 });

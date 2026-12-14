@@ -6,14 +6,14 @@ import { db, mudou, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import type { PasseioQ } from "@/hooks/usePasseio";
 import type { Comunicado, Passeio, PublicoDisparo } from "@/lib/types";
-import { CHAVES_REGUA, comunicadoOficialPadrao, FASES, infoDisparo, reguaPadrao, textoLembretePadrao, type FaseRegua } from "@/lib/comunicados";
+import { CHAVES_REGUA, comunicadoOficialPadrao, FASES, foraDeHora, infoDisparo, reguaPadrao, textoLembretePadrao, type FaseRegua } from "@/lib/comunicados";
 import { data, hojeISO, hora, moeda } from "@/lib/format";
 import { FORMAS, PUBLICOS } from "@/lib/rotulos";
 import { somenteLeitura } from "@/lib/passeio";
 import { pdfTexto } from "@/lib/pdf";
 import { uid } from "@/lib/utils";
 import { Kpi, Vazio, useConfirmar } from "@/components/comum";
-import { BadgeComunicado, copiar, LinhaDisparo, marcarEnviado } from "@/components/Disparos";
+import { BadgeComunicado, copiar, dispensar, LinhaDisparo, marcarEnviado } from "@/components/Disparos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Campo, Input, Select, Textarea } from "@/components/ui/input";
@@ -85,7 +85,8 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
     return g;
   }, [lembretes]);
 
-  const abertos = d.comunicados.filter((c) => c.status === "rascunho" || c.status === "aprovado");
+  const foraTodos = d.comunicados.filter((c) => c.chave !== "oficial" && foraDeHora(c, p, hoje));
+  const abertos = d.comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && !foraDeHora(c, p, hoje));
   const atrasados = abertos.filter((c) => c.data_prevista && c.data_prevista < hoje).length;
   const deHoje = abertos.filter((c) => c.data_prevista === hoje).length;
   const proximo = abertos.filter((c) => c.data_prevista && c.data_prevista > hoje).sort((a, b) => a.data_prevista!.localeCompare(b.data_prevista!))[0];
@@ -192,6 +193,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
             <div className="flex flex-wrap gap-2">
               {pode.editarPedagogico && <Button variant="outline" size="sm" onClick={gerarRegua}><RefreshCw /> {lembretes.length ? "Recalcular datas" : "Gerar régua"}</Button>}
               {pode.editarPedagogico && <Button variant="outline" size="sm" onClick={() => setEditando("novo")}><Plus /> Lembrete personalizado</Button>}
+              {foraTodos.length > 0 && <Button variant="outline" size="sm" onClick={async () => { for (const c of foraTodos) await dispensar(c); }}>Dispensar {foraTodos.length} fora de prazo</Button>}
             </div>
           )}
         </div>
@@ -205,7 +207,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
             {porFase[f].map((c) => (
               <LinhaDisparo
                 key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome}
-                nomePasseio={p.nome} nomeUsuario={nomeUsuario} onEditar={podeEditar(c) ? () => setEditando(c) : undefined}
+                nomePasseio={p.nome} passeio={p} nomeUsuario={nomeUsuario} onEditar={podeEditar(c) ? () => setEditando(c) : undefined}
               />
             ))}
           </div>

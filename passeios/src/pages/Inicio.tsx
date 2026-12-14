@@ -89,7 +89,8 @@ function InicioEquipe() {
   const nomePasseio = new Map(dados.passeios.map((p) => [p.id, p.nome]));
   // Cada perfil vê os disparos do seu público: Financeiro → cobrança; Coordenação → adesão/logística; Direção → todos.
   const publicosFin = ["sim", "emitidos_nao_pagos", "vencidos"];
-  const disparos = disparosDoDia(dados.comunicados, hoje)
+  const passeioPorId = new Map(dados.passeios.map((p) => [p.id, p]));
+  const disparos = disparosDoDia(dados.comunicados, hoje, (id) => passeioPorId.get(id))
     .filter((c) => pode.direcao || (pode.financeiro && publicosFin.includes(c.publico)) || (pode.coordenacao && !publicosFin.includes(c.publico)))
     .sort((a, b) => (a.data_prevista ?? "").localeCompare(b.data_prevista ?? ""));
   const primeiroNome = usuario?.profile.nome.split(" ")[0];

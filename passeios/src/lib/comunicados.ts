@@ -271,9 +271,22 @@ export function destinatarios(
   });
 }
 
-/** Pendentes de envio com data até hoje (inclui atrasados). */
-export function disparosDoDia(comunicados: Comunicado[], hoje: string): Comunicado[] {
-  return comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && c.data_prevista != null && c.data_prevista <= hoje);
+/**
+ * Aviso que perdeu o sentido: depois do evento só a cobrança continua valendo;
+ * passado o prazo de respostas, os lembretes de resposta também param.
+ */
+export function foraDeHora(c: Comunicado, p: Pick<Passeio, "data" | "prazo_confirmacao"> | null | undefined, hoje: string): boolean {
+  if (!p || !(c.status === "rascunho" || c.status === "aprovado")) return false;
+  const fase = infoDisparo(c).fase;
+  if (fase === "cobranca") return false;
+  if (p.data && hoje > p.data) return true;
+  return fase === "adesao" && c.chave !== "oficial" && !!p.prazo_confirmacao && hoje > p.prazo_confirmacao;
+}
+
+/** Pendentes de envio com data até hoje (inclui atrasados), sem os que perderam o sentido. */
+export function disparosDoDia(comunicados: Comunicado[], hoje: string, passeioDe?: (id: string) => Pick<Passeio, "data" | "prazo_confirmacao"> | null | undefined): Comunicado[] {
+  return comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && c.data_prevista != null && c.data_prevista <= hoje
+    && !(passeioDe && foraDeHora(c, passeioDe(c.passeio_id), hoje)));
 }
 
 /** Recado individual de cobrança para a agenda digital do aluno. */

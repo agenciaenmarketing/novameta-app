@@ -54,7 +54,7 @@ export function AbaVisaoGeral({ q }: { q: PasseioQ }) {
   const { pode } = useAuth();
   const p = d.passeio;
   const hoje = hojeISO();
-  const disparos = disparosDoDia(d.comunicados, hoje);
+  const disparos = disparosDoDia(d.comunicados, hoje, () => p);
   const { salas } = metricasPorSala(d.participacoes, d.cobrancas, d.todasTurmas, p.valor_final);
 
   return (
