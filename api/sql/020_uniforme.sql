@@ -21,3 +21,7 @@ CREATE TABLE uni_contadores (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO uni_contadores (nome, valor) VALUES ('seq', 0), ('venda', 0), ('pedido', 0);
+
+-- Quem já é Direção nos Passeios entra como Direção no Uniforme (os demais, por convite).
+INSERT IGNORE INTO usuario_papeis (usuario_id, bu, papel)
+  SELECT usuario_id, 'uniforme', 'direcao' FROM usuario_papeis WHERE bu = 'passeios' AND papel = 'direcao';
