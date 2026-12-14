@@ -14,7 +14,7 @@ const SERVICOS_BT=[
 ];
 const temWebBluetooth = () => !!navigator.bluetooth;
 const ehAndroid = () => /Android/i.test(navigator.userAgent);
-const impressoraDoAparelho = () => lsGet(IMPRESSORA_KEY) || 'navegador';
+const impressoraDoAparelho = () => lsGet(IMPRESSORA_KEY) || (ehAndroid() ? 'rawbt' : 'navegador'); // no Android, padrão é o RawBT (a impressão do navegador não sai na térmica)
 
 const asciiCupom = s => String(s??'').replace(/[  ]/g,' ').replace(/º/g,'o').replace(/ª/g,'a').normalize('NFD').replace(/[̀-ͯ]/g,'')
   .replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/·/g,'-').replace(/…/g,'...').replace(/[^\x20-\x7E]/g,'');
@@ -72,14 +72,16 @@ async function enviarBT(dados){
     await sleep(20);
   }
 }
-function enviarRawBT(dados){ let bin=''; dados.forEach(b=>bin+=String.fromCharCode(b)); const b64=btoa(bin);
+function urlRawBT(dados){ let bin=''; dados.forEach(b=>bin+=String.fromCharCode(b)); const b64=btoa(bin);
   // Chrome no Android só abre o app pelo formato intent: (o link rawbt: puro é ignorado em silêncio).
-  window.location.href=ehAndroid() ? 'intent:base64,'+b64+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;' : 'rawbt:base64,'+b64; }
+  return ehAndroid() ? 'intent:base64,'+b64+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;' : 'rawbt:base64,'+b64; }
+function enviarRawBT(dados){ window.location.href=urlRawBT(dados); }
+const TESTE_RAWBT=()=>[...new TextEncoder().encode('\x1b@\x1ba\x01\x1bE\x01TESTE RAWBT OK\n\x1bE\x00Colegio Nova Meta\n\n\n\n')];
 
 /** Imprime pelo jeito escolhido neste aparelho. Devolve false para cair na impressão do navegador. */
 async function imprimirTermica(v){
   const modo=impressoraDoAparelho();
-  if (modo==='rawbt'){ enviarRawBT(bytesCupom(v)); return true; }
+  if (modo==='rawbt'){ enviarRawBT(bytesCupom(v)); toast('Cupom enviado ao app RawBT'); return true; }
   if (modo!=='bluetooth') return false;
   if (!temWebBluetooth()){ toast('Este navegador não imprime por Bluetooth. Use o Google Chrome no Android ou no computador, ou escolha RawBT em Cadastros → Configurações.','erro'); return true; }
   try{ await enviarBT(bytesCupom(v)); toast('Cupom enviado para a impressora'); }
@@ -100,5 +102,6 @@ function EscolhaImpressora(){
     ${op('navegador','Impressão do navegador','Impressora comum, maquininha com impressora ou térmica instalada no computador.')}
     ${op('bluetooth','Térmica Bluetooth direto (58 mm)',temWebBluetooth()?'Google Chrome no Android ou computador. Na primeira impressão, escolha a impressora na lista.':'Este navegador não tem Bluetooth: use o Chrome no Android ou no computador.',!temWebBluetooth())}
     ${op('rawbt','Térmica Bluetooth pelo app RawBT (Android)','Para impressoras que não aparecem na opção direta. Instale o RawBT na Play Store e escolha a impressora nele uma vez.',!ehAndroid() && m!=='rawbt')}
+    ${m==='rawbt' && html`<div class="stack gap8"><a class="btn" href=${urlRawBT(TESTE_RAWBT())}>Testar RawBT agora</a><span class="tiny muted">Se este botão não abrir o RawBT, o app não está instalado ou o Chrome bloqueou. Se abrir e não imprimir, confira no RawBT: conexão Bluetooth, impressora TB-1025 e driver ESC/POS.</span></div>`}
   </div>`;
 }
