@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { CalendarHeart, Calculator, Home, LayoutDashboard, LayoutGrid, LogOut, Menu, Moon, School, Settings, Sun, Users, UserCog, X, FlaskConical } from "lucide-react";
+import { CalendarHeart, Calculator, Home, LayoutDashboard, LayoutGrid, LogOut, Menu, Moon, School, Settings, Sun, Users, X, FlaskConical } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { db } from "@/data";
 import { DEMO_USUARIOS } from "@/data/seed";
@@ -28,7 +28,6 @@ export function AppShell() {
     { to: "/turmas", rotulo: "Turmas", icone: School, ver: !pode.soProfessor },
     { to: "/simulador", rotulo: "Simulador de preço", icone: Calculator, ver: pode.direcao },
     { to: "/painel", rotulo: "Relatórios", icone: LayoutDashboard, ver: pode.direcao },
-    { to: "/usuarios", rotulo: "Usuários", icone: UserCog, ver: pode.direcao },
     { to: "/configuracoes", rotulo: "Configurações", icone: Settings, ver: pode.direcao },
   ].filter((i) => i.ver);
 

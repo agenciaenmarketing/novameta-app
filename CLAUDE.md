@@ -10,10 +10,12 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 
 | Pasta | BU | Situação |
 |---|---|---|
-| `/` (index.html) | Portal: escolha da BU, "O que fazer hoje" (pendências de todas as BUs por perfil) e ficha única do aluno (`/api/portal/*`) | pronto |
+| `/` (index.html) | Portal: login único, atalhos dos sistemas, "O que fazer hoje" (pendências de todas as BUs por perfil), ficha única do aluno e **gestão de usuários de todos os sistemas** (só o administrador do Portal) (`/api/portal/*`) | Preact; fonte em `portal/src/`, montado por `comum/montar.py portal` |
 | `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 ligado à API (`/api/uniforme`, login único); modo demonstração só sem API. Falta publicar. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
 | `passeios/` | Nova Meta Eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | React + Vite + TS rodando na API PHP + MySQL (`npm run build:hostinger`); Vercel + Supabase antigos ainda no ar até a importação |
 | `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios e Uniforme; ver `api/README.md` |
+| `manutencao/` | Manutenção: quadro (kanban) da zeladoria, prioridades, prazos, falta de material, aprovação, serviços do dia | `/api/manutencao`; fonte em `manutencao/src/`, montado por `comum/montar.py` |
+| `cozinha/` | Cozinha: estoque com lotes e validade, entradas, saídas, perdas, contagem, alertas, lista de compras | `/api/cozinha`; fonte em `cozinha/src/`, montado por `comum/montar.py` |
 | `limpeza-manutencao/` | Higienização, checklist por QR Code, estoque de limpeza e compras | Fase 0 (fundação) em Google Apps Script + Sheets; migrar para API PHP + MySQL |
 | `cantina/` | Cantina | planejado |
 | `cursos/` | Cursos extras | planejado |
@@ -27,6 +29,7 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
   - O app conecta no MySQL por `localhost`/`127.0.0.1`, nunca pelo host externo.
   - Credenciais ficam num arquivo de config no servidor, fora do repositório.
 - **Login único:** uma tabela de usuários com permissão por BU e por perfil. A Direção entra uma vez e vê todas as BUs. Os outros perfis veem só o que for liberado. Login individual por pessoa (não por perfil compartilhado).
+- **Gestão de usuários só no Portal (15/12/2026):** convidar, mudar acessos, desativar e excluir ficam em Portal → Usuários, só para o administrador do Portal (papel `portal/admin` em `usuario_papeis`). As rotas antigas de usuários das BUs respondem 403. Catálogo de papéis: `PAPEIS_BU` em `api/nucleo/sessao.php`. Os sistemas sem sessão mandam para `/?volta=<caminho>`.
 - **Base comum:** alunos, turmas e responsáveis existem uma vez só, importados do SophiA (CSV/XLSX) e deduplicados por matrícula. Nenhuma BU cria tabela própria de alunos.
 - **Auditoria:** toda alteração grava quem fez e quando. Ações forçadas da Direção (excluir, desfazer) exigem motivo.
 - **Repositório público (por enquanto):** nunca versionar custos reais, planilhas, dados de alunos, senhas ou `.env`. O catálogo do Uniforme no repo tem custos fictícios.
@@ -35,7 +38,7 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 
 - PHP 8.3 sem framework, PDO MySQL. Entrada única `api/index.php`; `.htaccess` bloqueia as pastas internas.
 - Config fora do repositório: `domains/novameta.app/config/novameta.php` no servidor (banco, `admin_email`, e-mail remetente, token da API de e-mail Hostinger da caixa nao-responda@, chave da IA). Em dev: `api/config.local.php` (ignorado pelo git).
-- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios, `uni_` = Uniforme). O primeiro cadastro vira Direção em todas as BUs de `cfg('bus')` (padrão: passeios e uniforme).
+- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios, `uni_` = Uniforme, `man_` = Manutenção, `coz_` = Cozinha). O primeiro cadastro vira Direção em todas as BUs de `cfg('bus')` (padrão: todas de `PAPEIS_BU`) e administrador do Portal.
 - Login único: cookie `nm_sessao` (HttpOnly, 30 dias). Primeiro cadastro só com o `admin_email` (vira Direção em todas as BUs); os demais entram por convite. Pedidos que alteram dados exigem o cabeçalho `X-Requested-With: novameta`.
 - Testes: `api/testes/rodar.sh` (MySQL/MariaDB local).
 
@@ -45,6 +48,9 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 - Fontes: Fraunces (títulos e números) e Poppins (texto).
 - Escudo: `uniforme/assets/logo-cor.svg` (fundo claro) e `logo-neg.svg` (fundo escuro).
 - Tokens completos: `uniforme/src/part1-style.html`. Novas BUs reutilizam esses tokens.
+- Nomes: marca "Nova Meta <Sistema>" (Nova Meta Eventos, Nova Meta Uniformes, Nova Meta Manutenção, Nova Meta Cozinha; o Portal é "Portal Nova Meta"); nos cartões do Portal só o nome curto. Título da aba: "<Área> · Nova Meta".
+- Ícones: traço 1,8 em grade 24 (conjunto `ICON` em `comum/nucleo.js`; o Passeios usa lucide, mesmo estilo). Sem emoji na interface.
+- Tipografia: h1 da página em Fraunces 700, 26–30 px; texto em Poppins. Botão principal na cor tinta (amarelo no tema escuro).
 
 ## Padrão de front
 
@@ -54,7 +60,9 @@ Novas BUs seguem o padrão do Uniforme:
 - Confirmações dentro da tela, sem `alert`/`confirm` do navegador.
 - Testes Playwright em `tests/`.
 
-O Passeios pode manter a stack atual se ela rodar no Hostinger. Decidir ao migrar.
+Kit comum (`comum/`): `nucleo.js` (api, casca com menu, ícones, modal, formatação), `extra.css` e `montar.py`, que junta os tokens do Uniforme + kit + `<sistema>/src/*.js` num `index.html` (Portal, Manutenção, Cozinha). Mudou o kit: rode `python3 comum/montar.py` e salve os três `index.html`.
+
+O Passeios mantém React + Vite + TS (decidido ao migrar), com os mesmos tokens.
 
 ## Sistemas externos do colégio
 

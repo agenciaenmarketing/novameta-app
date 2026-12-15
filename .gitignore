@@ -6,3 +6,6 @@ dados/
 *.xlsx
 *.csv
 .env*
+manutencao/check.js
+cozinha/check.js
+portal/check.js

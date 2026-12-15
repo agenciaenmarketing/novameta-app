@@ -11,7 +11,6 @@ import PasseioDetalhe from "./pages/PasseioDetalhe";
 import Alunos from "./pages/Alunos";
 import Turmas from "./pages/Turmas";
 import PainelDirecao from "./pages/PainelDirecao";
-import Usuarios from "./pages/Usuarios";
 import Configuracoes from "./pages/Configuracoes";
 import Simulador from "./pages/Simulador";
 import { useState, type ReactNode } from "react";
@@ -59,7 +58,6 @@ export default function App() {
             <Route path="/turmas" element={<Protegido><Turmas /></Protegido>} />
             <Route path="/simulador" element={<Protegido direcao><Simulador /></Protegido>} />
             <Route path="/painel" element={<Protegido direcao><PainelDirecao /></Protegido>} />
-            <Route path="/usuarios" element={<Protegido direcao><Usuarios /></Protegido>} />
             <Route path="/configuracoes" element={<Protegido direcao><Configuracoes /></Protegido>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

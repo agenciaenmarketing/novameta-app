@@ -1,6 +1,6 @@
 # API comum (PHP + MySQL)
 
-Servida em `novameta.app/api`. Uma entrada (`index.php`); `nucleo/` (banco, sessão, migração), `passeios/` e `uniforme/` (rotas e regras de cada BU), `sql/` (esquema), `ferramentas/` (importação do Supabase), `testes/`.
+Servida em `novameta.app/api`. Uma entrada (`index.php`); `nucleo/` (banco, sessão, migração), `portal/` (pendências do dia, ficha do aluno e gestão de usuários: `usuarios*`, só administrador do Portal), `passeios/`, `uniforme/`, `manutencao/` e `cozinha/` (rotas e regras de cada BU), `sql/` (esquema), `ferramentas/` (importação do Supabase), `testes/`.
 
 ## Config (fora do repositório)
 
@@ -30,7 +30,7 @@ return [
 Sempre pelo script, a partir de `main` limpo e igual a `origin/main`:
 
 ```
-NM_UP_URL=... NM_UP_AUTH=... NM_UP_REST=... scripts/publicar.sh passeios|uniforme|api|portal
+NM_UP_URL=... NM_UP_AUTH=... NM_UP_REST=... scripts/publicar.sh passeios|uniforme|manutencao|cozinha|api|portal
 scripts/publicar.sh voltar passeios      # desfaz a última publicação
 ```
 

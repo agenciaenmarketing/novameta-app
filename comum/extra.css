@@ -1,0 +1,61 @@
+/* ---------- comum (sistemas novos): quadro kanban, linha do tempo, cartões de tarefa ---------- */
+.kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.kcol{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:120px;display:flex;flex-direction:column;gap:8px}
+.kcol.drop{box-shadow:inset 0 0 0 2px var(--ink)}
+.kcol-h{display:flex;align-items:center;gap:8px;padding:2px 4px 4px;font-weight:600;font-size:13px;color:var(--ink-2)}
+.kcol-h .c{font-size:11.5px;background:var(--surface);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.kcol-h .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex:none}
+.tcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;color:inherit;font:inherit}
+.tcard:hover{border-color:var(--ink-3)}
+.tcard.pri{border-left:4px solid var(--bad)}
+.tcard .tt{font-weight:600;font-size:14px;line-height:1.3}
+.tcard .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--ink-3)}
+.tcard[draggable=true]{cursor:grab}
+.tl{display:flex;flex-direction:column;gap:0}
+.tl-it{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.tl-it:first-child{border-top:0}
+.tl-it .ic{color:var(--ink-3);margin-top:1px}
+.tl-it .q{font-size:12px;color:var(--ink-3)}
+.tl-it.servico .ic{color:var(--ok)}
+.etapas{display:flex;flex-wrap:wrap;gap:6px}
+.etapas .btn.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.grupo-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;margin:18px 0 8px}
+.lst{display:flex;flex-direction:column;gap:8px}
+.lin{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.lin .grow b{display:block;font-weight:600}
+.lin .sub{font-size:12.5px;color:var(--ink-3)}
+.bar-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.bar-filtros .searchbox{max-width:320px}
+.txtcopia{white-space:pre-wrap;font-size:13.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:340px;overflow:auto}
+@media (max-width:767px){
+  .kanban{display:block}
+  .kanban .kcol{display:none;background:none;padding:0}
+  .kanban .kcol.vis{display:flex}
+  .kcol-h{display:none}
+}
+.mob-only{display:none!important}
+@media (max-width:767px){.mob-only{display:inline-flex!important}}
+.kpi .v.bad{color:var(--bad)}
+/* ---------- Portal ---------- */
+.sis{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:26px}
+.sis a{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;color:inherit;text-decoration:none;min-height:118px}
+.sis a:hover{border-color:var(--ink-3)}
+.sis a .ic{width:28px;height:28px}
+.sis a b{font-family:var(--f-display);font-size:19px;font-weight:700;letter-spacing:-.01em}
+.sis a span{font-size:13px;color:var(--ink-2)}
+.sis a.off{opacity:.55;pointer-events:none}
+.hoje a.lin{color:inherit;text-decoration:none}
+.hoje a.lin:hover{border-color:var(--ink-3)}
+.hoje .lin.urgente{border-left:4px solid var(--bad)}
+.hoje .lin.atencao{border-left:4px solid var(--warn)}
+.hoje .lin.info{border-left:4px solid var(--info)}
+.hoje .bu{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.res-al{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ficha h5{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;margin:16px 0 6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--ink)}
+.lin.usr{flex-wrap:wrap}
+.lin.usr>.grow{min-width:240px}
+.lin.usr .acts-u{justify-content:flex-end}
+@media (max-width:767px){.lin.usr .acts-u{width:100%;justify-content:flex-start}}
+.shell{align-content:start}

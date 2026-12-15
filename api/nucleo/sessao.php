@@ -14,7 +14,7 @@ function bus(): array
 
 /** Papéis de cada sistema (rótulos para o Portal). "multi": a pessoa pode ter mais de um papel ali. */
 const PAPEIS_BU = [
-    'passeios' => ['nome' => 'Nova Meta Eventos', 'multi' => true, 'papeis' => ['direcao' => 'Direção', 'financeiro' => 'Financeiro', 'coordenacao' => 'Coordenação', 'professor' => 'Professor(a)']],
+    'passeios' => ['nome' => 'Eventos', 'multi' => true, 'papeis' => ['direcao' => 'Direção', 'financeiro' => 'Financeiro', 'coordenacao' => 'Coordenação', 'professor' => 'Professor(a)']],
     'uniforme' => ['nome' => 'Uniformes', 'multi' => false, 'papeis' => ['direcao' => 'Direção', 'secretaria' => 'Secretaria', 'consulta' => 'Consulta']],
     'manutencao' => ['nome' => 'Manutenção', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'zelador' => 'Zeladoria', 'consulta' => 'Consulta']],
     'cozinha' => ['nome' => 'Cozinha', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'cozinha' => 'Cozinha', 'consulta' => 'Consulta']],

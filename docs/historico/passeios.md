@@ -42,6 +42,10 @@
 - Portal (comum): "O que fazer hoje" (vencidas, a emitir, avisos, realizados com cobrança aberta; encomendas prontas/atrasadas e saldos do Uniforme) e ficha única do aluno (eventos + uniformes). Coordenação vê status sem valores.
 - E-mail (comum): caixa nao-responda@novameta.app no Hostinger (MX, DKIM, SPF, DMARC). Convites e recuperação de senha saem pela API de e-mail da Hostinger (token só no config do servidor, só essa caixa); se falhar, cai no mail() do PHP.
 
+## 15/12/2026 (usuários no Portal e padrão de ID)
+- A tela Usuários saiu do Eventos: convites e acessos agora só em Portal → Usuários (administrador do Portal). As rotas antigas respondem 403.
+- Título da aba: "Eventos · Nova Meta".
+
 ## Pendências
 - Desligar Vercel e Supabase (janeiro/2027).
 - Planos criados no Supabase depois da migração `20261212000001` não entram na importação (a consulta não inclui `planos`).
