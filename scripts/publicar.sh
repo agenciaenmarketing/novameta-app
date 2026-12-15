@@ -70,7 +70,7 @@ echo "$saida" | grep -q '^FIM$' || { echo "A instalação não terminou. Confira
 
 # Conferência: páginas no ar e o JS que o index aponta existe de verdade.
 falhou=0
-for u in /passeios/ /uniforme/ /api/saude / /cronograma-pedagogico/ $( [ "$alvo" = manutencao ] || [ "$alvo" = cozinha ] && echo "/$alvo/" ); do
+for u in /passeios/ /uniforme/ /manutencao/ /cozinha/ /api/saude / /cronograma-pedagogico/; do
   c=$(curl -s -o /dev/null -w '%{http_code}' "$SITE$u"); echo "$u $c"; [ "$c" = 200 ] || falhou=1
 done
 js=$(curl -s "$SITE/passeios/index.html?v=$TOKEN" | grep -oE '/passeios/assets/index-[A-Za-z0-9_-]+\.js' | head -1)

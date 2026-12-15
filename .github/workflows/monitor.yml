@@ -13,7 +13,7 @@ jobs:
       - name: Páginas e API respondem
         run: |
           falhou=0
-          for p in / /passeios/ /uniforme/ /api/saude /cronograma-pedagogico/; do
+          for p in / /passeios/ /uniforme/ /manutencao/ /cozinha/ /api/saude /cronograma-pedagogico/; do
             c=$(curl -s -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 20 --max-time 30 "https://novameta.app$p")
             echo "$p $c"
             [ "$c" = 200 ] || falhou=1
