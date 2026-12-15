@@ -308,3 +308,17 @@ export function mensagemCobranca(nomeResponsavel: string | null, aluno: string, 
     : `lembramos que o pagamento ${t.do} "${p.nome}" de ${aluno}, no valor de ${moeda(valor)}, vence em ${data(vencimento)}.`;
   return `${saud}\n\n${corpo}\n\nSe já efetuou o pagamento, por favor desconsidere ou envie o comprovante pela agenda digital.\n\nAtenciosamente,\nFinanceiro – Colégio Nova Meta`;
 }
+
+/** Versão curta para WhatsApp/mensageria (mesmo conteúdo do recado, sem formalidade). */
+export function mensagemCobrancaCurta(nomeResponsavel: string | null, aluno: string, p: Passeio, valor: number | null, vencimento: string | null, vencido: boolean): string {
+  const t = termos(p.tipo);
+  const oi = nomeResponsavel ? `Olá, ${nomeResponsavel.split(" ")[0]}!` : "Olá!";
+  const corpo = vencido
+    ? `Não identificamos o pagamento ${t.do} *${p.nome}* de ${aluno} (${moeda(valor)}, venceu em ${data(vencimento)}). Pode regularizar para garantir a vaga?`
+    : `Lembrete: o pagamento ${t.do} *${p.nome}* de ${aluno} (${moeda(valor)}) vence em ${data(vencimento)}.`;
+  return `${oi} ${corpo} Se já pagou, é só desconsiderar ou mandar o comprovante. Financeiro – Colégio Nova Meta`;
+}
+
+export function assuntoCobranca(aluno: string, p: Passeio, vencido: boolean): string {
+  return `${vencido ? "Pagamento pendente" : "Lembrete de pagamento"}: ${p.nome} – ${aluno}`;
+}

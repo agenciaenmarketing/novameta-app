@@ -38,7 +38,7 @@ export function Kpi({ rotulo, valor, detalhe, destaque, className }: { rotulo: s
   return (
     <Card className={cn("border-l-4 p-3 sm:p-4", cor, className)}>
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{rotulo}</p>
-      <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl">{valor}</p>
+      <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl">{typeof valor === "string" ? valor.replace(/^-/, "\u2011") : valor}</p>
       {detalhe && <p className="mt-0.5 text-xs text-muted-foreground">{detalhe}</p>}
     </Card>
   );

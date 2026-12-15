@@ -105,6 +105,8 @@ export function LinhaDisparo({
   // Só pede ação quando chega a data; os futuros ficam em modo de consulta.
   const vencido = !c.data_prevista || c.data_prevista <= hojeISO();
   const semSentido = perdeuSentido(c, passeio, hojeISO());
+  // Quando há rodapé de ação, Copiar e Excluir ficam só nele.
+  const rodape = pendente && vencido && !semSentido;
   return (
     <div className={cn("rounded-lg border bg-card", !pendente && "bg-muted/30")}>
       {dialogo}
@@ -135,7 +137,7 @@ export function LinhaDisparo({
           <Button size="sm" variant="ghost" onClick={() => setAberto(aberto === "lista" ? null : "lista")}><Users /> Lista</Button>
           {pendente && !vencido && <Button size="sm" variant="ghost" onClick={() => copiar(c.texto)}><Copy /> Copiar</Button>}
           {onEditar && pendente && <Button size="icon" variant="ghost" onClick={onEditar} aria-label="Editar disparo"><Pencil /></Button>}
-          {podeExcluir && c.chave !== "oficial" && <Button size="icon" variant="ghost" className="text-erro" onClick={() => excluir(c)} aria-label="Excluir disparo" title="Excluir disparo"><Trash2 /></Button>}
+          {podeExcluir && !rodape && c.chave !== "oficial" && <Button size="icon" variant="ghost" className="text-erro" onClick={() => excluir(c)} aria-label="Excluir disparo" title="Excluir disparo"><Trash2 /></Button>}
         </div>
       </div>
 
@@ -162,7 +164,7 @@ export function LinhaDisparo({
           <Button size="sm" variant="outline" onClick={() => dispensar(c)}><Ban /> Dispensar</Button>
         </div>
       )}
-      {pendente && vencido && !semSentido && (
+      {rodape && (
         <div className="flex flex-wrap gap-2 border-t bg-muted/20 px-3 py-2">
           <Button size="sm" variant="outline" onClick={() => copiar(c.texto)}><Copy /> Copiar texto</Button>
           <Button size="sm" variant="ok" onClick={() => marcarEnviado(c)} disabled={bloqueado} title={bloqueado ? "Aguardando aprovação da Direção" : undefined}>

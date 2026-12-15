@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Bus, CalendarClock, Check, Copy, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bus, CalendarClock, Check, Copy, Trash2 } from "lucide-react";
 import { db, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import { data, hojeISO, moeda, pct } from "@/lib/format";
@@ -120,6 +120,28 @@ function InicioEquipe() {
           ))}
         </CardContent>
       </Card>
+
+      {pode.financeiroCompleto && (() => {
+        // Evento já realizado com dinheiro a receber: precisa de atenção do Financeiro.
+        const pendentes = dados.passeios.filter((p) => p.status === "realizado").map((p) => {
+          const t = totaisFinanceiros(dados.parts.filter((x) => x.passeio_id === p.id), dados.cobs.filter((c) => c.passeio_id === p.id), p.valor_final, hoje);
+          return { p, valor: t.emAberto, qtd: t.qtdVencido };
+        }).filter((x) => x.valor > 0);
+        if (!pendentes.length) return null;
+        return (
+          <Card className="mb-4 border-erro">
+            <CardHeader><CardTitle className="flex items-center gap-2 text-erro"><AlertTriangle className="h-4 w-4" /> Eventos realizados com cobrança em aberto ({pendentes.length})</CardTitle></CardHeader>
+            <CardContent className="space-y-1.5">
+              {pendentes.map(({ p, valor, qtd }) => (
+                <Link key={p.id} to={`/passeios/${p.id}?aba=financeiro`} className="flex items-center justify-between gap-2 rounded-md border p-2 text-sm hover:bg-muted/40">
+                  <span><strong>{p.nome}</strong> <span className="text-muted-foreground">· {data(p.data)}{qtd ? ` · ${qtd} vencida(s)` : ""}</span></span>
+                  <span className="whitespace-nowrap font-semibold text-erro">{moeda(valor)}</span>
+                </Link>
+              ))}
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       <h2 className="mb-2 font-semibold">Passeios e eventos em andamento</h2>
       {!dados.passeios.length ? (

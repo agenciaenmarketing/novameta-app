@@ -30,6 +30,16 @@
 - Régua: depois da data do evento só a cobrança continua; avisos de resposta e orientação viram "Dispensável" (botão para dispensar todos).
 - Atenção: duas conversas publicaram em `/passeios` ao mesmo tempo e o index.html ficou apontando para um arquivo inexistente; foi reposto. Só uma conversa publica o Eventos.
 
+## 15/12/2026 (checklist da auditoria)
+
+- Publicação só por `scripts/publicar.sh` (versão anterior guardada, volta com `voltar`).
+- Backup diário do banco (cron 03:41 UTC, 14 dias, fora do `public_html`); restauração conferida em cópia. Monitor de hora em hora no GitHub Actions.
+- Evento vira **Realizado** sozinho depois da data (viagem de vários dias: depois do último dia); Início mostra os realizados com cobrança em aberto.
+- Fechamento: custo sem valor lançado fica vazio com o previsto como sugestão (botão "= prev."); lucro negativo não quebra linha.
+- Comunicados: Copiar/Excluir não aparecem duas vezes.
+- Financeiro no celular: um cartão por aluno.
+- Mensagem de cobrança: versão curta (WhatsApp) e e-mail (assunto + texto) para copiar; nada é enviado.
+
 ## Pendências
 - Desligar Vercel e Supabase (janeiro/2027).
 - Planos criados no Supabase depois da migração `20261212000001` não entram na importação (a consulta não inclui `planos`).

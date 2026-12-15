@@ -16,6 +16,7 @@ function rotas_passeios(string $acao, string $metodo): never
     Ctx::definir($u, papeis($u, 'passeios'));
     $d = entrada();
     $t = (string) ($d['tabela'] ?? '');
+    if ($acao === 'select' && $t === 'passeios') marcar_realizados();
     if ($acao === 'select') responder(crud_select($t, isset($d['filtro']) ? (array) $d['filtro'] : null));
 
     if ($acao === 'ia') {
@@ -47,6 +48,21 @@ function rotas_passeios(string $acao, string $metodo): never
         throw $e;
     }
     responder($r);
+}
+
+/** Evento cuja data já passou vira "realizado" sozinho (uma vez por dia, registrado na auditoria). */
+function marcar_realizados(): void
+{
+    $hoje = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    // Viagem de vários dias: termina no último dia do plano mais longo.
+    $ids = q("SELECT p.id, p.status FROM pas_passeios p LEFT JOIN pas_planos pl ON pl.passeio_id = p.id
+        WHERE p.status IN ('aberto','em_cobranca','confirmado')
+        GROUP BY p.id, p.status, p.data
+        HAVING DATE_ADD(p.data, INTERVAL GREATEST(COALESCE(MAX(pl.dias), 1), 1) - 1 DAY) < ?", [$hoje])->fetchAll();
+    foreach ($ids as $r) {
+        $n = q("UPDATE pas_passeios SET status = 'realizado' WHERE id = ? AND status = ?", [$r['id'], $r['status']])->rowCount();
+        if ($n) auditar('passeios', 'passeios', $r['id'], 'update', null, ['status' => $r['status']], ['status' => 'realizado'], 'automático: data do evento passou');
+    }
 }
 
 /** Migração única do Supabase: só a Direção e só com o banco do Passeios vazio. */

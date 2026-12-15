@@ -5,7 +5,7 @@ import { db, mudou } from "@/data";
 import type { PasseioQ } from "@/hooks/usePasseio";
 import type { CustoPasseio } from "@/lib/types";
 import { calcularFechamento } from "@/lib/fechamento";
-import { data, hora, moeda, numero, pct } from "@/lib/format";
+import { data, hora, moeda, numero, parseMoeda, pct } from "@/lib/format";
 import { somenteLeitura } from "@/lib/passeio";
 import { CANAIS_RESPOSTA, FORMAS, MOTIVOS_NAO, TIPOS_CUSTO } from "@/lib/rotulos";
 import { metricasPorSala, motivosAgregados } from "@/lib/metricas";
@@ -14,8 +14,7 @@ import { cn } from "@/lib/utils";
 import { Kpi, useConfirmar } from "@/components/comum";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/input";
-import { Num } from "./AbaPrecificacao";
+import { Input, Textarea } from "@/components/ui/input";
 import { useTaxas } from "@/hooks/useTaxas";
 import { termos } from "@/lib/termos";
 
@@ -24,6 +23,37 @@ function Desvio({ v, inverso }: { v: number | null; inverso?: boolean }) {
   const ruim = inverso ? v > 0.5 : v < -0.5;
   const bom = inverso ? v < -0.5 : v > 0.5;
   return <span className={cn(ruim && "text-erro", bom && "text-ok")}>{v > 0 ? "+" : ""}{numero(v)}%</span>;
+}
+
+/** Valor realizado: vazio = ainda não lançado (o cálculo usa o previsto, mostrado como sugestão). */
+function Realizado({ valor, previsto, disabled, onChange }: { valor: number | null; previsto: number; disabled?: boolean; onChange: (n: number | null) => void }) {
+  const fmt = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
+  const [txt, setTxt] = useState(fmt(valor));
+  useEffect(() => {
+    if ((txt.trim() === "" ? null : parseMoeda(txt)) !== valor) setTxt(fmt(valor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valor]);
+  return (
+    <div className="flex items-center gap-1">
+      <Input
+        inputMode="decimal"
+        className="h-8"
+        value={txt}
+        disabled={disabled}
+        placeholder={numero(previsto, 2)}
+        title={valor == null ? "Sem valor lançado: o fechamento usa o previsto" : undefined}
+        onChange={(e) => {
+          setTxt(e.target.value);
+          if (e.target.value.trim() === "") return onChange(null);
+          const n = parseMoeda(e.target.value);
+          if (n != null) onChange(n);
+        }}
+      />
+      {valor == null && !disabled && previsto > 0 && (
+        <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => onChange(Math.round(previsto * 100) / 100)} title="Usar o valor previsto">= prev.</Button>
+      )}
+    </div>
+  );
 }
 
 export function AbaFechamento({ q }: { q: PasseioQ }) {
@@ -197,7 +227,7 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
         <Kpi rotulo="Reembolsos" valor={f.reembolsos} detalhe={moeda(f.valorReembolsado)} />
         <Kpi rotulo="Resultado/aluno" valor={moeda(f.resultadoPorAluno)} destaque={f.resultadoPorAluno >= 0 ? "verde" : "vermelho"} />
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-6">
         <Kpi rotulo="Receita bruta" valor={moeda(f.receitaBruta)} />
         <Kpi rotulo="Taxas reais" valor={moeda(f.taxas)} />
         <Kpi rotulo="Impostos" valor={moeda(f.impostos)} />
@@ -211,14 +241,14 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
           <CardHeader><CardTitle>Custos realizados</CardTitle><CardDescription>Previsto calculado com a adesão estimada da precificação.</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto">
             <table className="tabela">
-              <thead><tr><th>Item</th><th className="text-right">Previsto</th><th className="w-32">Realizado (R$)</th><th className="text-right">Desvio</th></tr></thead>
+              <thead><tr><th>Item</th><th className="text-right">Previsto</th><th className="w-44">Realizado (R$)</th><th className="text-right">Desvio</th></tr></thead>
               <tbody>
                 {f.custos.map((l) => (
                   <tr key={l.custo.id}>
                     <td><div className="font-medium">{l.custo.categoria}</div><div className="text-xs text-muted-foreground">{TIPOS_CUSTO[l.custo.tipo]}</div></td>
                     <td className="text-right">{moeda(l.previsto)}</td>
                     <td>
-                      <Num className="h-8" valor={l.custo.valor_realizado ?? 0} disabled={leitura} placeholder="0,00" onChange={(n) => setCusto(l.custo.id, { valor_realizado: n })} />
+                      <Realizado valor={l.custo.valor_realizado} previsto={l.previsto} disabled={leitura} onChange={(n) => setCusto(l.custo.id, { valor_realizado: n })} />
                     </td>
                     <td className="text-right"><Desvio v={l.desvioPct} inverso /></td>
                   </tr>
@@ -239,8 +269,8 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
                   return (
                     <tr key={c.item}>
                       <td>{c.item}</td>
-                      <td className="text-right">{fmt(c.previsto)}</td>
-                      <td className="text-right font-medium">{fmt(c.realizado)}</td>
+                      <td className="whitespace-nowrap text-right">{fmt(c.previsto)}</td>
+                      <td className="whitespace-nowrap text-right font-medium">{fmt(c.realizado)}</td>
                       <td className="text-right"><Desvio v={c.desvioPct} inverso={c.item === "Custo total"} /></td>
                     </tr>
                   );

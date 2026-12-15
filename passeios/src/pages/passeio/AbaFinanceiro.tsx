@@ -11,8 +11,8 @@ import { HistoricoDialog, ORIGENS } from "@/components/HistoricoDialog";
 import { useTaxas } from "@/hooks/useTaxas";
 import { taxaDaCobranca } from "@/lib/precificacao";
 import { diasAtraso, statusCobrancaEfetivo } from "@/lib/cobranca";
-import { copiar } from "@/components/Disparos";
-import { mensagemCobranca } from "@/lib/comunicados";
+import { MensagemDialog } from "@/components/MensagemDialog";
+import { assuntoCobranca, mensagemCobranca, mensagemCobrancaCurta } from "@/lib/comunicados";
 import { data, hojeISO, moeda, parseMoeda } from "@/lib/format";
 import { somenteLeitura } from "@/lib/passeio";
 import { normalizar } from "@/lib/utils";
@@ -95,13 +95,29 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
   };
 
   /** Recado individual de cobrança, pronto para colar na agenda digital do aluno. */
-  const recado = (partId: string) => {
-    const pt = d.participacoes.find((y) => y.id === partId)!;
+  const [recadoDe, setRecadoDe] = useState<string | null>(null);
+  const recado = (partId: string) => setRecadoDe(partId);
+  const msgRecado = (() => {
+    if (!recadoDe) return null;
+    const pt = d.participacoes.find((y) => y.id === recadoDe)!;
     const a = d.alunos.get(pt.aluno_id);
-    const c = x.cobPorPart.get(partId);
-    const s = statusCobrancaEfetivo(c, hoje);
-    copiar(mensagemCobranca(a?.responsavel ?? null, a?.nome ?? "", p, c?.valor ?? p.valor_final, c?.vencimento ?? p.vencimento_pagamento, s === "vencido"));
-  };
+    const c = x.cobPorPart.get(recadoDe);
+    const venc = statusCobrancaEfetivo(c, hoje) === "vencido";
+    const args = [a?.responsavel ?? null, a?.nome ?? "", p, c?.valor ?? p.valor_final, c?.vencimento ?? p.vencimento_pagamento, venc] as const;
+    return { aluno: a?.nome ?? "", curta: mensagemCobrancaCurta(...args), email: mensagemCobranca(...args), assunto: assuntoCobranca(a?.nome ?? "", p, venc) };
+  })();
+
+  const acoes = (id: string, s: ReturnType<typeof statusCobrancaEfetivo>) => (
+    <>
+      <Button size="icon" variant="ghost" onClick={() => setHistoricoDe(id)} aria-label="Histórico" title="Histórico do pagamento"><History /></Button>
+      {!leitura && (s === "emitido" || s === "vencido") && (
+        <Button size="icon" variant="ghost" onClick={() => recado(id)} aria-label="Mensagem de cobrança" title="Mensagem de cobrança (WhatsApp e e-mail)"><ClipboardCopy /></Button>
+      )}
+      {!leitura && s !== "pago" && (
+        <Button size="icon" variant="ghost" onClick={() => setPagar([id])} aria-label="Registrar pagamento" title="Registrar pagamento"><BadgeDollarSign /></Button>
+      )}
+    </>
+  );
 
   const todosSel = linhas.length > 0 && linhas.every((l) => sel.has(l.id));
 
@@ -175,7 +191,37 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
       )}
 
       {!linhas.length ? <Vazio titulo="Nenhuma cobrança neste filtro" descricao="O Financeiro vê apenas alunos com resposta Sim." /> : (
-        <Card className="overflow-x-auto">
+        <>
+        {/* Celular: um cartão por aluno. */}
+        <div className="space-y-2 sm:hidden">
+          {linhas.map((pt) => {
+            const c = x.cobPorPart.get(pt.id);
+            const s = statusCobrancaEfetivo(c, hoje);
+            const a = d.alunos.get(pt.aluno_id);
+            return (
+              <Card key={pt.id} className="p-3">
+                <div className="flex items-start gap-2">
+                  {!leitura && <Checkbox checked={sel.has(pt.id)} onChange={(v) => { const n = new Set(sel); v ? n.add(pt.id) : n.delete(pt.id); setSel(n); }} aria-label={`Selecionar ${a?.nome}`} />}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium leading-tight">{a?.nome}</div>
+                    <div className="text-xs text-muted-foreground">{x.turmaNome.get(pt.turma_id ?? "")} · {a?.responsavel ?? "responsável não informado"}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-semibold tabular-nums">{moeda(c?.valor ?? p.valor_final)}</div>
+                    <BadgeCobranca s={s} />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>
+                    {c?.pago_em ? <>Pago em {data(c.pago_em)}{c.forma ? ` · ${FORMAS[c.forma]}` : ""}</> : <>Vence {data(c?.vencimento)}{s === "vencido" && <span className="text-erro"> · {diasAtraso(c, hoje)} dia(s) de atraso</span>}</>}
+                  </span>
+                  <span className="whitespace-nowrap">{acoes(pt.id, s)}</span>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+        <Card className="hidden overflow-x-auto sm:block">
           <table className="tabela">
             <thead>
               <tr>
@@ -221,21 +267,14 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
                         </div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-right">
-                      <Button size="icon" variant="ghost" onClick={() => setHistoricoDe(pt.id)} aria-label="Histórico" title="Histórico do pagamento"><History /></Button>
-                      {!leitura && (s === "emitido" || s === "vencido") && (
-                        <Button size="icon" variant="ghost" onClick={() => recado(pt.id)} aria-label="Copiar recado de cobrança" title="Copiar recado de cobrança para a agenda"><ClipboardCopy /></Button>
-                      )}
-                      {!leitura && s !== "pago" && (
-                        <Button size="icon" variant="ghost" onClick={() => setPagar([pt.id])} aria-label="Registrar pagamento" title="Registrar pagamento"><BadgeDollarSign /></Button>
-                      )}
-                    </td>
+                    <td className="whitespace-nowrap text-right">{acoes(pt.id, s)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </Card>
+        </>
       )}
 
       {emitir && (
@@ -290,6 +329,9 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
           onFechar={() => setStatusPara(null)}
           onConfirmar={(canal) => mudarStatus(statusPara.ids, statusPara.novo, canal)}
         />
+      )}
+      {msgRecado && (
+        <MensagemDialog titulo={`Cobrança – ${msgRecado.aluno}`} curta={msgRecado.curta} assunto={msgRecado.assunto} email={msgRecado.email} onFechar={() => setRecadoDe(null)} />
       )}
       {historicoDe && (
         <HistoricoDialog
