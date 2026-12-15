@@ -55,7 +55,7 @@ export function AbaVisaoGeral({ q }: { q: PasseioQ }) {
   const { pode } = useAuth();
   const p = d.passeio;
   const hoje = hojeISO();
-  const disparos = disparosDoDia(d.comunicados, hoje);
+  const disparos = disparosDoDia(d.comunicados, hoje, () => p);
   const { salas } = metricasPorSala(d.participacoes, d.cobrancas, d.todasTurmas, p.valor_final);
 
   return (
@@ -132,7 +132,7 @@ export function AbaVisaoGeral({ q }: { q: PasseioQ }) {
         <CardHeader><CardTitle>Disparos de hoje</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {disparos.length ? disparos.map((c) => (
-            <LinhaDisparo key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome} nomePasseio={p.nome} podeExcluir={pode.editarPedagogico && !somenteLeitura(p)} />
+            <LinhaDisparo key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome} nomePasseio={p.nome} passeio={p} podeExcluir={pode.editarPedagogico && !somenteLeitura(p)} />
           )) : <Vazio titulo="Nada para disparar hoje" descricao="A régua de lembretes mostra aqui o que vence hoje ou está atrasado." />}
         </CardContent>
       </Card>

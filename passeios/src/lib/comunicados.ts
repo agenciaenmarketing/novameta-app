@@ -275,9 +275,24 @@ export function destinatarios(
   });
 }
 
-/** Pendentes de envio com data até hoje (inclui atrasados). */
-export function disparosDoDia(comunicados: Comunicado[], hoje: string): Comunicado[] {
-  return comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && c.data_prevista != null && c.data_prevista <= hoje);
+type PasseioDatas = Pick<Passeio, "data" | "status"> & { vencimento_pagamento?: string | null };
+
+/**
+ * Aviso que perdeu o sentido: depois do evento só a cobrança continua (respostas e orientações não servem mais);
+ * evento cancelado ou encerrado não dispara nada.
+ */
+export function perdeuSentido(c: Pick<Comunicado, "chave" | "publico"> & { status?: Comunicado["status"] }, p: PasseioDatas | undefined, hoje: string): boolean {
+  if (!p || (c.status && c.status !== "rascunho" && c.status !== "aprovado")) return false;
+  if (p.status === "cancelado" || p.status === "fechado") return true;
+  // Vencimento passado: os avisos de "vai vencer" dão lugar ao de atraso.
+  if ((c.chave === "venc-3" || c.chave === "venc-0") && p.vencimento_pagamento && p.vencimento_pagamento < hoje) return true;
+  return p.data < hoje && infoDisparo(c).fase !== "cobranca" && infoDisparo(c).fase !== "pos";
+}
+
+/** Pendentes de envio com data até hoje (inclui atrasados), sem os que perderam o sentido. */
+export function disparosDoDia(comunicados: Comunicado[], hoje: string, passeioDe?: (id: string) => PasseioDatas | undefined): Comunicado[] {
+  return comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && c.data_prevista != null && c.data_prevista <= hoje
+    && !perdeuSentido(c, passeioDe?.(c.passeio_id), hoje));
 }
 
 /** Recado individual de cobrança para a agenda digital do aluno. */

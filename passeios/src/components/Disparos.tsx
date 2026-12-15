@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Ban, Check, ChevronDown, Copy, Download, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou } from "@/data";
-import type { Aluno, Comunicado, Participacao } from "@/lib/types";
+import type { Aluno, Comunicado, Participacao, Passeio } from "@/lib/types";
 import { PAPEIS, PUBLICOS, STATUS_COMUNICADO } from "@/lib/rotulos";
 import { data, dataHora, hojeISO } from "@/lib/format";
-import { destinatarios, infoDisparo, type StatusVisivel } from "@/lib/comunicados";
+import { destinatarios, infoDisparo, perdeuSentido, type StatusVisivel } from "@/lib/comunicados";
 import { exportar, nomeArquivo } from "@/lib/exportar";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -70,9 +70,10 @@ export function exportarDestinatarios(c: Comunicado, nomePasseio: string, lista:
   );
 }
 
-export function BadgeComunicado({ c }: { c: Comunicado }) {
+export function BadgeComunicado({ c, passeio }: { c: Comunicado; passeio?: Pick<Passeio, "data" | "status" | "vencimento_pagamento"> }) {
   const hoje = hojeISO();
   const aberto = c.status === "rascunho" || c.status === "aprovado";
+  if (perdeuSentido(c, passeio, hoje)) return <Badge variant="cinza">Dispensável</Badge>;
   if (aberto && c.data_prevista && c.data_prevista < hoje) return <Badge variant="vermelho">Atrasado</Badge>;
   if (aberto && c.data_prevista === hoje) return <Badge variant="marca">Hoje</Badge>;
   if (aberto && c.data_prevista && c.data_prevista > hoje) return <Badge variant="cinza">Agendado</Badge>;
@@ -82,9 +83,10 @@ export function BadgeComunicado({ c }: { c: Comunicado }) {
 
 /** Um disparo da régua: quando, para quem, quem envia e o texto pronto para a agenda digital. */
 export function LinhaDisparo({
-  c, participacoes, statusDe, alunos, turmaNome, nomePasseio, onEditar, nomeUsuario, podeExcluir,
+  c, participacoes, statusDe, alunos, turmaNome, nomePasseio, onEditar, nomeUsuario, podeExcluir, passeio,
 }: {
   c: Comunicado;
+  passeio?: Pick<Passeio, "data" | "status" | "vencimento_pagamento">;
   participacoes: Participacao[];
   statusDe: (id: string) => StatusVisivel;
   alunos: Map<string, Aluno>;
@@ -102,13 +104,14 @@ export function LinhaDisparo({
   const bloqueado = c.chave === "oficial" && c.status !== "aprovado";
   // Só pede ação quando chega a data; os futuros ficam em modo de consulta.
   const vencido = !c.data_prevista || c.data_prevista <= hojeISO();
+  const semSentido = perdeuSentido(c, passeio, hojeISO());
   return (
     <div className={cn("rounded-lg border bg-card", !pendente && "bg-muted/30")}>
       {dialogo}
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start">
         <div className="w-24 shrink-0 text-sm">
           <p className="font-semibold tabular-nums">{data(c.data_prevista)}</p>
-          <BadgeComunicado c={c} />
+          <BadgeComunicado c={c} passeio={passeio} />
         </div>
         <div className="min-w-0 flex-1">
           <p className={cn("font-medium", !pendente && "text-muted-foreground")}>{c.titulo}</p>
@@ -120,7 +123,10 @@ export function LinhaDisparo({
               <span className="text-muted-foreground">{c.status === "dispensado" ? "Dispensado" : "Enviado"} em {dataHora(c.enviado_em)}{nomeUsuario ? ` por ${nomeUsuario(c.enviado_por)}` : ""}</span>
             )}
           </div>
-          {pendente && vencido && lista.length === 0 && c.publico !== "todos" && (
+          {semSentido && (
+            <p className="mt-1 text-xs text-muted-foreground">Este aviso perdeu o prazo e não precisa mais ser enviado. Depois do evento, só a cobrança continua.</p>
+          )}
+          {!semSentido && pendente && vencido && lista.length === 0 && c.publico !== "todos" && (
             <p className="mt-1 text-xs text-ok">Ninguém precisa receber este lembrete agora. Você pode dispensá-lo.</p>
           )}
         </div>
@@ -151,7 +157,12 @@ export function LinhaDisparo({
         </div>
       )}
 
-      {pendente && vencido && (
+      {semSentido && c.chave !== "oficial" && (
+        <div className="flex flex-wrap gap-2 border-t bg-muted/20 px-3 py-2">
+          <Button size="sm" variant="outline" onClick={() => dispensar(c)}><Ban /> Dispensar</Button>
+        </div>
+      )}
+      {pendente && vencido && !semSentido && (
         <div className="flex flex-wrap gap-2 border-t bg-muted/20 px-3 py-2">
           <Button size="sm" variant="outline" onClick={() => copiar(c.texto)}><Copy /> Copiar texto</Button>
           <Button size="sm" variant="ok" onClick={() => marcarEnviado(c)} disabled={bloqueado} title={bloqueado ? "Aguardando aprovação da Direção" : undefined}>

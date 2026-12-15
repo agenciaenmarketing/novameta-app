@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, CheckCircle2, Copy, FileDown, Plus, RefreshCw, RotateCcw, Save, Sparkles } from "lucide-react";
+import { AlertCircle, Ban, CheckCircle2, Copy, FileDown, Plus, RefreshCw, RotateCcw, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import type { PasseioQ } from "@/hooks/usePasseio";
 import type { Comunicado, Passeio, PublicoDisparo } from "@/lib/types";
-import { CHAVES_REGUA, comunicadoOficialPadrao, FASES, infoDisparo, reguaPadrao, textoLembretePadrao, type FaseRegua } from "@/lib/comunicados";
+import { CHAVES_REGUA, comunicadoOficialPadrao, FASES, infoDisparo, perdeuSentido, reguaPadrao, textoLembretePadrao, type FaseRegua } from "@/lib/comunicados";
 import { data, hojeISO, hora, moeda } from "@/lib/format";
 import { FORMAS, PUBLICOS } from "@/lib/rotulos";
 import { somenteLeitura } from "@/lib/passeio";
@@ -86,9 +86,20 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
   }, [lembretes]);
 
   const abertos = d.comunicados.filter((c) => c.status === "rascunho" || c.status === "aprovado");
-  const atrasados = abertos.filter((c) => c.data_prevista && c.data_prevista < hoje).length;
+  const semSentido = abertos.filter((c) => perdeuSentido(c, p, hoje));
+  const dispensaveis = semSentido.filter((c) => c.chave !== "oficial");
+  const dispensarSemSentido = async () => {
+    try {
+      for (const c of dispensaveis) await db.dispensarComunicado(c.id);
+      toast.success(`${dispensaveis.length} aviso(s) dispensado(s). Só a cobrança continua.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    mudou();
+  };
+  const atrasados = abertos.filter((c) => c.data_prevista && c.data_prevista < hoje && !semSentido.includes(c)).length;
   const deHoje = abertos.filter((c) => c.data_prevista === hoje).length;
-  const proximo = abertos.filter((c) => c.data_prevista && c.data_prevista > hoje).sort((a, b) => a.data_prevista!.localeCompare(b.data_prevista!))[0];
+  const proximo = abertos.filter((c) => c.data_prevista && c.data_prevista > hoje && !semSentido.includes(c)).sort((a, b) => a.data_prevista!.localeCompare(b.data_prevista!))[0];
 
   const gerarOficial = async (comIA: boolean) => {
     if (oficial && oficial.status !== "rascunho" && !(await confirmar("Substituir o texto do comunicado?", { descricao: "O comunicado voltará para rascunho e precisará de nova aprovação da Direção.", acao: "Substituir" }))) return;
@@ -111,7 +122,8 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
 
   const gerarRegua = async () => {
     const abertura = oficial?.data_prevista ?? hoje;
-    const itens = reguaPadrao(p, abertura).filter((i) => i.chave !== "oficial");
+    // Régua gerada depois da data: só entra o que ainda faz sentido (a cobrança).
+    const itens = reguaPadrao(p, abertura).filter((i) => i.chave !== "oficial" && !perdeuSentido(i, p, hoje));
     const existentes = new Map(lembretes.map((l) => [l.chave, l]));
     try {
       // Com a régua já criada, lembretes excluídos não voltam: só as datas são recalculadas.
@@ -193,6 +205,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
             <div className="flex flex-wrap gap-2">
               {pode.editarPedagogico && <Button variant="outline" size="sm" onClick={gerarRegua}><RefreshCw /> {lembretes.length ? "Recalcular datas" : "Gerar régua"}</Button>}
               {pode.editarPedagogico && <Button variant="outline" size="sm" onClick={() => setEditando("novo")}><Plus /> Lembrete personalizado</Button>}
+              {dispensaveis.length > 0 && <Button variant="outline" size="sm" onClick={dispensarSemSentido}><Ban /> Dispensar os que não precisam mais ({dispensaveis.length})</Button>}
             </div>
           )}
         </div>
@@ -206,7 +219,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
             {porFase[f].map((c) => (
               <LinhaDisparo
                 key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome}
-                nomePasseio={p.nome} nomeUsuario={nomeUsuario} onEditar={podeEditar(c) ? () => setEditando(c) : undefined}
+                nomePasseio={p.nome} passeio={p} nomeUsuario={nomeUsuario} onEditar={podeEditar(c) ? () => setEditando(c) : undefined}
                 podeExcluir={!leitura && pode.editarPedagogico}
               />
             ))}

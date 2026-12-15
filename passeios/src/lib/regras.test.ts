@@ -380,3 +380,16 @@ describe("planos e DRE", () => {
     expect(somarDre([dre, dre]).recebido).toBe(200);
   });
 });
+
+import { perdeuSentido, disparosDoDia } from "./comunicados";
+describe("avisos depois do evento", () => {
+  const p = { data: "2026-11-12", status: "realizado" as const };
+  const c = (chave: string, publico: string) => ({ id: chave, passeio_id: "x", chave, publico, status: "rascunho", data_prevista: "2026-11-10" }) as never;
+  it("só a cobrança continua depois do evento", () => {
+    expect(perdeuSentido(c("prazo-0", "pendentes"), p, "2026-11-13")).toBe(true);
+    expect(perdeuSentido(c("orientacoes", "sim"), p, "2026-11-13")).toBe(true);
+    expect(perdeuSentido(c("venc+1", "vencidos"), p, "2026-11-13")).toBe(false);
+    expect(perdeuSentido(c("prazo-0", "pendentes"), p, "2026-11-12")).toBe(false);
+    expect(disparosDoDia([c("prazo-0", "pendentes"), c("venc+1", "vencidos")], "2026-11-13", () => p).map((x: { chave: string }) => x.chave)).toEqual(["venc+1"]);
+  });
+});

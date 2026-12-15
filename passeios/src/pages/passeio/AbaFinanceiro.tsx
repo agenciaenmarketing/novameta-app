@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { BadgeDollarSign, ClipboardCopy, FileSpreadsheet, History, Receipt, Upload } from "lucide-react";
 import { ImportarRecebidos } from "./ImportarRecebidos";
+import { RaioXFinanceiro } from "./RaioXFinanceiro";
 import { toast } from "sonner";
 import { db, mudou } from "@/data";
 import type { PasseioQ } from "@/hooks/usePasseio";
@@ -9,13 +10,13 @@ import { CANAIS_RESPOSTA, FORMAS, STATUS_COBRANCA } from "@/lib/rotulos";
 import { HistoricoDialog, ORIGENS } from "@/components/HistoricoDialog";
 import { useTaxas } from "@/hooks/useTaxas";
 import { taxaDaCobranca } from "@/lib/precificacao";
-import { diasAtraso, statusCobrancaEfetivo, totaisFinanceiros } from "@/lib/cobranca";
+import { diasAtraso, statusCobrancaEfetivo } from "@/lib/cobranca";
 import { copiar } from "@/components/Disparos";
 import { mensagemCobranca } from "@/lib/comunicados";
 import { data, hojeISO, moeda, parseMoeda } from "@/lib/format";
 import { somenteLeitura } from "@/lib/passeio";
 import { normalizar } from "@/lib/utils";
-import { Busca, Kpi, useConfirmar, Vazio } from "@/components/comum";
+import { Busca, useConfirmar, Vazio } from "@/components/comum";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +27,9 @@ import { termos } from "@/lib/termos";
 const COR: Record<StatusCobrancaEfetivo, "cinza" | "azul" | "verde" | "vermelho" | "amarelo" | "outline"> = {
   nao_emitido: "cinza", emitido: "azul", pago: "verde", vencido: "vermelho", isento: "amarelo", cancelado: "outline", reembolsado: "outline",
 };
+
+/** Na lista, quem precisa de ação vem primeiro. */
+const ORDEM: Record<StatusCobrancaEfetivo, number> = { vencido: 0, nao_emitido: 1, emitido: 2, pago: 3, isento: 4, reembolsado: 5, cancelado: 6 };
 
 export function BadgeCobranca({ s }: { s: StatusCobrancaEfetivo }) {
   return <Badge variant={COR[s]}>{STATUS_COBRANCA[s]}</Badge>;
@@ -52,7 +56,6 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
   const taxas = useTaxas();
 
   const sims = d.participacoes.filter((pt) => pt.resposta === "sim");
-  const totais = totaisFinanceiros(d.participacoes, d.cobrancas, p.valor_final, hoje);
   const fila = sims.filter((pt) => statusCobrancaEfetivo(x.cobPorPart.get(pt.id), hoje) === "nao_emitido");
 
   const linhas = useMemo(() => {
@@ -63,6 +66,7 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
         return (!status || s === status) && (!turma || pt.turma_id === turma) && (!qn || normalizar(d.alunos.get(pt.aluno_id)?.nome ?? "").includes(qn));
       })
       .sort((a, b) =>
+        ORDEM[statusCobrancaEfetivo(x.cobPorPart.get(a.id), hoje)] - ORDEM[statusCobrancaEfetivo(x.cobPorPart.get(b.id), hoje)] ||
         (x.turmaNome.get(a.turma_id ?? "") ?? "").localeCompare(x.turmaNome.get(b.turma_id ?? "") ?? "", "pt-BR") ||
         (d.alunos.get(a.aluno_id)?.nome ?? "").localeCompare(d.alunos.get(b.aluno_id)?.nome ?? "", "pt-BR"));
   }, [sims, x, status, turma, busca, d.alunos, hoje]);
@@ -130,12 +134,7 @@ export function AbaFinanceiro({ q }: { q: PasseioQ }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Kpi rotulo="Previsto" valor={moeda(totais.previsto)} detalhe={`${sims.length} confirmados`} />
-        <Kpi rotulo="Recebido" valor={moeda(totais.recebido)} detalhe={`${totais.qtdPago} pago(s) · ${totais.qtdIsento} isento(s)`} destaque="verde" />
-        <Kpi rotulo="Em aberto" valor={moeda(totais.emAberto)} detalhe={`${totais.qtdNaoEmitido} a emitir · ${totais.qtdEmitido} emitido(s)`} destaque="amarelo" />
-        <Kpi rotulo="Vencido" valor={moeda(totais.vencido)} detalhe={`${totais.qtdVencido} cobrança(s)`} destaque={totais.qtdVencido ? "vermelho" : undefined} />
-      </div>
+      <RaioXFinanceiro q={q} hoje={hoje} />
 
       <Card>
         <CardHeader className="flex-row items-center justify-between">
