@@ -1,0 +1,4 @@
+# Raiz do novameta.app (Portal). Só cabeçalho de cache: o Portal é conferido a cada abertura.
+<FilesMatch "^index\.html$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>

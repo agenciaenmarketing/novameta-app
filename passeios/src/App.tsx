@@ -5,16 +5,26 @@ import { AppShell } from "./components/layout/AppShell";
 import { Carregando } from "./components/comum";
 import Login from "./pages/Login";
 import Inicio from "./pages/Inicio";
-import Passeios from "./pages/Passeios";
-import PasseioForm from "./pages/PasseioForm";
-import PasseioDetalhe from "./pages/PasseioDetalhe";
-import Alunos from "./pages/Alunos";
-import Turmas from "./pages/Turmas";
-import PainelDirecao from "./pages/PainelDirecao";
-import Configuracoes from "./pages/Configuracoes";
-import Simulador from "./pages/Simulador";
-import { useState, type ReactNode } from "react";
+import { lazy as reactLazy, Suspense, useState, type ReactNode } from "react";
+import type React from "react";
 import DefinirSenha from "./pages/DefinirSenha";
+
+// Páginas carregadas sob demanda: o início abre rápido e cada tela baixa só o que usa.
+// Depois de uma publicação os arquivos antigos somem: se a aba aberta pedir um, recarrega uma vez.
+function lazy<T extends React.ComponentType<any>>(f: () => Promise<{ default: T }>) {
+  return reactLazy(() => f().then((m) => { sessionStorage.removeItem("nm-recarregou"); return m; }, (e) => {
+    if (!sessionStorage.getItem("nm-recarregou")) { sessionStorage.setItem("nm-recarregou", "1"); location.reload(); return new Promise<never>(() => {}); }
+    throw e;
+  }));
+}
+const Passeios = lazy(() => import("./pages/Passeios"));
+const PasseioForm = lazy(() => import("./pages/PasseioForm"));
+const PasseioDetalhe = lazy(() => import("./pages/PasseioDetalhe"));
+const Alunos = lazy(() => import("./pages/Alunos"));
+const Turmas = lazy(() => import("./pages/Turmas"));
+const PainelDirecao = lazy(() => import("./pages/PainelDirecao"));
+const Configuracoes = lazy(() => import("./pages/Configuracoes"));
+const Simulador = lazy(() => import("./pages/Simulador"));
 import { precisaDefinirSenha } from "./data/senha";
 
 function Protegido({ children, direcao, professor }: { children: ReactNode; direcao?: boolean; professor?: boolean }) {
@@ -34,7 +44,7 @@ function Protegido({ children, direcao, professor }: { children: ReactNode; dire
   if (direcao && !pode.direcao) return <Navigate to="/" replace />;
   // Professor(a) só usa o início.
   if (pode.soProfessor && !professor) return <Navigate to="/" replace />;
-  return <>{children}</>;
+  return <Suspense fallback={<Carregando />}>{children}</Suspense>;
 }
 
 // Hospedagem estática sem reescrita de rotas (ex.: demo publicada): VITE_HASH_ROUTER=1.

@@ -1,9 +1,13 @@
-import * as XLSX from "xlsx";
+import type * as XLSXT from "xlsx";
+
+// A biblioteca de planilhas é grande: só baixa quando alguém exporta ou importa.
+const carregarXlsx = () => import("xlsx");
 
 export type Linha = Record<string, string | number | boolean | null | undefined>;
 
 /** Exporta linhas para XLSX ou CSV (UTF-8 com BOM, separador ";", abre certo no Excel BR). */
-export function exportar(nomeArquivo: string, linhas: Linha[], formato: "xlsx" | "csv" = "xlsx", aba = "Dados") {
+export async function exportar(nomeArquivo: string, linhas: Linha[], formato: "xlsx" | "csv" = "xlsx", aba = "Dados") {
+  const XLSX = await carregarXlsx();
   const ws = XLSX.utils.json_to_sheet(linhas);
   if (formato === "csv") {
     const csv = XLSX.utils.sheet_to_csv(ws, { FS: ";" });
@@ -30,9 +34,10 @@ export function baixar(blob: Blob, nome: string) {
 
 /** Lê CSV, XLS/XLSX ou HTML exportado (SophiA "dbgGrid") como matriz de texto. */
 export async function lerMatriz(arquivo: File): Promise<string[][]> {
+  const XLSX = await carregarXlsx();
   const buf = await arquivo.arrayBuffer();
   const texto = /\.(csv|txt|html?)$/i.test(arquivo.name) || /text\//.test(arquivo.type);
-  let wb: XLSX.WorkBook;
+  let wb: XLSXT.WorkBook;
   if (texto) {
     let t = new TextDecoder("utf-8").decode(buf);
     // Exportações do SophiA vêm em Windows-1252: acentos viram caractere inválido em UTF-8.
@@ -44,7 +49,7 @@ export async function lerMatriz(arquivo: File): Promise<string[][]> {
   const ws = wb.Sheets[wb.SheetNames[0]];
   // Datas do Excel saem no formato do arquivo (às vezes mês/dia, americano): força dia/mês/ano.
   for (const k of Object.keys(ws)) {
-    const c = ws[k] as XLSX.CellObject;
+    const c = ws[k] as XLSXT.CellObject;
     if (k[0] !== "!" && c?.t === "n" && c.z && XLSX.SSF.is_date(String(c.z))) {
       const d = XLSX.SSF.parse_date_code(c.v as number);
       if (d) c.w = `${String(d.d).padStart(2, "0")}/${String(d.m).padStart(2, "0")}/${d.y}`;

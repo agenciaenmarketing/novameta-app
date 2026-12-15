@@ -1,5 +1,10 @@
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import type { jsPDF } from "jspdf";
+
+// jsPDF é grande: só baixa quando alguém gera um PDF.
+async function libsPdf() {
+  const [m, a] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  return { JsPDF: m.jsPDF, autoTable: a.default };
+}
 import type { Passeio } from "./types";
 import { data } from "./format";
 import { LOGO_PDF as LOGO } from "@/assets/logoPdf";
@@ -60,8 +65,9 @@ export interface FichaTurma {
 }
 
 /** Ficha de controle de respostas: uma página por série, com cada aluno, resposta, por onde respondeu e pagamento. */
-export function pdfFichaRespostas(passeio: Passeio, turmas: FichaTurma[], comPlano: boolean) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+export async function pdfFichaRespostas(passeio: Passeio, turmas: FichaTurma[], comPlano: boolean) {
+  const { JsPDF, autoTable } = await libsPdf();
+  const doc = new JsPDF({ unit: "mm", format: "a4" });
   turmas.forEach((ft, i) => {
     if (i > 0) doc.addPage();
     const n = (r: string) => ft.linhas.filter((l) => l.resposta === r).length;
@@ -91,8 +97,9 @@ export function pdfFichaRespostas(passeio: Passeio, turmas: FichaTurma[], comPla
 }
 
 
-export function pdfTexto(titulo: string, subtitulo: string[], texto: string, arquivo: string) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+export async function pdfTexto(titulo: string, subtitulo: string[], texto: string, arquivo: string) {
+  const { JsPDF, autoTable } = await libsPdf();
+  const doc = new JsPDF({ unit: "mm", format: "a4" });
   let y = cabecalhoPdf(doc, titulo, subtitulo) + 4;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
@@ -139,8 +146,9 @@ function kpisPdf(doc: jsPDF, y: number, kpis: [string, string][]) {
   return y + Math.ceil(kpis.length / cols) * (alt + gap) + 2;
 }
 
-export function pdfRelatorio(titulo: string, subtitulo: string[], secoes: SecaoTabela[], textoFinal: { titulo: string; texto: string } | null, arquivo: string, kpis: [string, string][] = []) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+export async function pdfRelatorio(titulo: string, subtitulo: string[], secoes: SecaoTabela[], textoFinal: { titulo: string; texto: string } | null, arquivo: string, kpis: [string, string][] = []) {
+  const { JsPDF, autoTable } = await libsPdf();
+  const doc = new JsPDF({ unit: "mm", format: "a4" });
   let y = cabecalhoPdf(doc, titulo, subtitulo);
   if (kpis.length) y = kpisPdf(doc, y, kpis);
   for (const s of secoes) {

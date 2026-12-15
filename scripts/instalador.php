@@ -2,7 +2,7 @@
 // Instalador de uso único (modelo). publicar.sh troca __TOKEN__, __ALVO__ e __MODO__, sobe junto com o pacote e chama.
 // publicar: guarda a versão atual em ../versoes/ (fora do public_html) e põe a nova no lugar.
 // voltar: põe de volta a última versão guardada (a atual também é guardada, como "-desfeita").
-// No fim apaga a si mesmo e o pacote. Guarda as 5 últimas versões de cada alvo.
+// No fim apaga a si mesmo e o pacote. Guarda as 3 últimas versões de cada alvo.
 declare(strict_types=1);
 header('Content-Type: text/plain; charset=utf-8');
 if (!hash_equals('__TOKEN__', (string) ($_GET['t'] ?? ''))) { http_response_code(404); exit; }
@@ -12,7 +12,7 @@ $modo = '__MODO__';
 $raiz = __DIR__;
 $versoes = dirname($raiz) . '/versoes';
 $zip = $raiz . '/pacote-' . $alvo . '.zip';
-$PORTAL = ['index.html', 'favicon.png', 'icone-180.png'];
+$PORTAL = ['index.html', 'favicon.png', 'icone-180.png', '.htaccess'];
 
 function apagar(string $d): void
 {
@@ -54,7 +54,7 @@ function limpar_antigas(string $versoes, string $alvo): void
 {
     $l = glob("$versoes/$alvo-*") ?: [];
     sort($l);
-    foreach (array_slice($l, 0, max(0, count($l) - 5)) as $v) apagar($v);
+    foreach (array_slice($l, 0, max(0, count($l) - 3)) as $v) apagar($v);
 }
 
 if (!is_dir($versoes)) mkdir($versoes, 0700, true);

@@ -37,16 +37,16 @@ if [ "$modo" = publicar ]; then
       [ -z "$(git status --porcelain uniforme/index.html)" ] || { echo "uniforme/index.html mudou ao montar: salve no git antes."; exit 1; }
       mkdir "$P/uniforme"; cp -r uniforme/index.html uniforme/manifest.webmanifest uniforme/assets "$P/uniforme/" ;;
     api)
-      rsync -a --exclude testes --exclude config.local.php --exclude vendor api/ "$P/api/"
+      rsync -a --exclude testes --exclude config.local.php --exclude vendor --exclude README.md --exclude .gitignore api/ "$P/api/"
       if [ -d api/vendor ]; then rsync -a --exclude .git --exclude tests --exclude examples api/vendor/ "$P/api/vendor/"; fi ;;
     manutencao|cozinha)
       python3 comum/montar.py "$alvo" >/dev/null
       [ -z "$(git status --porcelain "$alvo/index.html")" ] || { echo "$alvo/index.html mudou ao montar: salve no git antes."; exit 1; }
-      mkdir "$P/$alvo"; cp "$alvo/index.html" "$P/$alvo/" ;;
+      mkdir "$P/$alvo"; cp "$alvo/index.html" "$alvo/.htaccess" "$P/$alvo/" ;;
     portal)
       python3 comum/montar.py portal >/dev/null
       [ -z "$(git status --porcelain index.html)" ] || { echo "index.html mudou ao montar: salve no git antes."; exit 1; }
-      cp index.html favicon.png icone-180.png "$P/" ;;
+      cp index.html favicon.png icone-180.png "$P/"; cp .htaccess.portal "$P/.htaccess" ;;
   esac
   [ "$alvo" = portal ] || echo "$VERSAO" > "$P/$alvo/VERSAO.txt"
   (cd "$P" && zip -qr "$TMP/pacote-$alvo.zip" .)
