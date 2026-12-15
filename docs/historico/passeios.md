@@ -40,7 +40,7 @@
 - Financeiro no celular: um cartão por aluno.
 - Mensagem de cobrança: versão curta (WhatsApp) e e-mail (assunto + texto) para copiar; nada é enviado.
 - Portal (comum): "O que fazer hoje" (vencidas, a emitir, avisos, realizados com cobrança aberta; encomendas prontas/atrasadas e saldos do Uniforme) e ficha única do aluno (eventos + uniformes). Coordenação vê status sem valores.
-- E-mail: domínio sem SPF/DMARC; adicionados (SPF Hostinger, DMARC p=none). DKIM só com caixa de e-mail no Hostinger.
+- E-mail (comum): caixa nao-responda@novameta.app no Hostinger (MX, DKIM, SPF, DMARC). Convites e recuperação de senha saem pela API de e-mail da Hostinger (token só no config do servidor, só essa caixa); se falhar, cai no mail() do PHP.
 
 ## Pendências
 - Desligar Vercel e Supabase (janeiro/2027).

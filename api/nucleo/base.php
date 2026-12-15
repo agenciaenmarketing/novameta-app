@@ -120,8 +120,26 @@ function enviar_email(string $para, string $assunto, string $texto): bool
         'Content-Type: text/plain; charset=UTF-8',
         'Content-Transfer-Encoding: 8bit',
     ]);
-    $assunto = '=?UTF-8?B?' . base64_encode($assunto) . '?=';
     // Desenvolvimento/testes: grava num arquivo em vez de enviar.
     if ($arq = cfg('email_arquivo')) { file_put_contents($arq, json_encode(compact('para', 'texto'), JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND); return true; }
+    // Produção: caixa nao-responda@ pela API de e-mail da Hostinger (token só no config do servidor).
+    $token = (string) cfg('mail_api_token', '');
+    $caixa = (string) cfg('mail_api_mailbox', '');
+    if ($token !== '' && $caixa !== '' && function_exists('curl_init')) {
+        $ch = curl_init('https://api.mail.hostinger.com/api/v1/mailboxes/' . rawurlencode($caixa) . '/send');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20,
+            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Content-Type: application/json', 'Accept: application/json'],
+            CURLOPT_POSTFIELDS => json_encode(['to' => [$para], 'displayName' => 'Colégio Nova Meta', 'subject' => $assunto, 'text' => $texto], JSON_UNESCAPED_UNICODE),
+        ]);
+        $resp = curl_exec($ch);
+        $cod = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($cod >= 200 && $cod < 300) return true;
+        error_log('enviar_email: API de e-mail respondeu ' . $cod . ' ' . substr((string) $resp, 0, 300));
+    }
+    $assunto = '=?UTF-8?B?' . base64_encode($assunto) . '?=';
     return @mail($para, $assunto, $texto, $cab, '-f' . $de);
 }

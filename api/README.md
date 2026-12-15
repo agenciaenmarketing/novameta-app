@@ -15,6 +15,8 @@ return [
   'cookie_seguro' => true,
   'admin_email' => '...',          // só este e-mail faz o primeiro cadastro (Direção)
   'email_remetente' => '...',      // From dos convites e recuperação de senha
+  'mail_api_token'   => '...',     // token da API de e-mail Hostinger (só caixa nao-responda@)
+  'mail_api_mailbox' => 'AC...',   // id da caixa nao-responda@novameta.app
   'anthropic_chave' => '',         // opcional; sem ela o app usa os textos padrão
 ];
 ```

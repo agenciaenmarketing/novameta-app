@@ -34,7 +34,7 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 ## API comum (`api/`)
 
 - PHP 8.3 sem framework, PDO MySQL. Entrada única `api/index.php`; `.htaccess` bloqueia as pastas internas.
-- Config fora do repositório: `domains/novameta.app/config/novameta.php` no servidor (banco, `admin_email`, e-mail remetente, chave da IA). Em dev: `api/config.local.php` (ignorado pelo git).
+- Config fora do repositório: `domains/novameta.app/config/novameta.php` no servidor (banco, `admin_email`, e-mail remetente, token da API de e-mail Hostinger da caixa nao-responda@, chave da IA). Em dev: `api/config.local.php` (ignorado pelo git).
 - Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios, `uni_` = Uniforme). O primeiro cadastro vira Direção em todas as BUs de `cfg('bus')` (padrão: passeios e uniforme).
 - Login único: cookie `nm_sessao` (HttpOnly, 30 dias). Primeiro cadastro só com o `admin_email` (vira Direção em todas as BUs); os demais entram por convite. Pedidos que alteram dados exigem o cabeçalho `X-Requested-With: novameta`.
 - Testes: `api/testes/rodar.sh` (MySQL/MariaDB local).
