@@ -7,9 +7,10 @@ const SISTEMAS = [
   {bu:'uniforme', url:'/uniforme/', icon:'uniforme', t:'Uniformes', d:'Vendas, encomendas, estoque e resultado'},
   {bu:'manutencao', url:'/manutencao/', icon:'manutencao', t:'Manutenção', d:'Quadro da zeladoria: tarefas, prazos e material'},
   {bu:'cozinha', url:'/cozinha/', icon:'cozinha', t:'Cozinha', d:'Estoque, validades e lista de compras'},
+  {bu:'limpeza', url:'/limpeza/', icon:'limpeza', t:'Limpeza', d:'Higienização dos banheiros: QR, checklist e fotos'},
   {icon:'cursos', t:'Cursos extras', d:'Em breve'},
 ];
-const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha'};
+const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza'};
 
 /** Destino pedido por um sistema (?volta=/manutencao/): só caminho do próprio site. */
 function voltaValida(){
@@ -83,15 +84,15 @@ function CriarSenha({pronto}){
 function Inicio({eu, hoje}){
   const bus=eu.bus||[];
   return html`<div>
-    <div class="pagehead"><div><h1>Olá, ${primeiroNome(eu.profile.nome)||'bem-vindo(a)'}</h1><p class="sub">${fDataLonga(dayKey(new Date()))} · escolha o sistema.</p></div></div>
+    <div class="pagehead"><span class="ph-ic">${I('brilho')}</span><div><h1>Olá, ${primeiroNome(eu.profile.nome)||'bem-vindo(a)'}</h1><p class="sub">${fDataLonga(dayKey(new Date()))} · escolha o sistema.</p></div></div>
     <div class="sis">${SISTEMAS.map(s=>{ const tem=s.bu&&bus.includes(s.bu);
-      return html`<a class=${tem?'':'off'} href=${tem?s.url:undefined} aria-disabled=${tem?null:'true'}>${I(s.icon)}<b>${s.t}</b><span>${!s.bu?s.d:tem?s.d:'Sem acesso: peça ao administrador do Portal'}</span></a>`; })}</div>
+      return html`<a class=${tem?'':'off'} href=${tem?s.url:undefined} aria-disabled=${tem?null:'true'}><span class="bola">${I(s.icon)}</span>${tem?I('right','ic seta'):null}<b>${s.t}</b><span>${!s.bu?s.d:tem?s.d:'Sem acesso: peça ao administrador do Portal'}</span></a>`; })}</div>
     <div class="grupo-h">O que fazer hoje</div>
     ${!hoje ? html`<div class="loading"><span class="spin"></span>Carregando…</div>`
       : hoje.erro ? html`<${Aviso} erro=${hoje.erro}/>`
       : !hoje.itens.length ? html`<${Empty} t="Nada pendente hoje."/>`
       : html`<div class="lst hoje">${hoje.itens.map(i=>html`<a class=${'lin '+i.nivel} href=${'/'+String(i.link).replace(/^\//,'')}>
-          <div class="grow"><b>${i.titulo}</b><div class="sub">${i.detalhe}</div></div><span class="bu">${BU_NOME[i.bu]||''} ›</span></a>`)}</div>`}
+          <span class="bola-p">${I((SISTEMAS.find(x=>x.bu===i.bu)||{}).icon||'alerta','ic sm')}</span><div class="grow"><b>${i.titulo}</b><div class="sub">${i.detalhe}</div></div><span class="bu">${BU_NOME[i.bu]||''} ›</span></a>`)}</div>`}
   </div>`;
 }
 
