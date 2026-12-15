@@ -15,7 +15,7 @@ const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenç
 /** Destino pedido por um sistema (?volta=/manutencao/): só caminho do próprio site. */
 function voltaValida(){
   const v = new URLSearchParams(location.search).get('volta') || '';
-  return /^\/(?!\/)[\w\-\/.]*$/.test(v) && v!=='/' ? v : '';
+  return /^\/(?!\/)[\w\-\/.]*(\?[\w\-.=&%]*)?$/.test(v) && v!=='/' ? v : '';
 }
 
 /* ---------- acesso ---------- */

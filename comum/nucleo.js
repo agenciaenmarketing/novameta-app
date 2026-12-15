@@ -36,7 +36,7 @@ async function api(rota, corpo){
   if (!r.ok) throw new ErroApi(r.status,(d&&d.error)||'Erro no servidor ('+r.status+'). Tente de novo.');
   return d;
 }
-function irParaPortal(){ if (location.pathname==='/'||location.pathname==='/index.html') return; location.href='/?volta='+encodeURIComponent(location.pathname); }
+function irParaPortal(){ if (location.pathname==='/'||location.pathname==='/index.html') return; location.href='/?volta='+encodeURIComponent(location.pathname+location.search); }
 async function sair(){ try{ await api('auth/sair',{}); }catch{} location.href='/'; }
 
 /* ---------- avisos rápidos ---------- */

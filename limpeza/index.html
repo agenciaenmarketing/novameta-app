@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Limpeza · Nova Meta</title>
+<link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/icone-180.png">
+<meta name="theme-color" content="#FFF200"><meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600&family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: barra lateral navy fixa + área de trabalho em cartões; no celular a barra vira faixa superior rolável. */
+/* Design system Colégio Nova Meta: amarelo #FFF200, tinta, papel e cosmos; Fraunces nos títulos e números, Poppins na informação. */
+:root{
+  --bg:#F7F3EA; --surface:#ffffff; --surface-2:#FBF8F1; --sunk:#EFE9DC; --line:#E4DED2; --line-2:#D3CBBB;
+  --ink:#242021; --ink-2:#4A464B; --ink-3:#6B666C;
+  --accent:#FFF200; --accent-hover:#F2E400; --accent-ink:#242021; --accent-soft:#FFF9B0; --acc-text:#242021;
+  --side:#1E1A3A; --side-ink:#D6D2EC; --side-ink-2:#9A95BE; --side-on:#ffffff; --side-hi:#2D2858; --side-line:#2F2A55;
+  --ok:#11773a; --ok-soft:#E2F3E6; --warn:#955700; --warn-soft:#FCEFD2; --bad:#B92B2B; --bad-soft:#FAE3E3; --info:#6C4FD3; --info-soft:#ECE7FB;
+  --s1:#1E1A3A; --s2:#FF9F1C; --grid:#ECE6DA;
+  --paper:#ffffff; --paper-ink:#242021; --paper-line:#E4DED2;
+  --shadow:0 1px 2px rgba(36,32,33,.06),0 10px 28px rgba(36,32,33,.08);
+  --f-display:'Fraunces',Georgia,serif;
+  --f-body:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13112A; --surface:#1C1938; --surface-2:#221F42; --sunk:#17142F; --line:#302C55; --line-2:#3E396A;
+  --ink:#F4F1EA; --ink-2:#C9C4DA; --ink-3:#9893B4;
+  --accent:#FFF200; --accent-hover:#FFF64D; --accent-ink:#242021; --accent-soft:#3A3620; --acc-text:#FFF200;
+  --side:#0C0A1E; --side-ink:#C9C4DA; --side-ink-2:#8580A8; --side-on:#ffffff; --side-hi:#241F48; --side-line:#211D40;
+  --ok:#4FC27C; --ok-soft:#10301D; --warn:#F0AE48; --warn-soft:#352610; --bad:#F17676; --bad-soft:#3A1719; --info:#A895F5; --info-soft:#26204A;
+  --s1:#FFF200; --s2:#FF9F1C; --grid:#29254A;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 28px rgba(0,0,0,.3);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#13112A; --surface:#1C1938; --surface-2:#221F42; --sunk:#17142F; --line:#302C55; --line-2:#3E396A;
+  --ink:#F4F1EA; --ink-2:#C9C4DA; --ink-3:#9893B4;
+  --accent:#FFF200; --accent-hover:#FFF64D; --accent-ink:#242021; --accent-soft:#3A3620; --acc-text:#FFF200;
+  --side:#0C0A1E; --side-ink:#C9C4DA; --side-ink-2:#8580A8; --side-on:#ffffff; --side-hi:#241F48; --side-line:#211D40;
+  --ok:#4FC27C; --ok-soft:#10301D; --warn:#F0AE48; --warn-soft:#352610; --bad:#F17676; --bad-soft:#3A1719; --info:#A895F5; --info-soft:#26204A;
+  --s1:#FFF200; --s2:#FF9F1C; --grid:#29254A;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 28px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+body{font-family:var(--f-body);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;text-wrap:balance}
+p{margin:0}
+a{color:var(--acc-text)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+.n,.tbl td.n,.tbl th.n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.mono{font-family:var(--f-mono);font-size:.92em;letter-spacing:-.01em}
+.muted{color:var(--ink-3)} .ink2{color:var(--ink-2)}
+.row{display:flex;align-items:center}
+.wrap{flex-wrap:wrap} .gap4{gap:4px} .gap6{gap:6px} .gap8{gap:8px} .gap12{gap:12px} .gap16{gap:16px}
+.grow{flex:1;min-width:0}
+.right{margin-left:auto}
+.stack{display:flex;flex-direction:column}
+.small{font-size:12.5px} .tiny{font-size:11.5px}
+.b{font-weight:600}
+.nowrap{white-space:nowrap}
+.ic{width:18px;height:18px;flex:none}
+.ic.sm{width:15px;height:15px}
+
+/* ---------- shell ---------- */
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:var(--side-ink);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:16px;gap:24px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:8px}
+.brand b{display:block;font-family:var(--f-display);font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--side-on);line-height:1.25}
+.brand span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:#9A95BE;line-height:1.25}
+.navg{display:flex;flex-direction:column;gap:2px}
+.navg h4{font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--side-ink-2);font-weight:600;padding:8px 10px 4px}
+.navb{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;border:0;background:transparent;color:var(--side-ink);cursor:pointer;text-align:left;width:100%;font-weight:500;font-size:14px}
+.navb .ic{width:16px;height:16px}
+.navb:hover{background:var(--side-hi);color:var(--side-on)}
+.navb.on{background:var(--side-hi);color:var(--side-on);box-shadow:inset 3px 0 0 #FFF200}
+.navb .bdg{margin-left:auto;font-size:11px;font-weight:700;min-width:20px;padding:1px 6px;border-radius:999px;background:#2a4478;color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.navb .bdg.bad{background:#c43a3a}
+.navb .bdg.warn{background:#b97800}
+.side-foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.1);padding-top:16px;display:flex;flex-direction:column;gap:12px}
+.side-foot .who{color:#fff;font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-foot .lvl{display:block;font-size:12px;color:rgba(255,255,255,.6);font-weight:400}
+.swap{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;color:rgba(255,255,255,.8);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:500;font-size:14px;text-decoration:none}
+.swap:hover{background:rgba(255,255,255,.1);color:#fff}
+.swap .ic{width:16px;height:16px}
+.foot-acts{display:flex;flex-direction:column;gap:2px}
+.main{min-width:0;padding:32px}
+.main-in{max-width:1280px;margin:0 auto}
+.topbar{display:none}
+.side-x,.side-veu{display:none}
+.banner{display:flex;gap:10px;align-items:flex-start;background:var(--info-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--info) 30%,transparent);border-radius:var(--r);padding:10px 14px;margin-bottom:18px;font-size:13px}
+.banner.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.pagehead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.pagehead h1{font-family:var(--f-display);font-weight:700;font-size:clamp(24px,2.6vw,30px);letter-spacing:-.015em;line-height:1.1}
+.pagehead .sub{color:var(--ink-2);margin-top:5px;max-width:68ch}
+.pagehead .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ---------- blocks ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:16px 18px}
+.sect{margin-top:26px}
+.sect-h{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.sect-h h2{font-size:16px;font-weight:700;letter-spacing:-.005em}
+.sect-h .muted{font-size:12.5px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:1100px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:820px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;min-width:0}
+.kpi .l{font-size:12.5px;color:var(--ink-2);font-weight:500}
+.kpi .v{font-size:clamp(20px,1.75vw,24px);font-weight:600;letter-spacing:-.02em;margin-top:4px;line-height:1.15}
+.kpi .d{font-size:12px;margin-top:3px;color:var(--ink-3)}
+.kpi .d.up{color:var(--ok)} .kpi .d.down{color:var(--bad)}
+.kpi.hero .v{font-size:clamp(22px,2.1vw,28px)}
+.empty{padding:28px 18px;text-align:center;color:var(--ink-2);border:1px dashed var(--line-2);border-radius:var(--r);background:var(--surface-2)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);padding:8px 13px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;font-size:13.5px;line-height:1.2}
+.btn:hover{background:var(--surface-2);border-color:var(--ink-3)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--sunk);color:var(--ink)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.btn.danger:hover{background:var(--bad-soft)}
+.btn.dangerfill{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.btn.ok:hover{background:var(--ok-soft)}
+.btn.sm{padding:5px 9px;font-size:12.5px;border-radius:7px}
+.btn.lg{padding:12px 18px;font-size:15px}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.icon-btn{border:0;background:transparent;border-radius:7px;padding:6px;cursor:pointer;color:var(--ink-2);display:inline-flex}
+.icon-btn:hover{background:var(--sunk);color:var(--ink)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 11px;border-radius:7px;cursor:pointer;font-weight:600;font-size:13px;color:var(--ink-2)}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg button[disabled]{opacity:.4;cursor:not-allowed}
+.seg.sm button{padding:4px 9px;font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink-2)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.chip .c{font-variant-numeric:tabular-nums;opacity:.7;margin-left:4px}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld>label,.lbl{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.fld .hint{font-size:11.5px;color:var(--ink-3)}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=email],input[type=tel],input[type=search],input:not([type]),select,textarea{
+  border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:8px 10px;min-width:0;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{resize:vertical;min-height:70px}
+input.sm,select.sm{padding:5px 8px;font-size:13px;border-radius:7px}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+input.inline-input,select.inline-input{width:auto}
+.frow{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.check{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-weight:500}
+.check input{width:16px;height:16px;accent-color:var(--ink)}
+.searchbox{position:relative;min-width:0}
+.searchbox .ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--ink-3)}
+.searchbox input{padding-left:34px}
+
+/* ---------- tables ---------- */
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--surface-2)}
+.tbl tr.dim td{color:var(--ink-3)}
+.tbl tfoot td{font-weight:700;background:var(--surface-2)}
+.tbl .sub{display:block;font-size:12px;color:var(--ink-3)}
+.tbl td.acts{white-space:nowrap;text-align:right}
+
+/* ---------- pills ---------- */
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--sunk);color:var(--ink-2)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.info{background:var(--info-soft);color:var(--info)}
+.pill.plain::before{display:none}
+.tagnum{font-family:var(--f-mono);font-size:12px;font-weight:600;color:var(--ink-2)}
+
+/* etiqueta de tamanho (como a etiqueta costurada na roupa) */
+.tam{display:inline-flex;align-items:center;justify-content:center;min-width:30px;padding:2px 6px;font-weight:700;font-size:12px;border-radius:4px;background:var(--surface);border:1.5px solid var(--ink-2);color:var(--ink);position:relative;font-variant-numeric:tabular-nums;line-height:1.3}
+.tam::after{content:"";position:absolute;inset:2px;border:1px dashed color-mix(in srgb,var(--ink-2) 55%,transparent);border-radius:2px;pointer-events:none}
+
+/* ---------- PDV ---------- */
+.pdv{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+@media (max-width:1180px){.pdv{grid-template-columns:minmax(0,1fr)}}
+.step{display:flex;flex-direction:column;gap:12px}
+.step+.step{margin-top:22px}
+.step-h{display:flex;align-items:center;gap:10px}
+.step-h .num{width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--surface);display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;flex:none}
+.step-h h3{font-size:15.5px;font-weight:700}
+.alunocard{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;padding:14px 16px}
+.alunocard .nm{font-size:17px;font-weight:700}
+.hist-mini{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.hist-mini div{font-size:12.5px;color:var(--ink-2)}
+.prods{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.prow+.prow{border-top:1px solid var(--line)}
+.prow-h{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;width:100%;border:0;background:transparent;text-align:left;padding:11px 14px;cursor:pointer}
+.prow-h:hover{background:var(--surface-2)}
+.prow.open .prow-h{background:var(--surface-2)}
+.prow-n{font-weight:600}
+.prow-c{font-size:12px;color:var(--ink-3)}
+.prow-p{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prow-s{font-size:12px;font-weight:600;white-space:nowrap}
+.prow-s.ok{color:var(--ok)} .prow-s.none{color:var(--ink-3)}
+@media (max-width:560px){.prow-h{grid-template-columns:minmax(0,1fr) auto}.prow-p{grid-column:1}}
+.sizes{display:flex;flex-wrap:wrap;gap:8px;padding:4px 14px 14px;background:var(--surface-2)}
+.size{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:74px;padding:8px 10px 7px;border-radius:6px;border:1.5px solid var(--ink-2);background:var(--surface);cursor:pointer;position:relative}
+.size::after{content:"";position:absolute;inset:3px;border:1px dashed color-mix(in srgb,var(--ink-2) 45%,transparent);border-radius:3px;pointer-events:none}
+.size:hover{border-color:var(--ink);background:var(--accent-soft)}
+.size b{font-size:16px;line-height:1.1}
+.size small{font-size:11px;font-weight:600;color:var(--ok)}
+.size em{font-style:normal;font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.size.enc{border-color:var(--line-2)}
+.size.enc small{color:var(--warn)}
+.cart{position:sticky;top:16px;display:flex;flex-direction:column;max-height:calc(100vh - 32px);overflow-y:auto}
+.cart-fab{display:none}
+@media (max-width:1180px){.cart{max-height:none;overflow:visible}.cart-fab{display:flex;position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:50;justify-content:space-between;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:13px 16px;font-weight:700;box-shadow:var(--shadow);cursor:pointer}}
+.cart-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
+.cart-h h3{font-size:15.5px;font-weight:700}
+.cart-body{padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.cl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.cl:last-child{border-bottom:0}
+.cl .nm{font-weight:600;font-size:13.5px}
+.cl .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:7px;overflow:hidden}
+.stepper button{border:0;background:var(--surface-2);width:26px;height:26px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.stepper span{min-width:28px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.totals{display:flex;flex-direction:column;gap:5px;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2)}
+.totals .tr{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.totals .tr.big{font-size:18px;font-weight:700;margin-top:2px}
+.paybox{padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.payline{display:flex;flex-direction:column;gap:6px}
+.payline .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.cart-foot{padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.done{padding:22px 18px;display:flex;flex-direction:column;gap:14px}
+.done .ok-mark{width:40px;height:40px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:flex;align-items:center;justify-content:center}
+
+/* ---------- picker ---------- */
+.picker{position:relative}
+.picker-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow);max-height:340px;overflow:auto;padding:4px}
+.picker-it{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer}
+.picker-it:hover{background:var(--surface-2)}
+.picker-it span{font-size:12px;color:var(--ink-3)}
+.picker-it.add{color:var(--acc-text);font-weight:600;border-top:1px solid var(--line);border-radius:0 0 7px 7px}
+.picker-empty{padding:10px;color:var(--ink-3);font-size:13px}
+
+/* ---------- modal ---------- */
+.ovl{position:fixed;inset:0;background:rgba(8,14,28,.48);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:max(24px,env(safe-area-inset-top,0px)) 16px 24px;overflow-y:auto}
+.mdl{background:var(--surface);border-radius:14px;width:100%;max-width:620px;box-shadow:var(--shadow);display:flex;flex-direction:column;margin:auto 0}
+.mdl.wide{max-width:1000px}
+.mdl-h{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.mdl-h h2{font-size:17px;font-weight:700}
+.mdl-h .icon-btn{margin-left:auto}
+.mdl-b{padding:18px 20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.mdl-f{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line);background:var(--surface-2);border-radius:0 0 14px 14px}
+.confirm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bad-soft);border-radius:9px;padding:10px 12px}
+
+/* ---------- toasts ---------- */
+.toasts{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:120;display:flex;flex-direction:column;gap:8px;max-width:min(380px,calc(100vw - 32px))}
+.toast{background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 14px;font-weight:500;box-shadow:var(--shadow);font-size:13.5px}
+.toast.erro{background:var(--bad);color:#fff}
+.toast.aviso{background:var(--warn-soft);color:var(--ink);border:1px solid var(--warn)}
+
+/* ---------- alertas ---------- */
+.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.al{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px 14px;cursor:pointer;min-width:0}
+.al:hover{border-color:var(--ink-3)}
+.al .ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--sunk);color:var(--ink-3)}
+.al.bad .ico{background:var(--bad-soft);color:var(--bad)}
+.al.warn .ico{background:var(--warn-soft);color:var(--warn)}
+.al.ok .ico{background:var(--ok-soft);color:var(--ok)}
+.al .v{font-size:20px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.al .t{font-size:12.5px;color:var(--ink-2)}
+
+/* ---------- charts ---------- */
+.chart{position:relative;width:100%;min-width:0}
+.chart svg{display:block}
+.chart .grid{stroke:var(--grid);stroke-width:1}
+.chart .axis{stroke:var(--line-2);stroke-width:1}
+.chart .tick{fill:var(--ink-3);font-size:11px;font-variant-numeric:tabular-nums}
+.chart .hl{fill:var(--sunk)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line-2);box-shadow:var(--shadow);border-radius:9px;padding:8px 10px;font-size:12.5px;min-width:160px;z-index:5}
+.tip b{display:block;margin-bottom:4px}
+.tip-r{display:flex;align-items:center;gap:6px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tip-r i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.tip-r span{margin-left:auto;color:var(--ink);font-weight:600;padding-left:10px}
+.tip-r.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;color:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.hbars{display:flex;flex-direction:column;gap:9px}
+.hb{display:grid;grid-template-columns:minmax(90px,140px) minmax(0,1fr) auto 44px;gap:10px;align-items:center;font-size:13px}
+.hb-t{height:10px;background:var(--sunk);border-radius:3px;overflow:hidden}
+.hb-f{height:100%;background:var(--s1);border-radius:0 3px 3px 0}
+.hb-v{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.hb-p{font-variant-numeric:tabular-nums;color:var(--ink-3);text-align:right;font-size:12px}
+.split{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;background:var(--surface)}
+.split div{height:100%}
+.progress{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;min-width:60px}
+.progress div{height:100%;background:var(--ok)}
+.progress.part div{background:var(--warn)}
+
+/* ---------- estoque ---------- */
+.stk td.c{text-align:center;padding:6px 4px;min-width:46px;font-variant-numeric:tabular-nums}
+.stk td.c b{display:block;font-size:14px}
+.stk td.c.na{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--sunk) 5px 6px)}
+.stk td.c.low{background:var(--warn-soft)}
+.stk td.c.z{background:var(--bad-soft)}
+.stk td.c .mk{font-size:10.5px;font-weight:600;display:block;line-height:1.2}
+.stk td.c .mk .cam{color:var(--info)} .stk td.c .mk .enc{color:var(--warn)}
+.stk td.c input{width:52px;text-align:center;padding:4px;font-size:13px}
+.stk th.c{text-align:center}
+.stk td.pn{min-width:190px}
+.legend-stk{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);align-items:center}
+.legend-stk i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+
+/* ---------- recibo / email ---------- */
+.paper{background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-line);border-radius:6px;padding:22px 24px;font-size:13px;box-shadow:0 1px 0 var(--paper-line),0 6px 18px rgba(0,0,0,.08)}
+.paper .ph{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1.5px solid var(--paper-ink);padding-bottom:10px;margin-bottom:12px}
+.paper .ph b{font-family:var(--f-display);font-size:18px}
+.paper .rn{font-family:var(--f-mono);font-weight:600;font-size:15px;text-align:right}
+.paper table{width:100%;border-collapse:collapse;margin:10px 0}
+.paper th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--paper-line);padding:5px 4px;color:#5b6270}
+.paper td{padding:5px 4px;border-bottom:1px dotted var(--paper-line)}
+.paper .tt{display:flex;justify-content:flex-end;gap:20px;font-variant-numeric:tabular-nums}
+.paper .grid-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 18px}
+.paper .k{color:#5b6270}
+.mailbox{display:flex;flex-direction:column;gap:10px}
+.mailrow{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.mailrow .lbl{color:var(--ink-3)}
+.mailrow .val{font-weight:600;overflow-wrap:anywhere}
+.mailbody{white-space:pre-wrap;font-family:var(--f-body);font-size:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:14px;max-height:420px;overflow:auto;margin:0;user-select:text}
+
+/* ---------- escolha de perfil ---------- */
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding-block:32px;padding-inline:16px;background:var(--bg)}
+.gate-in{width:100%;max-width:860px;display:flex;flex-direction:column;gap:22px}
+.gate h1{font-family:var(--f-display);font-size:clamp(28px,4vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.gate .lead{color:var(--ink-2);font-size:15px;max-width:60ch;margin-top:8px}
+.gate-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:700px){.gate-opts{grid-template-columns:minmax(0,1fr)}}
+.gopt{display:flex;flex-direction:column;gap:10px;text-align:left;border:1.5px solid var(--line-2);background:var(--surface);border-radius:14px;padding:20px;cursor:pointer}
+.gopt:hover:not([disabled]){border-color:var(--ink);box-shadow:var(--shadow)}
+.gopt[disabled]{opacity:.55;cursor:not-allowed}
+.gopt h2{font-size:19px;font-weight:700}
+.gopt ul{margin:0;padding-left:18px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px}
+.gopt .tagline{font-size:12px;letter-spacing:.04em;color:var(--ink-3);font-weight:700}
+.loading{display:flex;align-items:center;gap:12px;color:var(--ink-2);padding:40px 0}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line-2);border-top-color:var(--accent);animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+.subtabs button{border:0;background:transparent;padding:10px 12px;font-weight:600;color:var(--ink-3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.subtabs button.on{color:var(--ink);border-bottom-color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+.subtabs .c{font-size:11.5px;background:var(--sunk);border-radius:999px;padding:1px 7px;margin-left:6px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.dre{width:100%;border-collapse:collapse;font-size:14px}
+.dre td{padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.dre td:last-child{text-align:right;white-space:nowrap}
+.dre tr.tot td{font-weight:700;border-bottom:1.5px solid var(--ink-2)}
+.dre tr.res td{font-weight:700;font-size:16px;border-bottom:0}
+.dre tr.sub td:first-child{padding-left:16px;color:var(--ink-2)}
+.log{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--ink-2);border-left:2px solid var(--line);padding-left:12px}
+.note{font-size:12.5px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.result{border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);background:var(--ok-soft);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+
+/* ---------- recebimento ---------- */
+.mdsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:16px;align-items:start}
+@media (max-width:1000px){.mdsplit{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- responsivo ---------- */
+@media (max-width:1023px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .topbar{display:flex;position:sticky;top:0;z-index:60;height:56px;align-items:center;justify-content:space-between;gap:8px;background:var(--side);padding:0 16px;box-sizing:content-box;padding-top:env(safe-area-inset-top,0px)}
+  .topbar .t{display:flex;align-items:center;gap:8px;color:#fff;font-family:var(--f-display);font-size:16px;font-weight:700}
+  .menu-btn{display:inline-flex!important}
+  .side{display:none}
+  .side.open{display:flex;position:fixed;top:0;right:0;bottom:0;width:288px;max-width:85vw;height:100dvh;z-index:96;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .side.open .brand{display:none}
+  .side-x{display:inline-flex;align-self:flex-end;background:none;border:0;color:#fff;cursor:pointer;padding:4px}
+  .side-veu{display:block;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:95}
+  .navb{padding:10px 12px;font-size:15px}
+  .main{padding:20px 16px 96px}
+  .pagehead{margin-bottom:14px}.pagehead .acts{margin-left:0;width:100%}
+  input,select,textarea{font-size:16px!important}
+  .banner{font-size:12.5px}
+}
+@media (min-width:640px) and (max-width:1023px){.main{padding-inline:24px}}
+.menu-btn{display:none;align-items:center;background:none;color:#fff;border:0;padding:4px;cursor:pointer;flex:none}
+.menu-btn .ic{width:24px;height:24px}
+@media (max-width:1180px){
+  .pdv .cart{display:none}
+  .pdv .cart.open{display:flex;position:fixed;inset:0;z-index:95;border-radius:0;border:0;overflow-y:auto;max-height:none;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .cart-close{display:inline-flex!important}
+  .size{min-width:82px;padding:10px 12px 9px}.size b{font-size:18px}
+  .prow-h{padding:13px 14px}
+  .stepper button{width:36px;height:36px}
+  .alunocard{padding:12px 14px}
+}
+.cart-close{display:none}
+@media (max-width:1180px){.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}.size{min-width:0}}
+/* ---------- Nova Meta extras ---------- */
+.logo{display:inline-block;flex:none}.logo svg{width:100%;height:100%;display:block}
+.brand{display:flex;align-items:center;gap:10px}.brand b::before{display:none}
+.pagehead h1,.gate h1,.brand b,.kpi .v,.al .v,.paper .ph b{font-family:var(--f-display);font-weight:700;letter-spacing:-.01em}
+.kpi.hero{background:var(--accent);border-color:var(--accent);color:#242021}.kpi.hero .l,.kpi.hero .d{color:#4A464B}.kpi.hero .d.up,.kpi.hero .d.down{color:#242021;font-weight:600}
+.navb .bdg{background:#3A3470}.navb .bdg.warn{background:#FFF200;color:#242021}
+.btn.pri:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.step-h .num{background:var(--accent);color:#242021}
+.chip.on{background:var(--ink);color:var(--bg)}
+.uico{width:34px;height:34px;border-radius:50%;background:#FFF200;color:#242021;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.uico svg{width:22px;height:22px}.uico.sm{width:26px;height:26px}.uico.sm svg{width:17px;height:17px}
+.al.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.stk td.c.urg{background:var(--bad-soft);box-shadow:inset 0 0 0 2px var(--bad)}
+.mg{font-weight:700;font-size:12px;padding:2px 7px;border-radius:999px}.mg.ok{background:var(--ok-soft);color:var(--ok)}.mg.warn{background:var(--warn-soft);color:var(--warn)}.mg.bad{background:var(--bad-soft);color:var(--bad)}
+tr.mud td{background:var(--accent-soft)}
+.prec td{padding:6px 8px}
+#print-cupom{display:none}
+@media print{
+  @page{size:58mm auto;margin:2mm}
+  body.imprimindo-cupom > *:not(#print-cupom){display:none!important}
+  body.imprimindo-cupom #print-cupom{display:block;width:54mm;font:10px/1.35 'Courier New',monospace;color:#000;background:#fff}
+  #print-cupom .c{text-align:center}#print-cupom .b{font-weight:700}#print-cupom .s{font-size:9px}#print-cupom hr{border:0;border-top:1px dashed #000;margin:4px 0}
+  #print-cupom .cr{display:flex;justify-content:space-between;gap:6px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- padrão Nova Meta 2027 (igual ao Nova Meta Eventos): botões, tabelas, raios ---------- */
+.btn{border-radius:10px;font-size:14px;font-weight:500;min-height:40px;padding:0 16px}
+.btn.sm{min-height:32px;padding:0 12px;font-size:12.5px;border-radius:10px}
+.btn.pri{background:#242021;border-color:#242021;color:#fff}
+.btn.pri:hover{background:#3a3536;border-color:#3a3536}
+:root[data-theme="dark"] .btn.pri{background:#FFF200;border-color:#FFF200;color:#242021}
+:root[data-theme="dark"] .btn.pri:hover{background:#FFF64D;border-color:#FFF64D}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.pri{background:#FFF200;border-color:#FFF200;color:#242021}:root:not([data-theme="light"]) .btn.pri:hover{background:#FFF64D;border-color:#FFF64D}}
+.tbl th{font-size:12px;letter-spacing:.05em;padding:10px 12px;background:color-mix(in srgb,var(--sunk) 60%,transparent)}
+.pagehead h1{font-size:clamp(26px,2.6vw,30px)}
+/* tabelas que viram cartões no celular */
+@media (max-width:639px){
+  .tblwrap:has(.tbl.cards){border:0;background:none;overflow:visible}
+  .tbl.cards,.tbl.cards tbody{display:block}
+  .tbl.cards thead{display:none}
+  .tbl.cards tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+  .tbl.cards td{display:block;padding:0;border:0;background:none!important;max-width:none!important;text-align:left;white-space:normal}
+  .tbl.cards td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;margin-bottom:2px}
+  .tbl.cards td.c-tit{grid-column:1/-1;order:-1;font-size:15px}
+  .tbl.cards td.acts{grid-column:1/-1}
+  .tbl.cards td.acts:empty{display:none}
+  .tbl.cards td.acts .row{justify-content:flex-start!important;flex-wrap:wrap}
+}
+
+/* ---------- comum (sistemas novos): quadro kanban, linha do tempo, cartões de tarefa ---------- */
+.kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px;align-items:start}
+.kcol{background:var(--sunk);border-radius:var(--r);padding:10px;min-height:120px;display:flex;flex-direction:column;gap:8px}
+.kcol.drop{box-shadow:inset 0 0 0 2px var(--ink)}
+.kcol-h{display:flex;align-items:center;gap:8px;padding:2px 4px 4px;font-weight:600;font-size:13px;color:var(--ink-2)}
+.kcol-h .c{font-size:11.5px;background:var(--surface);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.kcol-h .dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex:none}
+.tcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;color:inherit;font:inherit}
+.tcard:hover{border-color:var(--ink-3)}
+.tcard.pri{border-left:4px solid var(--bad)}
+.tcard .tt{font-weight:600;font-size:14px;line-height:1.3}
+.tcard .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--ink-3)}
+.tcard[draggable=true]{cursor:grab}
+.tl{display:flex;flex-direction:column;gap:0}
+.tl-it{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.tl-it:first-child{border-top:0}
+.tl-it .ic{color:var(--ink-3);margin-top:1px}
+.tl-it .q{font-size:12px;color:var(--ink-3)}
+.tl-it.servico .ic{color:var(--ok)}
+.etapas{display:flex;flex-wrap:wrap;gap:6px}
+.etapas .btn.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.grupo-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;margin:18px 0 8px}
+.lst{display:flex;flex-direction:column;gap:8px}
+.lin{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.lin .grow b{display:block;font-weight:600}
+.lin .sub{font-size:12.5px;color:var(--ink-3)}
+.bar-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.bar-filtros .searchbox{max-width:320px}
+.txtcopia{white-space:pre-wrap;font-size:13.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:340px;overflow:auto}
+@media (max-width:767px){
+  .kanban{display:block}
+  .kanban .kcol{display:none;background:none;padding:0}
+  .kanban .kcol.vis{display:flex}
+  .kcol-h{display:none}
+}
+.mob-only{display:none!important}
+@media (max-width:767px){.mob-only{display:inline-flex!important}}
+.kpi .v.bad{color:var(--bad)}
+/* ---------- Portal ---------- */
+.sis{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:28px}
+.sis a{position:relative;display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px 20px 20px;color:inherit;text-decoration:none;min-height:150px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s}
+.sis a:hover{transform:translateY(-3px);border-color:var(--ink);box-shadow:0 10px 24px -12px rgba(30,26,58,.35)}
+.sis a .bola{width:48px;height:48px;border-radius:50%;background:var(--accent);color:#242021;display:grid;place-items:center;margin-bottom:8px;transition:transform .25s ease}
+.sis a:hover .bola{transform:rotate(-8deg) scale(1.06)}
+.sis a .bola .ic{width:24px;height:24px}
+.sis a b{font-family:var(--f-display);font-size:20px;font-weight:700;letter-spacing:-.01em}
+.sis a span{font-size:13px;color:var(--ink-2)}
+.sis a .seta{position:absolute;right:16px;top:20px;opacity:0;transform:translateX(-4px);transition:.18s;color:var(--ink-2)}
+.sis a:hover .seta{opacity:1;transform:none}
+.sis a.off{opacity:1;pointer-events:none;background:transparent;border-style:dashed}
+.sis a.off .bola{background:var(--sunk);color:var(--ink-3)}
+.sis a.off b{color:var(--ink-2)}
+.hoje a.lin{color:inherit;text-decoration:none}
+.hoje a.lin:hover{border-color:var(--ink-3)}
+.hoje .lin.urgente{border-left:4px solid var(--bad)}
+.hoje .lin.atencao{border-left:4px solid var(--warn)}
+.hoje .lin.info{border-left:4px solid var(--info)}
+.hoje .bu{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.res-al{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ficha h5{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;margin:16px 0 6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--ink)}
+.lin.usr{flex-wrap:wrap}
+.lin.usr>.grow{min-width:240px}
+.lin.usr .acts-u{justify-content:flex-end}
+@media (max-width:767px){.lin.usr .acts-u{width:100%;justify-content:flex-start}}
+.shell{align-content:start}
+/* fotos (manutenção, limpeza) */
+.fotos{display:flex;flex-wrap:wrap;gap:8px}
+.foto{position:relative;width:88px;height:88px;border-radius:12px;overflow:hidden;background:var(--sunk);border:1px solid var(--line)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-ver{all:unset;cursor:zoom-in;display:block;width:100%;height:100%}
+.foto-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer}
+.foto.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line-2);background:transparent;color:var(--ink-2);font:inherit;font-size:11px;cursor:pointer;text-align:center;padding:4px}
+.foto.add:hover{border-color:var(--ink);color:var(--ink)}
+.foto-cheia{display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.foto-cheia img{max-width:100%;max-height:88vh;border-radius:12px}
+.foto-cheia .icon-btn{position:absolute;top:12px;right:12px;background:#fff}
+.prio{display:inline-flex;gap:4px;flex-wrap:wrap}
+.tcard.p3{border-left:4px solid var(--bad)} .tcard.p2{border-left:4px solid var(--warn)}
+.seg button.on.p2{background:var(--warn);color:#fff} .seg button.on.p3{background:var(--bad);color:#fff}
+/* cozinha: conferir nota */
+.nota-l.off{opacity:.55} .nota-l .frow{margin-top:10px}
+.nota-n{align-items:flex-start} select.falta{border-color:var(--bad)}
+.nota-rodape{position:sticky;bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+
+/* ---------- visual vivo (padrão do Portal antigo): faixa amarela, ícones em círculo, cartões que sobem ---------- */
+.pagehead{position:relative;overflow:hidden;background:var(--accent);color:#242021;border-radius:20px;padding:22px 24px;margin-bottom:22px;align-items:center}
+.pagehead::before,.pagehead::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.pagehead::before{width:220px;height:220px;right:-60px;top:-110px;background:rgba(255,255,255,.38)}
+.pagehead::after{width:120px;height:120px;right:110px;bottom:-80px;border:14px solid rgba(36,32,33,.07)}
+.pagehead>*{position:relative;z-index:1}
+.pagehead h1{color:#242021}
+.pagehead .sub{color:rgba(36,32,33,.78)}
+.pagehead .sub b{color:inherit!important}
+.pagehead .btn:not(.pri){background:#fff;border-color:rgba(36,32,33,.18);color:#242021}
+.pagehead .btn.pri{background:#242021;border-color:#242021;color:#fff}
+.pagehead .inline-input,.pagehead input{background:#fff;color:#242021}
+.pagehead .ph-ic{width:52px;height:52px;border-radius:50%;background:#242021;color:var(--accent);display:grid;place-items:center;flex:none}
+.pagehead .ph-ic .ic{width:26px;height:26px}
+.kpi{border-radius:16px;transition:transform .18s ease,box-shadow .18s ease}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 8px 20px -12px rgba(30,26,58,.3)}
+.kpi.hero{background:#242021;color:#fff;border-color:#242021} .kpi.hero .l,.kpi.hero .d{color:rgba(255,255,255,.75)} .kpi.hero .v{color:var(--accent)}
+.tcard{border-radius:12px;transition:transform .15s ease,box-shadow .15s ease}
+.tcard:hover{transform:translateY(-2px);box-shadow:0 8px 18px -12px rgba(30,26,58,.35)}
+a.lin,button.lin{transition:transform .15s ease,border-color .15s}
+a.lin:hover,button.lin:hover{transform:translateX(3px);border-color:var(--ink-3)}
+.lin{border-radius:12px}
+.empty{border-radius:18px}
+.empty .bola{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#242021;display:grid;place-items:center;margin:0 auto 10px}
+.navb.on .ic{color:var(--accent)}
+.card{border-radius:16px}
+.mdl{border-radius:20px}
+.mdl-h h2{font-family:var(--f-display);font-weight:700;letter-spacing:-.01em}
+.grupo-h{display:flex;align-items:center;gap:8px}
+.grupo-h::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #242021}
+@media (max-width:767px){.pagehead{padding:18px 18px;border-radius:18px}.pagehead .ph-ic{display:none}}
+@media (prefers-reduced-motion:reduce){.sis a,.kpi,.tcard,a.lin,button.lin,.sis a .bola{transition:none}.sis a:hover,.kpi:hover,.tcard:hover{transform:none}}
+.bola-p{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#242021;display:grid;place-items:center;flex:none}
+.hoje .lin.urgente .bola-p{background:var(--bad-soft);color:var(--bad)}
+/* ---------- Limpeza ---------- */
+.banner.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.banner.info .ic,.banner.bad .ic,.banner.warn .ic{flex:none;margin-top:1px}
+.btn.big{min-height:56px;font-size:17px;padding:12px 20px;border-radius:14px;width:100%;justify-content:center}
+.chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px}
+.eq{min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+.eq-topo{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:var(--accent);color:#242021;padding:10px 16px;box-shadow:0 2px 0 rgba(36,32,33,.08)}
+.eq-topo b{display:block;font-family:var(--f-display);font-size:20px;line-height:1.1}
+.eq-topo span{font-size:12px;opacity:.75}
+.eq-troca{border:0;background:#242021;color:#fff;border-radius:999px;padding:10px 14px;font:inherit;font-weight:600;font-size:14px;display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:44px}
+.eq-in{width:100%;max-width:560px;margin:0 auto;padding:18px 16px 40px;display:flex;flex-direction:column;gap:14px;font-size:17px}
+.eq-t{font-family:var(--f-display);font-size:26px;line-height:1.15;letter-spacing:-.01em}
+.eq-sub{color:var(--ink-2);margin-top:-8px}
+.eq-erro{background:var(--bad-soft);color:var(--bad);border-radius:12px;padding:12px 14px;font-weight:600}
+.eq-nomes{display:grid;gap:10px}
+.eq-nome{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 16px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font:inherit;font-size:19px;font-weight:600;color:inherit;cursor:pointer;text-align:left;transition:transform .15s}
+.eq-nome:active{transform:scale(.98)}
+.eq-nome .bola{width:42px;height:42px;border-radius:50%;background:var(--accent);color:#242021;display:grid;place-items:center;font-family:var(--f-display);font-size:20px}
+.pinbox{align-items:center;text-align:center}
+.pinbox>.btn.ghost{align-self:flex-start}
+.pin-dots{display:flex;gap:12px;justify-content:center;margin:4px 0}
+.pin-dots span{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}
+.pin-dots span.on{background:var(--ink)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:320px}
+.pin-pad button{min-height:64px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font:inherit;font-size:26px;font-weight:600;color:inherit;cursor:pointer;display:grid;place-items:center}
+.pin-pad button:active{background:var(--sunk)}
+.pin-pad button.fraco{background:transparent;border-color:transparent}
+.pin-pad button.ok{background:#242021;color:var(--accent);border-color:#242021}
+.pin-pad button:disabled{opacity:.45}
+.eq-lista{display:grid;gap:10px}
+.eq-amb{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--line-2);border-radius:14px;padding:14px 16px}
+.eq-amb b{display:block;font-size:18px} .eq-amb span{font-size:14px;color:var(--ink-2)}
+.eq-amb.REALIZADA,.amb-card.REALIZADA{border-left-color:var(--ok)}
+.eq-amb.PENDENTE,.amb-card.PENDENTE{border-left-color:var(--warn)}
+.eq-amb.ATRASADA,.eq-amb.NAO_REALIZADA,.amb-card.ATRASADA,.amb-card.NAO_REALIZADA{border-left-color:var(--bad)}
+.eq-dica{display:flex;gap:12px;align-items:center;background:#242021;color:#fff;border-radius:16px;padding:16px}
+.eq-dica .ic{width:36px;height:36px;color:var(--accent);flex:none}
+.amb-topo{display:flex;align-items:center;gap:12px;background:var(--accent);color:#242021;border-radius:18px;padding:16px 18px}
+.amb-topo h1{font-family:var(--f-display);font-size:26px;line-height:1.1}
+.amb-topo p{font-size:14px;opacity:.8;margin-top:2px}
+.eq-passo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-top:6px}
+.eq-passo .n{width:30px;height:30px;border-radius:50%;background:#242021;color:var(--accent);display:grid;place-items:center;font-size:15px}
+.procs{display:grid;gap:8px}
+.proc{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font:inherit;font-size:17px;font-weight:500;color:inherit;cursor:pointer;text-align:left}
+.proc .num{width:34px;height:34px;border-radius:50%;background:var(--sunk);display:grid;place-items:center;font-weight:700;flex:none}
+.proc .obr{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;color:var(--ink-2);background:var(--sunk);border-radius:999px;padding:3px 8px}
+.proc.on{border-color:var(--ok);background:var(--ok-soft)}
+.proc.on .num{background:var(--ok);color:#fff}
+.lgpd{display:flex;gap:10px;align-items:center;border:2px solid #242021;background:var(--accent);color:#242021;border-radius:14px;padding:12px 14px;font-size:15px}
+.lgpd .ic{width:26px;height:26px;flex:none}
+.eq .foto{width:104px;height:104px}
+.eq-obs summary{cursor:pointer;color:var(--ink-2);font-size:15px;padding:6px 0}
+.eq-obs textarea{width:100%;margin-top:6px}
+.eq-enviar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 18%);padding-top:18px;display:flex;flex-direction:column;gap:8px}
+.sucesso{align-items:center;text-align:center;padding-top:48px}
+.ok-grande{width:96px;height:96px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;animation:pulo .4s ease}
+.ok-grande .ic{width:52px;height:52px;stroke-width:2.6}
+@keyframes pulo{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.amb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.amb-card{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--line-2);border-radius:16px;padding:14px;min-height:170px;transition:transform .15s,box-shadow .15s}
+.amb-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px -12px rgba(30,26,58,.3)}
+.amb-card b{display:block;font-size:16px} .amb-card .sub{font-size:12.5px;color:var(--ink-3)}
+.amb-foto{all:unset;cursor:zoom-in;display:block;border-radius:12px;overflow:hidden;aspect-ratio:16/10;background:var(--sunk)}
+.amb-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.amb-exec{all:unset;cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;padding:4px 0;border-top:1px solid var(--line)}
+.amb-exec:hover{color:var(--ink)}
+.procs-n{font-family:var(--f-mono);font-size:12px;background:var(--sunk);border-radius:6px;padding:1px 6px}
+.procs-ver{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+.procs-ver>div{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink-3)}
+.procs-ver>div.on{color:var(--ink)} .procs-ver>div.on .ic{color:var(--ok)}
+.procs-ver>div.falta{color:var(--bad);font-weight:600}
+.val-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card.val{overflow:hidden;padding:0} .card.val .amb-foto{border-radius:0}
+.lin.oco{flex-wrap:wrap} .lin.oco.aberta{border-left:4px solid var(--warn)}
+.qr-tela{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto}
+.qr-barra{position:sticky;top:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.qr-folhas{display:flex;flex-direction:column;align-items:center;gap:24px;padding:24px 12px}
+.qr-folha{width:148mm;min-height:200mm;max-width:100%;background:#fff;color:#242021;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.12);padding:12mm 12mm 10mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;border-top:10mm solid #FFF200}
+.qr-cab{display:flex;gap:10px;align-items:center;align-self:flex-start;text-align:left}
+.qr-cab b{display:block;font-family:var(--f-display);font-size:18px} .qr-cab span{font-size:12px;color:#555}
+.qr-folha h2{font-family:var(--f-display);font-size:30px;margin-top:10px}
+.qr-local{color:#555;font-size:14px}
+.qr-img{width:92mm;max-width:100%;margin:6px 0}
+.qr-img svg{width:100%;height:auto;display:block}
+.qr-passos{text-align:left;font-size:14px;line-height:1.6;margin:4px 0 0 18px}
+.qr-cod{margin-top:auto;font-family:var(--f-mono);font-size:11px;color:#777}
+@media print{
+  @page{size:A5;margin:0}
+  body *{visibility:hidden}
+  .qr-tela,.qr-tela *{visibility:visible}
+  .qr-tela{position:absolute;inset:0;overflow:visible;background:#fff}
+  .qr-barra{display:none}
+  .qr-folhas{padding:0;gap:0}
+  .qr-folha{box-shadow:none;border-radius:0;width:148mm;height:210mm;min-height:0;page-break-after:always;break-after:page}
+}
+.pill.sem-ponto::before{display:none}
+.pill .ic.sm{width:13px;height:13px}
+</style>
+</head><body>
+<div id="app"><div class="gate"><div class="loading"><span class="spin"></span>Carregando a limpeza…</div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.umd.js"></script>
+<script>if(!window.htmPreact){document.write('<script src="https://unpkg.com/htm@3.1.1/preact/standalone.umd.js"><\/script>');}</script>
+<script>
+if(!window.htmPreact){document.getElementById('app').innerHTML='<div class="gate"><p>Não foi possível carregar o sistema. Verifique a conexão e recarregue a página.</p></div>';}
+else{
+/* ================= Núcleo comum dos sistemas Nova Meta (Preact + htm) =================
+   Usado pelos sistemas novos (Manutenção, Cozinha). Visual: tokens e componentes do design system
+   (uniforme/src/part1-style.html + comum/extra.css). Login: o do Portal (volta para cá depois). */
+const {html, render, useState, useEffect, useMemo, useRef} = htmPreact;
+
+/* ---------- formatação ---------- */
+const pad = (n,w=2) => String(n).padStart(w,'0');
+const _brl = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const brl = n => _brl.format(+n||0);
+const qtdF = n => (Math.round((+n||0)*1000)/1000).toLocaleString('pt-BR',{maximumFractionDigits:3});
+const norm = s => (s??'').toString().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+function dayKey(x){ if(!x) return ''; if (typeof x==='string' && /^\d{4}-\d{2}-\d{2}$/.test(x)) return x; const d=new Date(x); if(isNaN(d)) return ''; return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+const hoje = () => dayKey(new Date());
+function parseDay(k){ const [y,m,d]=dayKey(k).split('-').map(Number); return new Date(y,m-1,d); }
+function addDias(k,n){ const d=parseDay(k); d.setDate(d.getDate()+n); return dayKey(d); }
+function diffDias(a,b){ if(!a||!b) return null; return Math.round((parseDay(b)-parseDay(a))/864e5); }
+function fData(x){ const k=dayKey(x); if(!k) return '—'; const [y,m,d]=k.split('-'); return `${d}/${m}/${y}`; }
+function fDataC(x){ const k=dayKey(x); if(!k) return '—'; const [,m,d]=k.split('-'); return `${d}/${m}`; }
+function fHora(x){ const d=new Date(x); return isNaN(d)?'':pad(d.getHours())+':'+pad(d.getMinutes()); }
+const DIAS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const MESES_L = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function fDataLonga(k){ const d=parseDay(k); return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES_L[d.getMonth()]}`; }
+function parseNum(s){ if (typeof s==='number') return s; s=String(s??'').trim().replace(/\s|R\$/g,''); if(!s) return NaN; if (s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); return Number(s); }
+const primeiroNome = s => (s||'').trim().split(/\s+/)[0]||'';
+function lsGet(k){ try{ return localStorage.getItem(k); }catch{ return null; } }
+function lsSet(k,v){ try{ v===null? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch{} }
+
+/* ---------- API (mesma do Portal: cookie de sessão + cabeçalho do app) ---------- */
+class ErroApi extends Error{ constructor(status,msg){ super(msg); this.status=status; } }
+async function api(rota, corpo){
+  let r;
+  try{ r=await fetch('/api/'+rota,{method:corpo===undefined?'GET':'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-Requested-With':'novameta'}, body:corpo===undefined?undefined:JSON.stringify(corpo)}); }
+  catch{ throw new ErroApi(0,'Sem conexão com o servidor. Verifique a internet e tente de novo.'); }
+  let d=null; try{ d=await r.json(); }catch{ d=null; }
+  if (r.status===401){ irParaPortal(); throw new ErroApi(401,'Sessão expirada. Entre de novo.'); }
+  if (!r.ok) throw new ErroApi(r.status,(d&&d.error)||'Erro no servidor ('+r.status+'). Tente de novo.');
+  return d;
+}
+function irParaPortal(){ if (location.pathname==='/'||location.pathname==='/index.html') return; location.href='/?volta='+encodeURIComponent(location.pathname+location.search); }
+async function sair(){ try{ await api('auth/sair',{}); }catch{} location.href='/'; }
+
+/* ---------- avisos rápidos ---------- */
+let _toast=null;
+function toast(msg, kind='ok'){ if(_toast) _toast(msg,kind); }
+function Toasts(){
+  const [list,setList]=useState([]);
+  useEffect(()=>{ _toast=(msg,kind)=>{ const id=Math.random().toString(36).slice(2); setList(l=>[...l.slice(-3),{id,msg,kind}]); setTimeout(()=>setList(l=>l.filter(t=>t.id!==id)),kind==='erro'?6000:3200); }; return ()=>{ _toast=null; }; },[]);
+  return html`<div class="toasts" role="status" aria-live="polite">${list.map(t=>html`<div class=${'toast '+t.kind} key=${t.id}>${t.msg}</div>`)}</div>`;
+}
+
+/* ---------- ícones: Lucide (os mesmos do Eventos), traço 2 em grade 24 ---------- */
+const ICON = {
+  menu:'<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
+  sair:'<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+  lua:'<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  estoque:'<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/>',
+  historico:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  compras:'<path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"/><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"/><circle cx="18" cy="20" r="2"/><circle cx="8" cy="20" r="2"/>',
+  prazos:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  painel:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  alerta:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus:'<path d="M5 12h14"/>',
+  copy:'<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  search:'<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  edit:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  trash:'<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  left:'<path d="m15 18-6-6 6-6"/>',
+  right:'<path d="m9 18 6-6-6-6"/>',
+  file:'<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  eye:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  alunos:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  eventos:'<path d="M12.127 21H5a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v5.125"/><path d="M14.62 17.8A2.25 2.25 0 1118 14.836a2.25 2.25 0 113.38 2.966l-2.626 2.856a.998.998 0 01-1.507 0z"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/>',
+  uniforme:'<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  manutencao:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>',
+  cozinha:'<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>',
+  cursos:'<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  limpeza:'<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
+  usuarios:'<path d="M10 15H6a4 4 0 0 0-4 4v2"/><path d="m14.305 16.53.923-.382"/><path d="m15.228 13.852-.923-.383"/><path d="m16.852 12.228-.383-.923"/><path d="m16.852 17.772-.383.924"/><path d="m19.148 12.228.383-.923"/><path d="m19.53 18.696-.382-.924"/><path d="m20.772 13.852.924-.383"/><path d="m20.772 16.148.924.383"/><circle cx="18" cy="15" r="3"/><circle cx="9" cy="7" r="4"/>',
+  quadro:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/>',
+  dia:'<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m9 15 2 2 4-4"/>',
+  bandeira:'<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
+  caixa:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  entrada:'<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>',
+  saida:'<path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/>',
+  lista:'<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
+  balanca:'<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
+  camera:'<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',
+  qr:'<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
+  escudo:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  chave:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  checklist:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  banheiro:'<path d="M7 12h13a1 1 0 0 1 1 1 5 5 0 0 1-5 5h-.598a.5.5 0 0 0-.424.765l1.544 2.47a.5.5 0 0 1-.424.765H5.402a.5.5 0 0 1-.424-.765L7 18"/><path d="M8 18a5 5 0 0 1-5-5V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8"/>',
+  brilho:'<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+  pino:'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  nota:'<path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
+  ficha:'<path d="M13 19a4 4 0 00-8 0"/><path d="M16 10h2"/><path d="M16 14h2"/><circle cx="9" cy="12" r="3"/><rect x="2" y="5" width="20" height="14" rx="2"/>',
+  cadeado:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  config:'<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  impressora:'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  ok:'<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+};
+const I = (n, cls='ic') => html`<svg class=${cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{__html:ICON[n]||''}}></svg>`;
+const Pill = (t,k='') => html`<span class=${'pill '+k}>${t}</span>`;
+
+/* ---------- componentes base ---------- */
+function Modal({title, onClose, children, wide, footer}){
+  useEffect(()=>{ const k=e=>{ if(e.key==='Escape' && onClose) onClose(); }; window.addEventListener('keydown',k); return ()=>window.removeEventListener('keydown',k); },[onClose]);
+  return html`<div class="ovl" onClick=${e=>{ if(e.target===e.currentTarget && onClose) onClose(); }}><div class=${'mdl'+(wide?' wide':'')} role="dialog" aria-modal="true" aria-label=${title}>
+    <div class="mdl-h"><h2>${title}</h2><button class="icon-btn" onClick=${onClose} aria-label="Fechar">${I('x')}</button></div>
+    <div class="mdl-b">${children}</div>
+    ${footer ? html`<div class="mdl-f">${footer}</div>` : null}
+  </div></div>`;
+}
+function Kpi({l, v, d, cls, hero}){ return html`<div class=${'kpi'+(hero?' hero':'')}><div class="l">${l}</div><div class=${'v '+(cls||'')}>${v}</div>${d ? html`<div class="d">${d}</div>` : null}</div>`; }
+function Empty({t, children}){ return html`<div class="empty"><span class="bola">${I('brilho')}</span><b>${t}</b>${children?html`<div class="small" style="margin-top:4px">${children}</div>`:null}</div>`; }
+function SearchBox({value, onInput, placeholder}){ return html`<div class="searchbox grow">${I('search')}<input type="search" placeholder=${placeholder} value=${value} onInput=${e=>onInput(e.target.value)}/></div>`; }
+function Fld({label, hint, children}){ return html`<div class="fld"><label>${label}</label>${children}${hint?html`<span class="hint">${hint}</span>`:null}</div>`; }
+
+function temaEscuroAtivo(){ const t=document.documentElement.dataset.theme; return t? t==='dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+try{ const t=localStorage.getItem('novameta-tema'); if (t==='escuro') document.documentElement.dataset.theme='dark'; else if (t==='claro') document.documentElement.dataset.theme='light'; }catch{}
+function BotaoTema(){
+  const [esc,setEsc]=useState(temaEscuroAtivo());
+  const trocar=()=>{ const n=!esc; document.documentElement.dataset.theme=n?'dark':'light'; try{ localStorage.setItem('novameta-tema',n?'escuro':'claro'); }catch{} setEsc(n); };
+  return html`<button class="swap" onClick=${trocar}>${I(esc?'sol':'lua','ic sm')} ${esc?'Tema claro':'Tema escuro'}</button>`;
+}
+
+/* Casca padrão: barra lateral (gaveta no celular), marca "Nova Meta <Sistema>", rodapé com Portal, tema e sair. */
+function Shell({sistema, nav, atual, ir, quem, papel, children, portal}){
+  const [aberto,setAberto]=useState(false);
+  const go=id=>{ setAberto(false); ir(id); try{ window.scrollTo(0,0); }catch{} };
+  return html`<div class="shell">
+    <header class="topbar"><div class="t"><${Logo} h=${32}/><span>${portal?'Portal Nova Meta':'Nova Meta '+sistema}</span></div><button class="menu-btn" aria-label="Abrir menu" aria-expanded=${aberto} onClick=${()=>setAberto(true)}>${I('menu')}</button></header>
+    ${aberto?html`<div class="side-veu" onClick=${()=>setAberto(false)}></div>`:null}
+    <nav class=${'side'+(aberto?' open':'')} aria-label="Menu">
+      <button class="side-x" aria-label="Fechar menu" onClick=${()=>setAberto(false)}>${I('x')}</button>
+      <div class="brand"><${Logo} h=${40}/><div><b>${portal?'Portal Nova Meta':'Nova Meta '+sistema}</b><span>Colégio Nova Meta</span></div></div>
+      ${nav.map(g=>html`<div class="navg">${g.t?html`<h4>${g.t}</h4>`:null}${g.items.map(it=>html`<button class=${'navb'+(atual===it.id?' on':'')} aria-current=${atual===it.id?'page':null} onClick=${()=>go(it.id)}>${I(it.icon)}<span>${it.label}</span>${it.bdg?html`<span class=${'bdg '+(it.bk||'')}>${it.bdg}</span>`:null}</button>`)}</div>`)}
+      <div class="side-foot">
+        <div><span class="who">${quem||'Você'}</span><span class="lvl">${papel||''}</span></div>
+        <div class="foot-acts">
+          ${portal?null:html`<a class="swap" href="/">${I('home','ic sm')} Portal</a>`}
+          <${BotaoTema}/>
+          <button class="swap" onClick=${sair}>${I('sair','ic sm')} Sair</button>
+        </div>
+      </div>
+    </nav>
+    <main class="main"><div class="main-in">${children}</div></main>
+    <${Toasts}/>
+  </div>`;
+}
+function Carregando({t='Carregando…'}){ return html`<div class="gate"><div class="loading"><span class="spin"></span>${t}</div></div>`; }
+function SemAcesso({sistema, msg}){
+  return html`<div class="gate"><div class="gate-in" style="max-width:440px"><div><${Logo} h=${64}/><h1 style="margin-top:12px">${sistema}</h1><p class="lead" style="margin-top:8px">${msg}</p></div>
+    <div class="row gap8 wrap"><a class="btn pri" href="/">${I('home')} Voltar ao Portal</a><button class="btn" onClick=${sair}>${I('sair')} Sair</button></div></div></div>`;
+}
+/** Hook de carga: chama a rota, guarda o resultado e expõe recarregar. Sem sessão, vai para o login do Portal. */
+function useCarga(rota){
+  const [st,setSt]=useState({d:null, erro:null, ok:false});
+  const carregar=async()=>{ try{ const d=await api(rota,{}); setSt({d, erro:null, ok:true}); return d; }catch(e){ if(e.status!==401) setSt(s=>({...s, erro:e, ok:true})); return null; } };
+  useEffect(()=>{ carregar(); },[]);
+  return [st, carregar, d=>setSt(s=>({...s,d:{...s.d,...d}}))];
+}
+/* ---------- fotos: comprime no aparelho (lado maior 1280 px, JPEG 0,72) e manda como data URL ---------- */
+function comprimirFoto(file, max=1280, q=0.72){
+  return new Promise((ok,falha)=>{
+    if (!file || !/^image\//.test(file.type)) return falha(new Error('Escolha uma imagem.'));
+    const url=URL.createObjectURL(file); const img=new Image();
+    img.onload=()=>{ const k=Math.min(1, max/Math.max(img.width,img.height)); const c=document.createElement('canvas');
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg',q)); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); falha(new Error('Não deu para ler a foto.')); };
+    img.src=url;
+  });
+}
+const fotoUrl = id => '/api/arquivo?id='+encodeURIComponent(id);
+/** Fotos novas ainda não enviadas: miniaturas + botão de câmera. */
+function FotosNovas({fotos, setFotos, max=6, rotulo='Tirar foto'}){
+  const ref=useRef(null); const [lendo,setLendo]=useState(false);
+  async function escolher(e){ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; setLendo(true);
+    try{ const novas=[]; for (const f of fs.slice(0, max-fotos.length)) novas.push(await comprimirFoto(f)); setFotos([...fotos,...novas]); }catch(er){ toast(er.message,'erro'); }
+    setLendo(false); }
+  return html`<div class="fotos">
+    ${fotos.map((f,i)=>html`<div class="foto"><img src=${f} alt=${'Foto '+(i+1)}/><button type="button" class="foto-x" aria-label="Tirar esta foto" onClick=${()=>setFotos(fotos.filter((_,j)=>j!==i))}>${I('x','ic sm')}</button></div>`)}
+    ${fotos.length<max?html`<button type="button" class="foto add" disabled=${lendo} onClick=${()=>ref.current.click()}>${lendo?html`<span class="spin"></span>`:I('camera')}<span>${rotulo}</span></button>`:null}
+    <input ref=${ref} type="file" accept="image/*" capture="environment" multiple hidden onChange=${escolher}/>
+  </div>`;
+}
+/** Fotos já salvas: miniaturas que abrem em tela cheia; apagar opcional. */
+function Galeria({fotos, apagar}){
+  const [ver,setVer]=useState(null);
+  return html`<div class="fotos">
+    ${fotos.map(f=>html`<div class="foto"><button type="button" class="foto-ver" onClick=${()=>setVer(f.id)} aria-label="Ver foto"><img loading="lazy" src=${fotoUrl(f.id)} alt="Foto"/></button>${apagar&&apagar(f)?html`<button type="button" class="foto-x" aria-label="Apagar foto" onClick=${()=>apagar(f)(f)}>${I('trash','ic sm')}</button>`:null}</div>`)}
+    ${ver?html`<div class="ovl foto-cheia" onClick=${()=>setVer(null)}><img src=${fotoUrl(ver)} alt="Foto"/><button class="icon-btn" aria-label="Fechar">${I('x')}</button></div>`:null}
+  </div>`;
+}
+async function copiar(t){ try{ await navigator.clipboard.writeText(t); toast('Copiado.'); }catch{ toast('Não deu para copiar. Selecione o texto e copie.', 'erro'); } }
+
+const LOGO_COR='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"><path d="M171.3784 53.9311 C213.2484 42.224 213.2484 42.224 255.1184 42.224 C296.9884 42.224 296.9881 42.224 338.8581 53.9311 L344.8397 140.2398 C344.8395 170.9997 296.9881 211.9737 255.1184 241.2408 C213.2484 211.9737 165.3968 170.9997 165.3968 140.2398 L171.3784 53.9311 Z" fill="#242021" fill-rule="evenodd"></path><path d="M177.0619 58.4269 L171.379 140.4278 C171.576 166.3339 212.413 201.1686 231.2161 216.1185 C239.0031 222.3096 246.9923 228.2683 255.1184 234.0303 C263.2445 228.2683 271.2336 222.3096 279.0207 216.1182 C297.824 201.1683 338.6605 166.3336 338.8575 140.4278 L333.1746 58.4269 C326.1841 56.4653 319.1757 54.5009 312.1393 52.7394 C306.6636 51.3686 301.1732 50.1568 295.5699 49.4036 C290.2133 48.6836 284.8377 48.3922 279.4365 48.2479 C271.3436 48.0319 263.2147 48.0776 255.1184 48.0776 C247.0221 48.0776 238.8932 48.0319 230.8003 48.2479 C225.3988 48.3922 220.0235 48.6836 214.6666 49.4036 C209.0631 50.1568 203.5729 51.3686 198.0972 52.7394 C191.0608 54.5009 184.0524 56.4653 177.0619 58.4269 Z" fill="#FFFFFF" fill-rule="evenodd"></path><path d="M182.7482 62.8886 L177.3629 140.5916 C177.7686 163.8522 218.16 198.1962 234.9882 211.5754 C241.5657 216.805 248.2894 221.8671 255.1184 226.7833 C261.9476 221.8671 268.6714 216.805 275.2489 211.5754 C292.0771 198.1962 332.4677 163.8522 332.8736 140.5916 L327.4889 62.8886 C316.7535 59.8184 305.4115 56.6348 294.7558 55.2027 C282.0813 53.4991 267.9097 53.9308 255.1184 53.9308 C242.3273 53.9308 228.155 53.4991 215.4807 55.2027 C204.8255 56.6348 193.4827 59.8184 182.7482 62.8886 Z" fill="#242021" fill-rule="evenodd"></path><path d="M185.0219 64.6773 L179.7571 140.6483 C180.0607 154.0128 195.0163 171.1755 203.8898 180.4405 C213.9231 190.9165 225.1083 200.704 236.4968 209.7581 C242.5907 214.6037 248.8073 219.3015 255.1184 223.8735 C261.4297 219.3015 267.6461 214.6037 273.7406 209.7581 C285.1288 200.7034 296.3137 190.9159 306.3472 180.4399 C315.2203 171.1755 330.1758 154.0128 330.4794 140.6483 L325.2146 64.6773 C315.1519 61.8029 304.7961 58.9156 294.4304 57.522 C281.5554 55.7915 268.0971 56.2723 255.1184 56.2723 C242.1391 56.2723 228.6816 55.7915 215.8061 57.522 C205.4404 58.9156 195.0843 61.8029 185.0219 64.6773 Z" fill="#FFF200" fill-rule="evenodd"></path><path d="M230.0304 110.6923 L230.0304 79.1178 L223.4166 79.1178 L223.4166 63.8819 L246.1802 63.8819 L263.2929 92.6008 L263.2929 79.1178 L256.6791 79.1178 L256.6791 63.8819 L286.8197 63.8819 L286.8197 79.1178 L280.2061 79.1178 L280.2061 125.9283 L264.0566 125.9283 L246.9436 97.2094 L246.9436 110.6923 L253.5571 110.6923 L253.5571 125.9283 L223.4166 125.9283 L223.4166 110.6923 L230.0304 110.6923 L230.0304 110.6923 Z M229.4603 175.7143 L229.4603 144.3926 L223.4166 144.3926 L223.4166 129.1476 L244.6064 129.1476 L255.619 154.7254 L266.5913 129.1476 L286.8197 129.1476 L286.8197 144.3926 L280.7762 144.3926 L280.7762 175.7143 L286.8197 175.7143 L286.8197 190.9593 L259.8562 190.9593 L259.8562 184.405 L255.7953 194.1208 L251.0912 183.2043 L251.0912 190.9593 L223.4166 190.9593 L223.4166 175.7143 L229.4603 175.7143 L229.4603 175.7143 Z M263.4888 175.7143 L265.9045 175.7143 L265.9201 169.8976 L263.4888 175.7143 L263.4888 175.7143 Z M247.8634 175.7143 L245.2252 169.592 L245.2252 175.7143 L247.8634 175.7143 Z " fill="#242021" fill-rule="evenodd"></path><path d="M225.2112 124.1722 L225.2112 112.4481 L231.8247 112.4481 L231.8247 77.3617 L225.2112 77.3617 L225.2112 65.6379 L245.1492 65.6379 L265.0873 99.0981 L265.0873 77.3617 L258.4738 77.3617 L258.4738 65.6379 L285.0253 65.6379 L285.0253 77.3617 L278.4118 77.3617 L278.4118 124.1722 L265.0873 124.1722 L245.1492 90.7118 L245.1492 112.4481 L251.7627 112.4481 L251.7627 124.1722 L225.2112 124.1722 L225.2112 124.1722 Z M225.2112 189.2001 L225.2112 177.4732 L231.2546 177.4732 L231.2546 142.6337 L225.2112 142.6337 L225.2112 130.9065 L243.4161 130.9065 L255.6218 159.2563 L267.7833 130.9065 L285.0253 130.9065 L285.0253 142.6337 L278.9819 142.6337 L278.9819 177.4732 L285.0253 177.4732 L285.0253 189.2001 L261.6506 189.2001 L261.6506 177.4732 L267.6943 177.4732 L267.7388 160.9072 L255.7701 189.5417 L243.4309 160.9072 L243.4309 177.4732 L249.2969 177.4732 L249.2969 189.2001 L225.2112 189.2001 Z " fill="#FFFFFF" fill-rule="evenodd"></path><path d="M227.0055 122.4162 L249.9684 122.4162 L249.9684 114.2042 L243.3549 114.2042 L243.3549 84.2145 L266.1182 122.4162 L276.6175 122.4162 L276.6175 75.6057 L283.231 75.6057 L283.231 67.394 L260.2681 67.394 L260.2681 75.6057 L266.8819 75.6057 L266.8819 105.5957 L244.1183 67.394 L227.0055 67.394 L227.0055 75.6057 L233.619 75.6057 L233.619 114.2042 L227.0055 114.2042 L227.0055 122.4162 L227.0055 122.4162 Z M227.0055 187.4412 L247.5023 187.4412 L247.5023 179.2321 L241.6365 179.2321 L241.6365 152.2225 L255.7449 184.9626 L269.5575 151.9169 L269.4841 179.2321 L263.4452 179.2321 L263.4452 187.4412 L283.231 187.4412 L283.231 179.2321 L277.1875 179.2321 L277.1875 140.8745 L283.231 140.8745 L283.231 132.6657 L268.9753 132.6657 L255.6249 163.7872 L242.2259 132.6657 L227.0055 132.6657 L227.0055 140.8745 L233.0493 140.8745 L233.0493 179.2321 L227.0055 179.2321 L227.0055 187.4412 Z " fill="#242021" fill-rule="evenodd"></path></svg>';
+const LOGO_NEG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"><path d="M171.3784 53.9311 C213.2484 42.224 213.2484 42.224 255.1184 42.224 C296.9884 42.224 296.9881 42.224 338.8581 53.9311 L344.8397 140.2398 C344.8395 170.9997 296.9881 211.9737 255.1184 241.2408 C213.2484 211.9737 165.3968 170.9997 165.3968 140.2398 L171.3784 53.9311 Z M177.0619 58.4269 L171.379 140.4278 C171.576 166.3339 212.413 201.1686 231.2161 216.1185 C239.0031 222.3096 246.9923 228.2683 255.1184 234.0303 C263.2445 228.2683 271.2336 222.3096 279.0207 216.1182 C297.824 201.1683 338.6605 166.3336 338.8575 140.4278 L333.1746 58.4269 C326.1841 56.4653 319.1757 54.5009 312.1393 52.7394 C306.6636 51.3686 301.1732 50.1568 295.5699 49.4036 C290.2133 48.6836 284.8377 48.3922 279.4365 48.2479 C271.3436 48.0319 263.2147 48.0776 255.1184 48.0776 C247.0221 48.0776 238.8932 48.0319 230.8003 48.2479 C225.3988 48.3922 220.0235 48.6836 214.6666 49.4036 C209.0631 50.1568 203.5729 51.3686 198.0972 52.7394 C191.0608 54.5009 184.0524 56.4653 177.0619 58.4269 Z M182.7482 62.8886 L177.3629 140.5916 C177.7686 163.8522 218.16 198.1962 234.9882 211.5754 C241.5657 216.805 248.2894 221.8671 255.1184 226.7833 C261.9476 221.8671 268.6714 216.805 275.2489 211.5754 C292.0771 198.1962 332.4677 163.8522 332.8736 140.5916 L327.4889 62.8886 C316.7535 59.8184 305.4115 56.6348 294.7558 55.2027 C282.0813 53.4991 267.9097 53.9308 255.1184 53.9308 C242.3273 53.9308 228.155 53.4991 215.4807 55.2027 C204.8255 56.6348 193.4827 59.8184 182.7482 62.8886 Z M185.0219 64.6773 L179.7571 140.6483 C180.0607 154.0128 195.0163 171.1755 203.8898 180.4405 C213.9231 190.9165 225.1083 200.704 236.4968 209.7581 C242.5907 214.6037 248.8073 219.3015 255.1184 223.8735 C261.4297 219.3015 267.6461 214.6037 273.7406 209.7581 C285.1288 200.7034 296.3137 190.9159 306.3472 180.4399 C315.2203 171.1755 330.1758 154.0128 330.4794 140.6483 L325.2146 64.6773 C315.1519 61.8029 304.7961 58.9156 294.4304 57.522 C281.5554 55.7915 268.0971 56.2723 255.1184 56.2723 C242.1391 56.2723 228.6816 55.7915 215.8061 57.522 C205.4404 58.9156 195.0843 61.8029 185.0219 64.6773 Z M230.0304 110.6923 L230.0304 79.1178 L223.4166 79.1178 L223.4166 63.8819 L246.1802 63.8819 L263.2929 92.6008 L263.2929 79.1178 L256.6791 79.1178 L256.6791 63.8819 L286.8197 63.8819 L286.8197 79.1178 L280.2061 79.1178 L280.2061 125.9283 L264.0566 125.9283 L246.9436 97.2094 L246.9436 110.6923 L253.5571 110.6923 L253.5571 125.9283 L223.4166 125.9283 L223.4166 110.6923 L230.0304 110.6923 L230.0304 110.6923 Z M229.4603 175.7143 L229.4603 144.3926 L223.4166 144.3926 L223.4166 129.1476 L244.6064 129.1476 L255.619 154.7254 L266.5913 129.1476 L286.8197 129.1476 L286.8197 144.3926 L280.7762 144.3926 L280.7762 175.7143 L286.8197 175.7143 L286.8197 190.9593 L259.8562 190.9593 L259.8562 184.405 L255.7953 194.1208 L251.0912 183.2043 L251.0912 190.9593 L223.4166 190.9593 L223.4166 175.7143 L229.4603 175.7143 L229.4603 175.7143 Z M263.4888 175.7143 L265.9045 175.7143 L265.9201 169.8976 L263.4888 175.7143 L263.4888 175.7143 Z M247.8634 175.7143 L245.2252 169.592 L245.2252 175.7143 L247.8634 175.7143 Z  M225.2112 124.1722 L225.2112 112.4481 L231.8247 112.4481 L231.8247 77.3617 L225.2112 77.3617 L225.2112 65.6379 L245.1492 65.6379 L265.0873 99.0981 L265.0873 77.3617 L258.4738 77.3617 L258.4738 65.6379 L285.0253 65.6379 L285.0253 77.3617 L278.4118 77.3617 L278.4118 124.1722 L265.0873 124.1722 L245.1492 90.7118 L245.1492 112.4481 L251.7627 112.4481 L251.7627 124.1722 L225.2112 124.1722 L225.2112 124.1722 Z M225.2112 189.2001 L225.2112 177.4732 L231.2546 177.4732 L231.2546 142.6337 L225.2112 142.6337 L225.2112 130.9065 L243.4161 130.9065 L255.6218 159.2563 L267.7833 130.9065 L285.0253 130.9065 L285.0253 142.6337 L278.9819 142.6337 L278.9819 177.4732 L285.0253 177.4732 L285.0253 189.2001 L261.6506 189.2001 L261.6506 177.4732 L267.6943 177.4732 L267.7388 160.9072 L255.7701 189.5417 L243.4309 160.9072 L243.4309 177.4732 L249.2969 177.4732 L249.2969 189.2001 L225.2112 189.2001 Z  M227.0055 122.4162 L249.9684 122.4162 L249.9684 114.2042 L243.3549 114.2042 L243.3549 84.2145 L266.1182 122.4162 L276.6175 122.4162 L276.6175 75.6057 L283.231 75.6057 L283.231 67.394 L260.2681 67.394 L260.2681 75.6057 L266.8819 75.6057 L266.8819 105.5957 L244.1183 67.394 L227.0055 67.394 L227.0055 75.6057 L233.619 75.6057 L233.619 114.2042 L227.0055 114.2042 L227.0055 122.4162 L227.0055 122.4162 Z M227.0055 187.4412 L247.5023 187.4412 L247.5023 179.2321 L241.6365 179.2321 L241.6365 152.2225 L255.7449 184.9626 L269.5575 151.9169 L269.4841 179.2321 L263.4452 179.2321 L263.4452 187.4412 L283.231 187.4412 L283.231 179.2321 L277.1875 179.2321 L277.1875 140.8745 L283.231 140.8745 L283.231 132.6657 L268.9753 132.6657 L255.6249 163.7872 L242.2259 132.6657 L227.0055 132.6657 L227.0055 140.8745 L233.0493 140.8745 L233.0493 179.2321 L227.0055 179.2321 L227.0055 187.4412 Z " fill="#FFFFFF" fill-rule="evenodd"></path></svg>';
+const Logo = ({neg, h=40}) => html`<span class="logo" style=${{height:h+'px',width:(h*0.9)+'px'}} role="img" aria-label="Colégio Nova Meta" dangerouslySetInnerHTML=${{__html: neg? LOGO_NEG : LOGO_COR}}></span>`;
+
+/* ================= Nova Meta Limpeza: higienização dos banheiros =================
+   Equipe: celular da escola logado na conta da limpeza; cada pessoa escolhe o nome e digita o PIN.
+   Registro só pelo QR do banheiro: checklist dos 8 procedimentos + foto do ambiente vazio (hora do servidor).
+   Supervisão: quadro do dia, validar/reprovar, dispensar, lançar sem QR (folha de contingência), problemas.
+   Gestão: equipe e PINs, banheiros, QR Codes para imprimir, configurações. */
+const PAPEL = {direcao:'Gestão', supervisao:'Supervisão', equipe:'Equipe'};
+const ST = {
+  REALIZADA:['Feito','ok','check'], PENDENTE:['Pendente','warn','prazos'], ATRASADA:['Atrasado','bad','alerta'],
+  NAO_REALIZADA:['Não feito','bad','x'], DISPENSADA:['Dispensado','','minus'], SEM_ROTINA:['Sem rotina','','minus'],
+};
+const EST = {NO_PRAZO:['No prazo','ok'], ATRASADA:['Atrasada','bad'], EXTRA:['Extra','info'], RETROATIVA:['Sem QR','warn']};
+const VAL = {PENDENTE:['A validar','warn'], VALIDADA:['Validada','ok'], REPROVADA:['Reprovada','bad']};
+const OCO = {VAZAMENTO:'Vazamento', DANO:'Algo quebrado', FALTA_PRODUTO:'Falta produto', ENTUPIMENTO:'Entupimento', OUTRO:'Outro'};
+const GRAV = {BAIXA:['Baixa',''], MEDIA:['Média','warn'], ALTA:['Alta','bad']};
+const DIAS_S = ['','Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const L = {d:null, set:null};
+
+const PIN_K = 'nm-lim-pin';
+function pinTok(){ try{ const j=JSON.parse(lsGet(PIN_K)||'null'); return j && j.exp>Date.now() ? j.token : ''; }catch{ return ''; } }
+function pinSalvar(t){ lsSet(PIN_K, t ? JSON.stringify({token:t, exp:Date.now()+12*3600e3}) : null); }
+/** Chamada à API levando o PIN da equipe; sem PIN válido (428) volta para a escolha do nome. */
+async function apiL(rota, corpo={}){
+  try{ return await api('limpeza/'+rota, {...corpo, pin_token:pinTok()}); }
+  catch(e){ if (e.status===428){ pinSalvar(null); L.set && L.set({colab:null}); } throw e; }
+}
+const nomeDe = id => id ? (L.d.nomes[id] || '—') : '—';
+const ehSup = () => ['direcao','supervisao'].includes(L.d.eu.papel);
+const ehGer = () => L.d.eu.papel==='direcao';
+const procNome = n => L.d.procedimentos[n] || ('Procedimento '+n);
+const ambNome = id => (L.d.ambientes.concat(L.d.todos_ambientes||[]).find(a=>a.id===id)||{nome:id}).nome;
+const stPill = s => { const [t,k,i]=ST[s]||[s,'','minus']; return html`<span class=${'pill sem-ponto '+k}>${I(i,'ic sm')} ${t}</span>`; };
+function qs(){ const p=new URLSearchParams(location.search); return {amb:p.get('amb')||'', k:p.get('k')||''}; }
+function limparQs(){ history.replaceState(null,'',location.pathname); }
+
+/* ---------- PIN: escolher o nome e digitar ---------- */
+function PinGate(){
+  const [quem,setQuem]=useState(null); const [pin,setPin]=useState(''); const [busy,setBusy]=useState(false); const [erro,setErro]=useState('');
+  const colabs=L.d.colaboradores;
+  async function entrar(p=pin){ if(p.length<4) return; setBusy(true); setErro('');
+    try{ const r=await api('limpeza/pin',{colaborador_id:quem.id, pin:p}); pinSalvar(r.token); L.set({colab:r.colab}); }
+    catch(e){ setErro(e.message); setPin(''); }
+    setBusy(false); }
+  const tecla=n=>{ if(busy) return; const p=(pin+n).slice(0,6); setPin(p); setErro(''); };
+  return html`<div class="eq">
+    <${TopoEq}/>
+    ${!quem ? html`<div class="eq-in">
+      <h1 class="eq-t">Quem está usando o celular?</h1>
+      ${colabs.length ? html`<div class="eq-nomes">${colabs.map(c=>html`<button class="eq-nome" onClick=${()=>setQuem(c)}><span class="bola">${primeiroNome(c.nome).charAt(0)}</span>${c.nome}</button>`)}</div>`
+        : html`<${Empty} t="Ninguém cadastrado ainda.">A gestão cadastra a equipe e o PIN de cada pessoa.<//>`}
+    </div>` : html`<div class="eq-in pinbox">
+      <button class="btn ghost" onClick=${()=>{ setQuem(null); setPin(''); setErro(''); }}>${I('left')} Não sou ${primeiroNome(quem.nome)}</button>
+      <h1 class="eq-t">Olá, ${primeiroNome(quem.nome)}! Digite seu PIN</h1>
+      <div class="pin-dots" aria-label=${pin.length+' números digitados'}>${[0,1,2,3,4,5].map(i=>html`<span class=${i<pin.length?'on':''}></span>`)}</div>
+      ${erro?html`<p class="eq-erro" role="alert">${erro}</p>`:null}
+      <div class="pin-pad">${[1,2,3,4,5,6,7,8,9].map(n=>html`<button onClick=${()=>tecla(n)} disabled=${busy}>${n}</button>`)}
+        <button class="fraco" onClick=${()=>setPin(pin.slice(0,-1))} aria-label="Apagar">${I('left')}</button><button onClick=${()=>tecla(0)} disabled=${busy}>0</button>
+        <button class="ok" disabled=${busy||pin.length<4} onClick=${()=>entrar()} aria-label="Entrar">${busy?html`<span class="spin"></span>`:I('check')}</button></div>
+    </div>`}
+  </div>`;
+}
+function TopoEq(){
+  const c=L.d.colab;
+  return html`<header class="eq-topo"><${Logo} h=${34}/><div class="grow"><b>Limpeza</b><span>Colégio Nova Meta</span></div>
+    ${c?html`<button class="eq-troca" onClick=${()=>{ pinSalvar(null); L.set({colab:null}); }}>${I('alunos','ic sm')} ${primeiroNome(c.nome)} · Trocar</button>`
+      :html`<button class="eq-troca" onClick=${sair}>${I('sair','ic sm')} Sair</button>`}
+  </header>`;
+}
+
+/* ---------- registro pelo QR ---------- */
+function Registro({amb, k, voltar}){
+  const [a,setA]=useState(null); const [erro,setErro]=useState('');
+  const [marc,setMarc]=useState([]); const [fotos,setFotos]=useState([]); const [obs,setObs]=useState('');
+  const [busy,setBusy]=useState(false); const [falhou,setFalhou]=useState(''); const [feito,setFeito]=useState(null); const [prob,setProb]=useState(false);
+  const cfg=L.d.config; const fmin=+cfg.fotos_min||1, fmax=+cfg.fotos_max||3;
+  useEffect(()=>{ apiL('ambiente',{id:amb,k}).then(r=>setA(r.ambiente), e=>setErro(e.message)); },[amb,k]);
+  if (erro) return html`<div class="eq-in"><${Empty} t="Não deu para abrir este banheiro.">${erro}<//><button class="btn big" onClick=${voltar}>${I('home')} Voltar ao início</button></div>`;
+  if (!a) return html`<div class="loading"><span class="spin"></span>Abrindo o banheiro…</div>`;
+  const tog=n=>setMarc(marc.includes(n)?marc.filter(x=>x!==n):[...marc,n].sort());
+  const faltaObr=a.obrigatorios.filter(n=>!marc.includes(n));
+  async function enviar(){ setBusy(true); setFalhou('');
+    try{ const r=await apiL('registrar',{ambiente_id:amb, k, procedimentos:marc, fotos, obs}); setFeito(r.execucao); }
+    catch(e){ setFalhou(e.status===0?'Sem conexão. Suas marcações e fotos estão guardadas: toque em Enviar de novo.':e.message); }
+    setBusy(false); }
+  if (feito) return html`<div class="eq-in sucesso">
+    <div class="ok-grande">${I('check')}</div>
+    <h1 class="eq-t">Limpeza registrada!</h1>
+    <p class="eq-sub">${a.nome} · ${fHora(feito.em)} · ${(EST[feito.status]||[feito.status])[0]}</p>
+    ${!feito.cumpriu?html`<p class="banner warn" style="margin:0">${I('alerta')}<span>Faltou algum procedimento obrigatório. A supervisão vai ver.</span></p>`:null}
+    <button class="btn pri big" onClick=${voltar}>${I('home')} Voltar ao início</button>
+  </div>`;
+  const ja=a.execucoes.filter(e=>e.validacao!=='REPROVADA');
+  return html`<div class="eq-in">
+    <div class="amb-topo">
+      <div class="grow"><h1>${a.nome}</h1><p>${a.local||''}${a.local?' · ':''}até ${a.horario_limite}</p></div>${stPill(a.status_dia)}
+    </div>
+    ${ja.length?html`<p class="banner info" style="margin:0">${I('check')}<span>Já limpo hoje às ${fHora(ja[ja.length-1].em)} por ${nomeDe(ja[ja.length-1].colaborador_id||ja[ja.length-1].usuario_id)}. Se registrar de novo, conta como limpeza extra.</span></p>`:null}
+    ${a.refazer&&!ja.length?html`<p class="banner bad" style="margin:0">${I('alerta')}<span>A supervisão pediu para refazer: ${a.execucoes[a.execucoes.length-1].motivo||''}</span></p>`:null}
+    <div class="eq-passo"><span class="n">1</span> O que você fez?</div>
+    <div class="procs">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<button class=${'proc'+(marc.includes(n)?' on':'')} aria-pressed=${marc.includes(n)} onClick=${()=>tog(n)}>
+      <span class="num">${marc.includes(n)?I('check'):n}</span><span class="grow">${procNome(n)}</span>${a.obrigatorios.includes(n)?html`<span class="obr">obrigatório</span>`:null}</button>`)}</div>
+    <button class="btn ghost" onClick=${()=>setMarc(Object.keys(L.d.procedimentos).map(Number))}>${I('checklist')} Marcar todos</button>
+    <div class="eq-passo"><span class="n">2</span> Foto do banheiro limpo</div>
+    <div class="lgpd">${I('camera')}<span><b>Fotografe apenas o ambiente vazio.</b> Nunca fotografe pessoas.</span></div>
+    <${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${fmax} rotulo="Tirar foto"/>
+    <details class="eq-obs"><summary>Quer deixar uma observação?</summary><textarea value=${obs} onInput=${e=>setObs(e.target.value)} placeholder="Ex.: faltou papel toalha no estoque"></textarea></details>
+    ${falhou?html`<p class="eq-erro" role="alert">${falhou}</p>`:null}
+    <div class="eq-enviar">
+      ${faltaObr.length&&marc.length?html`<p class="small">Falta obrigatório: ${faltaObr.join(', ')}</p>`:null}
+      <button class="btn pri big" disabled=${busy||!marc.length||fotos.length<fmin} onClick=${enviar}>${busy?html`<span class="spin"></span> Enviando…`:html`${I('check')} Enviar`}</button>
+      <button class="btn ghost" onClick=${()=>setProb(true)}>${I('alerta')} Reportar problema</button>
+    </div>
+    ${prob?html`<${Ocorrencia} amb=${amb} fechar=${()=>setProb(false)}/>`:null}
+  </div>`;
+}
+
+function Ocorrencia({amb, fechar}){
+  const [f,setF]=useState({ambiente_id:amb||'', tipo:'VAZAMENTO', gravidade:'MEDIA', descricao:''}); const [fotos,setFotos]=useState([]); const [busy,setBusy]=useState(false);
+  async function enviar(){ setBusy(true); try{ await apiL('ocorrencia',{...f, foto:fotos[0]||''}); toast('Problema enviado para a supervisão.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  return html`<${Modal} title="Reportar problema" onClose=${fechar}
+    footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!f.ambiente_id||!f.descricao.trim()} onClick=${enviar}>${busy?'Enviando…':'Enviar'}</button>`}>
+    <div class="stack gap12">
+      ${!amb?html`<${Fld} label="Onde"><select value=${f.ambiente_id} onChange=${e=>setF({...f,ambiente_id:e.target.value})}><option value="">Escolha o banheiro</option>${L.d.ambientes.map(a=>html`<option value=${a.id}>${a.nome}</option>`)}</select><//>`:null}
+      <${Fld} label="O que aconteceu"><div class="seg wrap">${Object.entries(OCO).map(([k,t])=>html`<button type="button" class=${f.tipo===k?'on':''} onClick=${()=>setF({...f,tipo:k})}>${t}</button>`)}</div><//>
+      <${Fld} label="Urgência"><div class="seg">${Object.entries(GRAV).map(([k,[t]])=>html`<button type="button" class=${f.gravidade===k?'on':''} onClick=${()=>setF({...f,gravidade:k})}>${t}</button>`)}</div><//>
+      <${Fld} label="Conte o problema"><textarea value=${f.descricao} onInput=${e=>setF({...f,descricao:e.target.value})} placeholder="Ex.: torneira da pia pingando"></textarea><//>
+      <${Fld} label="Foto (opcional)" hint="Só do problema, sem pessoas."><${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${1} rotulo="Foto"/><//>
+    </div>
+  <//>`;
+}
+
+/* ---------- equipe: início ---------- */
+function EquipeHome({abrirProb}){
+  const amb=L.d.ambientes; const atr=amb.filter(a=>a.status_dia==='ATRASADA'||a.lembrete);
+  return html`<div class="eq-in">
+    <h1 class="eq-t">Banheiros de hoje</h1><p class="eq-sub">${fDataLonga(L.d.hoje)}</p>
+    ${atr.length?html`<p class="banner bad" style="margin:0">${I('alerta')}<span><b>${atr.map(a=>a.nome).join(', ')}</b>: ${atr.some(a=>a.status_dia==='ATRASADA')?'limpeza atrasada':'horário perto do limite'}.</span></p>`:null}
+    <div class="eq-lista">${amb.map(a=>html`<div class=${'eq-amb '+a.status_dia}><div class="grow"><b>${a.nome}</b><span>${a.local||''}${a.local?' · ':''}até ${a.horario_limite}</span></div>${stPill(a.status_dia)}</div>`)}</div>
+    <div class="eq-dica">${I('qr')}<span>Para registrar, abra a <b>câmera</b> do celular e aponte para o <b>QR Code</b> na porta do banheiro.</span></div>
+    <button class="btn big" onClick=${abrirProb}>${I('alerta')} Reportar problema</button>
+  </div>`;
+}
+
+/* ---------- supervisão ---------- */
+function ExecModal({e, fechar, mudou}){
+  const [mot,setMot]=useState(null); const [busy,setBusy]=useState(false);
+  const amb=L.d.ambientes.concat(L.d.todos_ambientes||[]).find(a=>a.id===e.ambiente_id)||{obrigatorios:[]};
+  async function validar(ok){ setBusy(true); try{ const r=await apiL('validar',{id:e.id, ok, motivo:mot||''}); toast(ok?'Validada.':'Reprovada: vira retrabalho.'); mudou&&mudou(r.execucao); fechar(); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  return html`<${Modal} title=${ambNome(e.ambiente_id)+' · '+fData(e.data_ref)} wide onClose=${fechar}
+    footer=${ehSup()?html`${mot===null?html`<button class="btn danger" onClick=${()=>setMot('')}>${I('x')} Reprovar</button>`:null}<span class="grow"></span>${e.validacao!=='VALIDADA'?html`<button class="btn pri" disabled=${busy} onClick=${()=>validar(true)}>${I('check')} Validar</button>`:html`<button class="btn" onClick=${fechar}>Fechar</button>`}`:html`<button class="btn pri" onClick=${fechar}>Fechar</button>`}>
+    <div class="stack gap16">
+      ${mot!==null?html`<div class="confirm"><span class="grow">Por que reprovar? A equipe vai ver.</span><input class="sm" style="max-width:280px" value=${mot} onInput=${ev=>setMot(ev.target.value)} placeholder="Ex.: pia suja na foto" autofocus/><button class="btn sm dangerfill" disabled=${busy||!mot.trim()} onClick=${()=>validar(false)}>Reprovar</button><button class="btn sm" onClick=${()=>setMot(null)}>Cancelar</button></div>`:null}
+      <div class="row gap8 wrap">${Pill(...(EST[e.status]||[e.status]))}${Pill(...(VAL[e.validacao]||[e.validacao]))}${!e.cumpriu?Pill('Faltou obrigatório','bad'):null}
+        <span class="small muted">${nomeDe(e.colaborador_id||e.usuario_id)} · ${fHora(e.em)}${e.origem==='MANUAL'?' (lançado por '+nomeDe(e.usuario_id)+')':''}</span></div>
+      ${e.fotos.length?html`<${Galeria} fotos=${e.fotos.map(id=>({id}))}/>`:html`<p class="small muted">Sem foto.</p>`}
+      <div class="procs-ver">${Object.keys(L.d.procedimentos).map(Number).map(n=>{ const f=e.procedimentos.includes(n); const o=amb.obrigatorios.includes(n);
+        return html`<div class=${f?'on':o?'falta':''}>${I(f?'check':o?'alerta':'minus','ic sm')} ${n}. ${procNome(n)}${o&&!f?' (obrigatório)':''}</div>`; })}</div>
+      ${e.obs?html`<div><div class="lbl">Observação</div><p style="white-space:pre-wrap;margin-top:4px">${e.obs}</p></div>`:null}
+      ${e.motivo?html`<p class="banner bad" style="margin:0">${I('alerta')}<span><b>Reprovada:</b> ${e.motivo} · ${nomeDe(e.validado_por)}</span></p>`:null}
+    </div>
+  <//>`;
+}
+
+function Dispensar({alvo, data, fechar, pronto}){
+  const [m,setM]=useState(''); const [busy,setBusy]=useState(false);
+  async function ok(){ setBusy(true); try{ pronto(await apiL('dispensar',{data, ambiente_id:alvo.id, motivo:m})); toast('Dispensado.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  return html`<${Modal} title=${'Dispensar '+(alvo.id==='TODOS'?'todos os banheiros':alvo.nome)} onClose=${fechar}
+    footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!m.trim()} onClick=${ok}>Dispensar</button>`}>
+    <p class="small ink2" style="margin-bottom:10px">${fDataLonga(data)}: não conta como atraso nem como não feito.</p>
+    <${Fld} label="Motivo"><input autofocus value=${m} onInput=${e=>setM(e.target.value)} placeholder=${alvo.id==='TODOS'?'Ex.: feriado, recesso':'Ex.: banheiro interditado para obra'}/><//>
+  <//>`;
+}
+
+function Retroativo({amb, data, fechar, pronto}){
+  const [f,setF]=useState({ambiente_id:amb||'', data, colaborador_id:'', motivo:''}); const [marc,setMarc]=useState([]); const [fotos,setFotos]=useState([]); const [busy,setBusy]=useState(false);
+  async function ok(){ setBusy(true); try{ pronto(await apiL('retroativo',{...f, procedimentos:marc, fotos})); toast('Lançado.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  return html`<${Modal} title="Lançar limpeza sem QR" onClose=${fechar}
+    footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!f.ambiente_id||!marc.length||!f.motivo.trim()} onClick=${ok}>Lançar</button>`}>
+    <div class="stack gap12">
+      <p class="small ink2">Para a folha de papel (sem internet) ou esquecimento. Fica marcado como "Sem QR" e auditado.</p>
+      <div class="frow">
+        <${Fld} label="Banheiro"><select value=${f.ambiente_id} onChange=${e=>setF({...f,ambiente_id:e.target.value})}><option value="">Escolha</option>${L.d.ambientes.map(a=>html`<option value=${a.id}>${a.nome}</option>`)}</select><//>
+        <${Fld} label="Dia"><input type="date" max=${L.d.hoje} value=${f.data} onInput=${e=>setF({...f,data:e.target.value})}/><//>
+      </div>
+      <${Fld} label="Quem fez"><select value=${f.colaborador_id} onChange=${e=>setF({...f,colaborador_id:e.target.value})}><option value="">Não sei / outra pessoa</option>${L.d.colaboradores.map(c=>html`<option value=${c.id}>${c.nome}</option>`)}</select><//>
+      <${Fld} label="Procedimentos feitos"><div class="chks">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<label class="chk"><input type="checkbox" checked=${marc.includes(n)} onChange=${()=>setMarc(marc.includes(n)?marc.filter(x=>x!==n):[...marc,n])}/> ${n}. ${procNome(n)}</label>`)}</div><//>
+      <${Fld} label="Motivo"><input value=${f.motivo} onInput=${e=>setF({...f,motivo:e.target.value})} placeholder="Ex.: sem internet, veio da folha de papel"/><//>
+      <${Fld} label="Foto (opcional)"><${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${3} rotulo="Foto"/><//>
+    </div>
+  <//>`;
+}
+
+function Quadro(){
+  const [data,setData]=useState(L.d.hoje); const [q,setQ]=useState(null); const [ver,setVer]=useState(null);
+  const [disp,setDisp]=useState(null); const [retro,setRetro]=useState(null);
+  const carregar=()=>apiL('dia',{data}).then(r=>setQ(r.ambientes), e=>toast(e.message,'erro'));
+  useEffect(()=>{ setQ(null); carregar();
+    apiL('carregar').then(x=>L.set({para_validar:x.para_validar, ocorrencias_abertas:x.ocorrencias_abertas})).catch(()=>{});
+    if (data!==L.d.hoje) return; const t=setInterval(carregar, 60000); return ()=>clearInterval(t); },[data]);
+  const pronto=r=>{ if (r.data===data) setQ(r.ambientes); };
+  const n=s=>(q||[]).filter(a=>a.status_dia===s).length;
+  const rot=(q||[]).filter(a=>!['DISPENSADA','SEM_ROTINA'].includes(a.status_dia)).length;
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('limpeza')}</span><div><h1>Banheiros ${data===L.d.hoje?'hoje':'em '+fData(data)}</h1><p class="sub">${fDataLonga(data)}</p></div>
+      <div class="acts"><button class="btn" aria-label="Dia anterior" onClick=${()=>setData(addDias(data,-1))}>${I('left')}</button>
+        <input type="date" class="inline-input" value=${data} onInput=${e=>e.target.value&&setData(e.target.value)}/>
+        <button class="btn" aria-label="Próximo dia" onClick=${()=>setData(addDias(data,1))}>${I('right')}</button></div></div>
+    ${!q?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:html`
+    <div class="kpis" style="margin-bottom:18px"><${Kpi} hero l="Feitos" v=${n('REALIZADA')+' de '+rot}/><${Kpi} l="Pendentes" v=${n('PENDENTE')}/><${Kpi} l="Atrasados / não feitos" v=${n('ATRASADA')+n('NAO_REALIZADA')} cls=${n('ATRASADA')+n('NAO_REALIZADA')?'bad':''}/><${Kpi} l="Para validar" v=${L.d.para_validar||0}/></div>
+    <div class="row gap8 wrap" style="margin-bottom:12px"><button class="btn sm" onClick=${()=>setRetro({amb:''})}>${I('plus','ic sm')} Lançar sem QR</button><button class="btn sm" onClick=${()=>setDisp({id:'TODOS'})}>${I('minus','ic sm')} Dispensar o dia todo</button></div>
+    <div class="amb-grid">${q.map(a=>{ const ult=a.execucoes[a.execucoes.length-1]; return html`<div class=${'amb-card '+a.status_dia}>
+      <div class="row gap8"><div class="grow"><b>${a.nome}</b><span class="sub">${a.local||'—'} · até ${a.horario_limite}</span></div>${stPill(a.status_dia)}</div>
+      ${ult&&ult.fotos[0]?html`<button class="amb-foto" onClick=${()=>setVer(ult)}><img loading="lazy" src=${fotoUrl(ult.fotos[0])} alt=${'Foto de '+a.nome}/></button>`:null}
+      ${a.execucoes.map(e=>html`<button class="amb-exec" onClick=${()=>setVer(e)}><span>${fHora(e.em)} · ${primeiroNome(nomeDe(e.colaborador_id||e.usuario_id))}</span><span class="procs-n">${e.procedimentos.join(' ')}</span>${Pill(...(VAL[e.validacao]))}</button>`)}
+      ${a.dispensa?html`<p class="small muted">Motivo: ${a.dispensa}</p>`:null}
+      <div class="row gap8 wrap" style="margin-top:auto">
+        ${a.status_dia==='DISPENSADA'?html`<button class="btn sm" onClick=${async()=>{ try{ pronto(await apiL('desfazer_dispensa',{data, ambiente_id:a.id})); }catch(e){ toast(e.message,'erro'); } }}>Desfazer dispensa</button>`
+          :a.status_dia!=='REALIZADA'?html`<button class="btn sm" onClick=${()=>setRetro({amb:a.id})}>Lançar sem QR</button><button class="btn sm ghost" onClick=${()=>setDisp(a)}>Dispensar</button>`:null}
+      </div>
+    </div>`; })}</div>`}
+    ${ver?html`<${ExecModal} e=${ver} fechar=${()=>setVer(null)} mudou=${()=>{ carregar(); }}/>`:null}
+    ${disp?html`<${Dispensar} alvo=${disp} data=${data} fechar=${()=>setDisp(null)} pronto=${pronto}/>`:null}
+    ${retro?html`<${Retroativo} amb=${retro.amb} data=${data} fechar=${()=>setRetro(null)} pronto=${pronto}/>`:null}
+  </div>`;
+}
+
+function Validar(){
+  const [l,setL]=useState(null); const [ver,setVer]=useState(null);
+  const carregar=()=>apiL('execucoes',{validacao:'PENDENTE'}).then(r=>{ setL(r.execucoes); L.set({para_validar:r.execucoes.length}); }, e=>toast(e.message,'erro'));
+  useEffect(()=>{ carregar(); },[]);
+  async function rapido(e){ try{ await apiL('validar',{id:e.id, ok:true}); toast('Validada.'); carregar(); }catch(er){ toast(er.message,'erro'); } }
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('checklist')}</span><div><h1>Validar limpezas</h1><p class="sub">Confira as fotos. Reprovar pede o motivo e vira retrabalho.</p></div></div>
+    ${!l?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:!l.length?html`<${Empty} t="Nada para validar.">Tudo conferido.<//>`:html`
+    <div class="val-grid">${l.map(e=>html`<div class="card val">
+      ${e.fotos[0]?html`<button class="amb-foto" onClick=${()=>setVer(e)}><img loading="lazy" src=${fotoUrl(e.fotos[0])} alt="Foto"/></button>`:null}
+      <div class="pad stack gap8"><div class="row gap8"><b class="grow">${ambNome(e.ambiente_id)}</b>${Pill(...(EST[e.status]||[e.status]))}</div>
+        <span class="small muted">${fData(e.data_ref)} ${fHora(e.em)} · ${nomeDe(e.colaborador_id||e.usuario_id)}</span>
+        <span class="small">Feito: ${e.procedimentos.join(', ')}${!e.cumpriu?html` · <b style="color:var(--bad)">faltou obrigatório</b>`:''}</span>
+        <div class="row gap8"><button class="btn sm" onClick=${()=>setVer(e)}>${I('eye','ic sm')} Ver</button><button class="btn sm pri right" onClick=${()=>rapido(e)}>${I('check','ic sm')} Validar</button></div></div>
+    </div>`)}</div>`}
+    ${ver?html`<${ExecModal} e=${ver} fechar=${()=>setVer(null)} mudou=${carregar}/>`:null}
+  </div>`;
+}
+
+function Historico(){
+  const [de,setDe]=useState(addDias(L.d.hoje,-6)); const [ate,setAte]=useState(L.d.hoje); const [amb,setAmb]=useState('');
+  const [l,setL]=useState(null); const [ver,setVer]=useState(null);
+  const carregar=()=>apiL('execucoes',{de, ate, ambiente_id:amb}).then(r=>setL(r.execucoes), e=>toast(e.message,'erro'));
+  useEffect(()=>{ setL(null); carregar(); },[de,ate,amb]);
+  const noPrazo=(l||[]).filter(e=>e.status==='NO_PRAZO').length;
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('historico')}</span><div><h1>Histórico</h1><p class="sub">Registros por período e banheiro.</p></div></div>
+    <div class="bar-filtros"><input type="date" class="inline-input" value=${de} onInput=${e=>e.target.value&&setDe(e.target.value)} aria-label="De"/><span class="small muted">até</span><input type="date" class="inline-input" value=${ate} onInput=${e=>e.target.value&&setAte(e.target.value)} aria-label="Até"/>
+      <select class="inline-input" value=${amb} onChange=${e=>setAmb(e.target.value)} aria-label="Banheiro"><option value="">Todos os banheiros</option>${(L.d.todos_ambientes||L.d.ambientes).map(a=>html`<option value=${a.id}>${a.nome}</option>`)}</select></div>
+    ${!l?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:!l.length?html`<${Empty} t="Nenhum registro no período."/>`:html`
+    <div class="kpis" style="margin-bottom:14px"><${Kpi} l="Registros" v=${l.length}/><${Kpi} l="No prazo" v=${Math.round(100*noPrazo/l.length)+'%'}/><${Kpi} l="Reprovadas" v=${l.filter(e=>e.validacao==='REPROVADA').length}/></div>
+    <div class="tblwrap"><table class="tbl cards"><thead><tr><th>Quando</th><th>Banheiro</th><th>Quem</th><th>Procedimentos</th><th>Situação</th><th>Validação</th><th></th></tr></thead><tbody>
+      ${l.map(e=>html`<tr><td class="c-tit"><b>${fData(e.data_ref)}</b> ${fHora(e.em)}</td><td data-l="Banheiro">${ambNome(e.ambiente_id)}</td><td data-l="Quem">${nomeDe(e.colaborador_id||e.usuario_id)}</td>
+        <td data-l="Procedimentos">${e.procedimentos.join(' ')}${!e.cumpriu?' ⚠':''}</td><td data-l="Situação">${Pill(...(EST[e.status]||[e.status]))}</td><td data-l="Validação">${Pill(...(VAL[e.validacao]||[e.validacao]))}</td>
+        <td class="acts"><button class="btn sm" onClick=${()=>setVer(e)}>${I('eye','ic sm')} Ver</button></td></tr>`)}
+    </tbody></table></div>`}
+    ${ver?html`<${ExecModal} e=${ver} fechar=${()=>setVer(null)} mudou=${carregar}/>`:null}
+  </div>`;
+}
+
+function Problemas(){
+  const [l,setL]=useState(null); const [nova,setNova]=useState(false);
+  const carregar=()=>apiL('ocorrencias').then(r=>{ setL(r.ocorrencias); L.set({ocorrencias_abertas:r.ocorrencias.filter(o=>o.status==='ABERTA').length}); }, e=>toast(e.message,'erro'));
+  useEffect(()=>{ carregar(); },[]);
+  async function resolver(o){ try{ const r=await apiL('ocorrencia_resolver',{id:o.id}); setL(r.ocorrencias); L.set({ocorrencias_abertas:r.ocorrencias.filter(x=>x.status==='ABERTA').length}); toast('Marcado como resolvido.'); }catch(e){ toast(e.message,'erro'); } }
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('alerta')}</span><div><h1>Problemas nos banheiros</h1><p class="sub">O que a equipe reportou: vazamento, algo quebrado, falta de produto.</p></div>
+      <div class="acts"><button class="btn pri" onClick=${()=>setNova(true)}>${I('plus')} Reportar</button></div></div>
+    ${!l?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:!l.length?html`<${Empty} t="Nenhum problema reportado."/>`:html`
+    <div class="lst">${l.map(o=>html`<div class=${'lin oco '+(o.status==='ABERTA'?'aberta':'')}>
+      ${o.fotos[0]?html`<${Galeria} fotos=${[{id:o.fotos[0]}]}/>`:null}
+      <div class="grow"><b>${OCO[o.tipo]} · ${ambNome(o.ambiente_id)}</b><div class="sub">${o.descricao}</div><div class="sub">${nomeDe(o.colaborador_id||o.usuario_id)} · ${fData(o.em)} ${fHora(o.em)}${o.status==='RESOLVIDA'?' · resolvido por '+nomeDe(o.resolvido_por):''}</div></div>
+      ${Pill(...GRAV[o.gravidade])}${o.status==='ABERTA'?html`<button class="btn sm" onClick=${()=>resolver(o)}>${I('check','ic sm')} Resolvido</button>`:Pill('Resolvido','ok')}
+    </div>`)}</div>`}
+    ${nova?html`<${Ocorrencia} fechar=${()=>{ setNova(false); carregar(); }}/>`:null}
+  </div>`;
+}
+
+/* ---------- gestão ---------- */
+function Equipe(){
+  const [ed,setEd]=useState(null);
+  const l=L.d.colaboradores;
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('chave')}</span><div><h1>Equipe e PINs</h1><p class="sub">Quem usa o celular da limpeza. Cada pessoa entra com o próprio PIN (4 a 6 números).</p></div>
+      <div class="acts"><button class="btn pri" onClick=${()=>setEd({})}>${I('plus')} Nova pessoa</button></div></div>
+    <p class="banner info" style="margin:0 0 14px">${I('alerta')}<span>O celular da limpeza entra no Portal com uma conta própria (papel <b>Equipe</b> na Limpeza, criada em Usuários do Portal). As pessoas abaixo não precisam de e-mail.</span></p>
+    ${l.length?html`<div class="lst">${l.map(c=>html`<div class="lin" style=${c.ativo?'':'opacity:.55'}><span class="bola-p">${primeiroNome(c.nome).charAt(0)}</span><div class="grow"><b>${c.nome}</b><div class="sub">${c.tem_pin?'PIN definido':'Sem PIN'}${c.bloqueado?' · bloqueado por tentativas':''}${c.ativo?'':' · fora da equipe'}</div></div>
+      <button class="btn sm" onClick=${()=>setEd(c)}>${I('edit','ic sm')} Editar</button></div>`)}</div>`:html`<${Empty} t="Ninguém cadastrado.">Cadastre a equipe da limpeza e defina um PIN para cada pessoa.<//>`}
+    ${ed?html`<${FormColab} c=${ed.id?ed:null} fechar=${()=>setEd(null)}/>`:null}
+  </div>`;
+}
+function FormColab({c, fechar}){
+  const [f,setF]=useState({id:c?.id||'', nome:c?.nome||'', pin:'', ativo:c?c.ativo:true}); const [busy,setBusy]=useState(false);
+  async function ok(e){ e.preventDefault(); setBusy(true); try{ const r=await apiL('colab_salvar',{colab:f}); L.set(r); toast('Salvo.'); fechar(); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  return html`<${Modal} title=${c?'Editar pessoa':'Nova pessoa da equipe'} onClose=${fechar}
+    footer=${html`<button class="btn" type="button" onClick=${fechar}>Cancelar</button><button class="btn pri" form="f-col" disabled=${busy}>Salvar</button>`}>
+    <form id="f-col" class="stack gap12" onSubmit=${ok}>
+      <${Fld} label="Nome"><input required value=${f.nome} onInput=${e=>setF({...f,nome:e.target.value})}/><//>
+      <${Fld} label=${c?'Novo PIN (deixe em branco para manter)':'PIN'} hint="4 a 6 números. Combine com a pessoa e não anote no celular."><input inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required=${!c} value=${f.pin} onInput=${e=>setF({...f,pin:e.target.value.replace(/\D/g,'')})} autocomplete="off"/><//>
+      ${c?html`<label class="chk"><input type="checkbox" checked=${f.ativo} onChange=${e=>setF({...f,ativo:e.target.checked})}/> Faz parte da equipe</label>`:null}
+    </form>
+  <//>`;
+}
+
+function Ambientes(){
+  const [ed,setEd]=useState(null); const [qr,setQr]=useState(null);
+  async function abrirQr(){ try{ await carregarQrLib(); setQr((await apiL('qr')).qrs); }catch(e){ toast(e.message,'erro'); } }
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('qr')}</span><div><h1>Banheiros e QR Codes</h1><p class="sub">Nome, local, horário limite e procedimentos obrigatórios de cada banheiro.</p></div>
+      <div class="acts"><button class="btn" onClick=${()=>setEd({})}>${I('plus')} Novo</button><button class="btn pri" onClick=${abrirQr}>${I('impressora')} Imprimir QR Codes</button></div></div>
+    <div class="lst">${(L.d.todos_ambientes||[]).map(a=>html`<div class="lin" style=${a.ativo?'':'opacity:.55'}><span class="bola-p">${I('banheiro','ic sm')}</span>
+      <div class="grow"><b>${a.nome}</b><div class="sub">${a.id} · ${a.local||'—'} · até ${a.horario_limite}${a.limite_proprio?'':' (padrão)'} · obrigatórios ${a.obrigatorios.join(', ')}${a.obrig_proprio?'':' (padrão)'}${a.ativo?'':' · desativado'}</div></div>
+      <button class="btn sm" onClick=${()=>setEd(a)}>${I('edit','ic sm')} Editar</button></div>`)}</div>
+    ${ed?html`<${FormAmb} a=${ed.id?ed:null} fechar=${()=>setEd(null)}/>`:null}
+    ${qr?html`<${QrImprimir} qrs=${qr} setQrs=${setQr} fechar=${()=>setQr(null)}/>`:null}
+  </div>`;
+}
+function FormAmb({a, fechar}){
+  const [f,setF]=useState({id:a?.id||'', nome:a?.nome||'', local:a?.local||'', horario_limite:a?.limite_proprio?a.horario_limite:'', obrigatorios:a?.obrig_proprio?a.obrigatorios:null, ativo:a?a.ativo:true}); const [busy,setBusy]=useState(false);
+  const padrao=(L.d.config.obrigatorios||'').split(',').map(Number);
+  const obr=f.obrigatorios||padrao;
+  async function ok(e){ e.preventDefault(); setBusy(true); try{ const r=await apiL('ambiente_salvar',{ambiente:{...f, obrigatorios:f.obrigatorios?f.obrigatorios:''}}); L.set(r); toast('Salvo.'); fechar(); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  return html`<${Modal} title=${a?'Editar '+a.nome:'Novo ambiente'} onClose=${fechar}
+    footer=${html`<button class="btn" type="button" onClick=${fechar}>Cancelar</button><button class="btn pri" form="f-amb" disabled=${busy}>Salvar</button>`}>
+    <form id="f-amb" class="stack gap12" onSubmit=${ok}>
+      <div class="frow"><${Fld} label="Nome"><input required value=${f.nome} onInput=${e=>setF({...f,nome:e.target.value})} placeholder="Ex.: Banheiro Feminino Térreo"/><//>
+        ${!a?html`<${Fld} label="Código" hint="Opcional. Ex.: BAN07"><input value=${f.id} onInput=${e=>setF({...f,id:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')})}/><//>`:null}</div>
+      <div class="frow"><${Fld} label="Onde fica"><input value=${f.local} onInput=${e=>setF({...f,local:e.target.value})} placeholder="Ex.: térreo, perto da cantina"/><//>
+        <${Fld} label="Horário limite" hint=${'Em branco: padrão '+L.d.config.horario_limite}><input type="time" value=${f.horario_limite} onInput=${e=>setF({...f,horario_limite:e.target.value})}/><//></div>
+      <${Fld} label="Procedimentos obrigatórios" hint=${f.obrigatorios?'':'Usando o padrão das configurações.'}><div class="chks">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<label class="chk"><input type="checkbox" checked=${obr.includes(n)} onChange=${()=>setF({...f, obrigatorios: obr.includes(n)?obr.filter(x=>x!==n):[...obr,n].sort()})}/> ${n}. ${procNome(n)}</label>`)}</div><//>
+      ${a?html`<label class="chk"><input type="checkbox" checked=${f.ativo} onChange=${e=>setF({...f,ativo:e.target.checked})}/> Em uso (aparece no quadro do dia)</label>`:null}
+    </form>
+  <//>`;
+}
+
+/* QR: biblioteca qrcode-generator só nesta tela (desenho do QR é feito no navegador). */
+function carregarQrLib(){
+  if (window.qrcode) return Promise.resolve();
+  return new Promise((ok,falha)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    s.onload=()=>window.qrcode?ok():falha(new Error('Não deu para carregar o gerador de QR.')); s.onerror=()=>falha(new Error('Sem conexão para gerar o QR.')); document.head.appendChild(s); });
+}
+function svgQr(url){ const q=window.qrcode(0,'M'); q.addData(url); q.make(); return q.createSvgTag({cellSize:8, margin:2, scalable:true}); }
+function QrImprimir({qrs, setQrs, fechar}){
+  const [so,setSo]=useState('');
+  const lista=qrs.filter(q=>q.ativo && (!so || q.id===so));
+  async function novo(q){ if(!confirm('Gerar QR novo para '+q.nome+'? O QR impresso hoje deixa de funcionar.')) return; try{ setQrs((await apiL('qr_regenerar',{id:q.id})).qrs); toast('QR novo gerado. Imprima e troque na porta.'); }catch(e){ toast(e.message,'erro'); } }
+  return html`<div class="qr-tela">
+    <div class="qr-barra"><b class="grow">QR Codes (A5, um por página)</b>
+      <select class="inline-input" value=${so} onChange=${e=>setSo(e.target.value)}><option value="">Todos</option>${qrs.filter(q=>q.ativo).map(q=>html`<option value=${q.id}>${q.nome}</option>`)}</select>
+      ${so?html`<button class="btn" onClick=${()=>novo(qrs.find(q=>q.id===so))}>Gerar QR novo</button>`:null}
+      <button class="btn pri" onClick=${()=>window.print()}>${I('impressora')} Imprimir</button><button class="btn" onClick=${fechar}>${I('x')} Fechar</button></div>
+    <div class="qr-folhas">${lista.map(q=>html`<section class="qr-folha">
+      <div class="qr-cab"><${Logo} h=${56}/><div><b>Colégio Nova Meta</b><span>Rotina de higienização</span></div></div>
+      <h2>${q.nome}</h2><p class="qr-local">${q.local||''}</p>
+      <div class="qr-img" dangerouslySetInnerHTML=${{__html:svgQr(q.url)}}></div>
+      <ol class="qr-passos"><li>Aponte a <b>câmera do celular da escola</b> para o código.</li><li>Marque o que fez.</li><li>Tire a foto do banheiro <b>vazio</b> e envie.</li></ol>
+      <p class="qr-cod">${q.id}</p>
+    </section>`)}</div>
+  </div>`;
+}
+
+function Config(){
+  const c=L.d.config;
+  const [f,setF]=useState({horario_limite:c.horario_limite, fechamento:c.fechamento, tolerancia_min:c.tolerancia_min, obrigatorios:(c.obrigatorios||'').split(',').map(Number), dias_operacao:(c.dias_operacao||'').split(',').map(Number), fotos_min:c.fotos_min, fotos_max:c.fotos_max});
+  const [busy,setBusy]=useState(false);
+  const tg=(k,n)=>setF({...f,[k]: f[k].includes(n)?f[k].filter(x=>x!==n):[...f[k],n].sort()});
+  async function ok(e){ e.preventDefault(); setBusy(true); try{ await apiL('config_salvar',{config:f}); const d=await apiL('carregar'); L.set(d); toast('Configurações salvas.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('config')}</span><div><h1>Configurações</h1><p class="sub">Valem para todos os banheiros (cada um pode ter horário e obrigatórios próprios).</p></div></div>
+    <form class="card pad stack gap16" style="max-width:720px" onSubmit=${ok}>
+      <div class="frow"><${Fld} label="Horário limite" hint="Até quando a limpeza do dia deve estar feita."><input type="time" required value=${f.horario_limite} onInput=${e=>setF({...f,horario_limite:e.target.value})}/><//>
+        <${Fld} label="Tolerância (min)"><input type="number" min="0" max="240" value=${f.tolerancia_min} onInput=${e=>setF({...f,tolerancia_min:e.target.value})}/><//>
+        <${Fld} label="Fim do dia" hint="Depois disso, pendente vira não feito."><input type="time" required value=${f.fechamento} onInput=${e=>setF({...f,fechamento:e.target.value})}/><//></div>
+      <${Fld} label="Dias com rotina"><div class="seg wrap">${[1,2,3,4,5,6,7].map(n=>html`<button type="button" class=${f.dias_operacao.includes(n)?'on':''} onClick=${()=>tg('dias_operacao',n)}>${DIAS_S[n]}</button>`)}</div><//>
+      <${Fld} label="Procedimentos obrigatórios (padrão)"><div class="chks">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<label class="chk"><input type="checkbox" checked=${f.obrigatorios.includes(n)} onChange=${()=>tg('obrigatorios',n)}/> ${n}. ${procNome(n)}</label>`)}</div><//>
+      <div class="frow"><${Fld} label="Fotos: mínimo"><input type="number" min="1" max="3" value=${f.fotos_min} onInput=${e=>setF({...f,fotos_min:e.target.value})}/><//><${Fld} label="Fotos: máximo"><input type="number" min="1" max="6" value=${f.fotos_max} onInput=${e=>setF({...f,fotos_max:e.target.value})}/><//></div>
+      <div class="row"><button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Salvar'}</button></div>
+    </form>
+  </div>`;
+}
+
+/* ---------- app ---------- */
+function App(){
+  const [st,setSt]=useState({ok:false, d:null, erro:null});
+  const [view,setView]=useState(lsGet('nm-lim-view')||'quadro');
+  const [alvo,setAlvo]=useState(qs()); const [prob,setProb]=useState(false);
+  L.d=st.d; L.set=x=>setSt(s=>({...s, d:{...s.d, ...x}}));
+  useEffect(()=>{ apiL('carregar').then(d=>setSt({ok:true, d, erro:null}), e=>{ if(e.status!==401) setSt({ok:true, d:null, erro:e}); }); },[]);
+  if (!st.ok) return html`<${Carregando} t="Carregando a limpeza…"/>`;
+  if (st.erro) return html`<${SemAcesso} sistema="Limpeza" msg=${st.erro.message}/>`;
+  const d=st.d;
+  const voltar=()=>{ limparQs(); setAlvo({amb:'',k:''}); apiL('carregar').then(x=>L.set(x)).catch(()=>{}); };
+  if (d.eu.papel==='equipe'){
+    if (!d.colab) return html`<${PinGate}/>`;
+    return html`<div class="eq"><${TopoEq}/>
+      ${alvo.amb?html`<${Registro} amb=${alvo.amb} k=${alvo.k} voltar=${voltar}/>`:html`<${EquipeHome} abrirProb=${()=>setProb(true)}/>`}
+      ${prob?html`<${Ocorrencia} fechar=${()=>setProb(false)}/>`:null}<${Toasts}/></div>`;
+  }
+  const nav=[{items:[
+    {id:'quadro', label:'Hoje', icon:'limpeza'},
+    {id:'validar', label:'Validar', icon:'checklist', bdg:d.para_validar||null, bk:'warn'},
+    {id:'historico', label:'Histórico', icon:'historico'},
+    {id:'problemas', label:'Problemas', icon:'alerta', bdg:d.ocorrencias_abertas||null, bk:'warn'},
+  ]}, ...(ehGer()?[{t:'Gestão', items:[
+    {id:'equipe', label:'Equipe e PINs', icon:'chave'},
+    {id:'ambientes', label:'Banheiros e QR', icon:'qr'},
+    {id:'config', label:'Configurações', icon:'config'},
+  ]}]:[])];
+  const ir=v=>{ if (alvo.amb) voltar(); setView(v); lsSet('nm-lim-view',v); };
+  const V={quadro:Quadro, validar:Validar, historico:Historico, problemas:Problemas, ...(ehGer()?{equipe:Equipe, ambientes:Ambientes, config:Config}:{})}[view]||Quadro;
+  return html`<${Shell} sistema="Limpeza" nav=${nav} atual=${alvo.amb?'':view} ir=${ir} quem=${d.eu.nome} papel=${PAPEL[d.eu.papel]}>
+    ${alvo.amb?html`<${Registro} amb=${alvo.amb} k=${alvo.k} voltar=${voltar}/>`:html`<${V} key=${view}/>`}
+  <//>`;
+}
+render(html`<${App}/>`, document.getElementById('app'));
+
+}
+</script>
+</body></html>

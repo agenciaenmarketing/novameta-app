@@ -2,6 +2,7 @@
 
     python3 comum/montar.py manutencao
     python3 comum/montar.py cozinha
+    python3 comum/montar.py limpeza
     python3 comum/montar.py portal      (vai para o index.html da raiz)
 
 Visual: tokens e componentes de uniforme/src/part1-style.html (fonte do design system) + comum/extra.css.
@@ -14,6 +15,7 @@ SISTEMAS = {
     'portal': {'titulo': 'Portal', 'carregando': 'Carregando…', 'saida': 'index.html'},
     'manutencao': {'titulo': 'Manutenção', 'carregando': 'Carregando o quadro…'},
     'cozinha': {'titulo': 'Cozinha', 'carregando': 'Carregando o estoque…'},
+    'limpeza': {'titulo': 'Limpeza', 'carregando': 'Carregando a limpeza…'},
 }
 
 def ler(*p):

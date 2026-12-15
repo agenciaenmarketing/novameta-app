@@ -21,3 +21,4 @@ sleep 1
 NM_URL="http://127.0.0.1:$PORTA_HTTP" NM_SEED="$TMP/seed.json" NM_EMAILS="$TMP/emails.log" php "$API/testes/api_test.php" || { echo "--- log do servidor"; tail -30 "$TMP/server.log"; exit 1; }
 NM_URL="http://127.0.0.1:$PORTA_HTTP" php "$API/testes/uniforme_test.php" || { echo "--- log do servidor"; tail -30 "$TMP/server.log"; exit 1; }
 NM_URL="http://127.0.0.1:$PORTA_HTTP" php "$API/testes/bus_novas_test.php" || { echo "--- log do servidor"; tail -30 "$TMP/server.log"; exit 1; }
+NM_URL="http://127.0.0.1:$PORTA_HTTP" php "$API/testes/limpeza_test.php" || { echo "--- log do servidor"; tail -30 "$TMP/server.log"; exit 1; }

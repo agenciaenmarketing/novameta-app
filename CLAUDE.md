@@ -16,7 +16,8 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 | `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios e Uniforme; ver `api/README.md` |
 | `manutencao/` | Manutenção: quadro (kanban) da zeladoria, prioridades, prazos, falta de material, aprovação, serviços do dia | `/api/manutencao`; fonte em `manutencao/src/`, montado por `comum/montar.py` |
 | `cozinha/` | Cozinha: estoque com lotes e validade, entradas, saídas, perdas, contagem, alertas, lista de compras | `/api/cozinha`; fonte em `cozinha/src/`, montado por `comum/montar.py` |
-| `limpeza-manutencao/` | Higienização, checklist por QR Code, estoque de limpeza e compras | Fase 0 (fundação) em Google Apps Script + Sheets; migrar para API PHP + MySQL |
+| `limpeza/` | Nova Meta Limpeza: QR por banheiro, PIN da equipe, checklist dos 8 procedimentos com foto, pendências do dia, validação da supervisão | `/api/limpeza` (fase 1); fonte em `limpeza/src/`, montado por `comum/montar.py`. Próximas fases: estoque/FEFO, compras, e-mails, relatórios, folha de contingência |
+| `limpeza-manutencao/` | Fase 0 antiga (Apps Script + Sheets) | só referência de regras |
 | `cantina/` | Cantina | planejado |
 | `cursos/` | Cursos extras | planejado |
 
@@ -38,7 +39,7 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 
 - PHP 8.3 sem framework, PDO MySQL. Entrada única `api/index.php`; `.htaccess` bloqueia as pastas internas.
 - Config fora do repositório: `domains/novameta.app/config/novameta.php` no servidor (banco, `admin_email`, e-mail remetente, token da API de e-mail Hostinger da caixa nao-responda@, chave da IA). Em dev: `api/config.local.php` (ignorado pelo git).
-- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios, `uni_` = Uniforme, `man_` = Manutenção, `coz_` = Cozinha). O primeiro cadastro vira Direção em todas as BUs de `cfg('bus')` (padrão: todas de `PAPEIS_BU`) e administrador do Portal.
+- Esquema em `api/sql/NNN_*.sql`, aplicado sozinho uma vez cada (tabela `schema_migracoes`). Comum: `usuarios`, `usuario_papeis (usuario_id, bu, papel)`, `sessoes`, `tokens_acesso`, `turmas`, `alunos`, `professor_turmas`, `auditoria`. Tabelas de BU com prefixo (`pas_` = Passeios, `uni_` = Uniforme, `man_` = Manutenção, `coz_` = Cozinha, `lim_` = Limpeza; fotos em `arquivos`, servidas por `/api/arquivo`). O primeiro cadastro vira Direção em todas as BUs de `cfg('bus')` (padrão: todas de `PAPEIS_BU`) e administrador do Portal.
 - Login único: cookie `nm_sessao` (HttpOnly, 30 dias). Primeiro cadastro só com o `admin_email` (vira Direção em todas as BUs); os demais entram por convite. Pedidos que alteram dados exigem o cabeçalho `X-Requested-With: novameta`.
 - Testes: `api/testes/rodar.sh` (MySQL/MariaDB local).
 
@@ -48,7 +49,7 @@ Histórico e decisões de cada BU: `docs/historico/<bu>.md`.
 - Fontes: Fraunces (títulos e números) e Poppins (texto).
 - Escudo: `uniforme/assets/logo-cor.svg` (fundo claro) e `logo-neg.svg` (fundo escuro).
 - Tokens completos: `uniforme/src/part1-style.html`. Novas BUs reutilizam esses tokens.
-- Nomes: marca "Nova Meta <Sistema>" (Nova Meta Eventos, Nova Meta Uniformes, Nova Meta Manutenção, Nova Meta Cozinha; o Portal é "Portal Nova Meta"); nos cartões do Portal só o nome curto. Título da aba: "<Área> · Nova Meta".
+- Nomes: marca "Nova Meta <Sistema>" (Nova Meta Eventos, Nova Meta Uniformes, Nova Meta Manutenção, Nova Meta Cozinha, Nova Meta Limpeza; o Portal é "Portal Nova Meta"); nos cartões do Portal só o nome curto. Título da aba: "<Área> · Nova Meta".
 - Ícones: traço 1,8 em grade 24 (conjunto `ICON` em `comum/nucleo.js`; o Passeios usa lucide, mesmo estilo). Sem emoji na interface.
 - Tipografia: h1 da página em Fraunces 700, 26–30 px; texto em Poppins. Botão principal na cor tinta (amarelo no tema escuro).
 
@@ -60,7 +61,9 @@ Novas BUs seguem o padrão do Uniforme:
 - Confirmações dentro da tela, sem `alert`/`confirm` do navegador.
 - Testes Playwright em `tests/`.
 
-Kit comum (`comum/`): `nucleo.js` (api, casca com menu, ícones, modal, formatação), `extra.css` e `montar.py`, que junta os tokens do Uniforme + kit + `<sistema>/src/*.js` num `index.html` (Portal, Manutenção, Cozinha). Mudou o kit: rode `python3 comum/montar.py` e salve os três `index.html`.
+Kit comum (`comum/`): `nucleo.js` (api, casca com menu, ícones, modal, formatação), `extra.css` e `montar.py`, que junta os tokens do Uniforme + kit + `<sistema>/src/*.js` num `index.html` (Portal, Manutenção, Cozinha, Limpeza). Mudou o kit: rode `python3 comum/montar.py` e salve os quatro `index.html`.
+
+Visual (padrão do Portal antigo): faixa amarela `.pagehead` no topo de cada tela, ícones em círculos amarelos (`.bola`), cartões que sobem no hover, KPI principal escuro (`.kpi.hero`). Ícones: só os de `ICON` em `nucleo.js` (traços do Lucide, os mesmos do Eventos).
 
 O Passeios mantém React + Vite + TS (decidido ao migrar), com os mesmos tokens.
 

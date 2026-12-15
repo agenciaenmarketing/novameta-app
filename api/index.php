@@ -1,5 +1,5 @@
 <?php
-// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*, /api/uniforme/*, /api/manutencao/*, /api/cozinha/*, /api/portal/*, /api/arquivo?id= (fotos).
+// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*, /api/uniforme/*, /api/manutencao/*, /api/cozinha/*, /api/limpeza/*, /api/portal/*, /api/arquivo?id= (fotos).
 declare(strict_types=1);
 
 require __DIR__ . '/nucleo/base.php';
@@ -29,6 +29,7 @@ match ($modulo) {
     'uniforme' => (function () use ($acao, $metodo) { require __DIR__ . '/uniforme/rotas.php'; rotas_uniforme($acao, $metodo); })(),
     'manutencao' => (function () use ($acao, $metodo) { require __DIR__ . '/manutencao/rotas.php'; rotas_manutencao($acao, $metodo); })(),
     'cozinha' => (function () use ($acao, $metodo) { require __DIR__ . '/cozinha/rotas.php'; rotas_cozinha($acao, $metodo); })(),
+    'limpeza' => (function () use ($acao, $metodo) { require __DIR__ . '/limpeza/rotas.php'; rotas_limpeza($acao, $metodo); })(),
     'portal' => (function () use ($acao, $metodo) { require __DIR__ . '/portal/rotas.php'; rotas_portal($acao, $metodo); })(),
     'arquivo' => arquivo_servir(),
     'saude' => responder(['ok' => true]),

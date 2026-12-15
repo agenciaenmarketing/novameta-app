@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica uma parte do novameta.app no Hostinger, sempre a partir do main, guardando a versão anterior.
 #
-#   scripts/publicar.sh passeios|uniforme|manutencao|cozinha|api|portal          publica
-#   scripts/publicar.sh voltar passeios|uniforme|manutencao|cozinha|api|portal   volta à versão anterior
+#   scripts/publicar.sh passeios|uniforme|manutencao|cozinha|limpeza|api|portal          publica
+#   scripts/publicar.sh voltar passeios|uniforme|manutencao|cozinha|limpeza|api|portal   volta à versão anterior
 #
 # Precisa das credenciais de envio do Hostinger (hosting_files_generate-upload-url, valem algumas horas):
 #   NM_UP_URL=https://srvNNNN-files.hstgr.io/rest/.../api/tus/public_html NM_UP_AUTH=... NM_UP_REST=...
@@ -14,7 +14,7 @@ SITE="${NM_SITE:-https://novameta.app}"
 modo=publicar
 if [ "${1:-}" = voltar ]; then modo=voltar; shift; fi
 alvo="${1:-}"
-case "$alvo" in passeios|uniforme|manutencao|cozinha|api|portal) ;; *) echo "Uso: $0 [voltar] passeios|uniforme|manutencao|cozinha|api|portal"; exit 1 ;; esac
+case "$alvo" in passeios|uniforme|manutencao|cozinha|limpeza|api|portal) ;; *) echo "Uso: $0 [voltar] passeios|uniforme|manutencao|cozinha|limpeza|api|portal"; exit 1 ;; esac
 : "${NM_UP_URL:?defina NM_UP_URL}" "${NM_UP_AUTH:?defina NM_UP_AUTH}" "${NM_UP_REST:?defina NM_UP_REST}"
 
 cd "$RAIZ"
@@ -39,7 +39,7 @@ if [ "$modo" = publicar ]; then
     api)
       rsync -a --exclude testes --exclude config.local.php --exclude vendor --exclude README.md --exclude .gitignore api/ "$P/api/"
       if [ -d api/vendor ]; then rsync -a --exclude .git --exclude tests --exclude examples api/vendor/ "$P/api/vendor/"; fi ;;
-    manutencao|cozinha)
+    manutencao|cozinha|limpeza)
       python3 comum/montar.py "$alvo" >/dev/null
       [ -z "$(git status --porcelain "$alvo/index.html")" ] || { echo "$alvo/index.html mudou ao montar: salve no git antes."; exit 1; }
       mkdir "$P/$alvo"; cp "$alvo/index.html" "$alvo/.htaccess" "$P/$alvo/" ;;
@@ -70,7 +70,7 @@ echo "$saida" | grep -q '^FIM$' || { echo "A instalação não terminou. Confira
 
 # Conferência: páginas no ar e o JS que o index aponta existe de verdade.
 falhou=0
-for u in /passeios/ /uniforme/ /manutencao/ /cozinha/ /api/saude / /cronograma-pedagogico/; do
+for u in /passeios/ /uniforme/ /manutencao/ /cozinha/ /limpeza/ /api/saude / /cronograma-pedagogico/; do
   c=$(curl -s -o /dev/null -w '%{http_code}' "$SITE$u"); echo "$u $c"; [ "$c" = 200 ] || falhou=1
 done
 js=$(curl -s "$SITE/passeios/index.html?v=$TOKEN" | grep -oE '/passeios/assets/index-[A-Za-z0-9_-]+\.js' | head -1)

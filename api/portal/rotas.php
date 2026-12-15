@@ -57,6 +57,7 @@ function portal_hoje(array $u, array $pas, array $uni): array
     $p = portal_perfis($pas, $uni);
     $man = papeis($u, 'manutencao');
     $coz = papeis($u, 'cozinha');
+    $lim = papeis($u, 'limpeza');
     $hoje = hoje_sp();
     $itens = [];
     $add = static function (string $bu, string $nivel, string $titulo, string $detalhe, string $link) use (&$itens) {
@@ -126,6 +127,23 @@ function portal_hoje(array $u, array $pas, array $uni): array
         if (in_array('direcao', $man, true)) {
             $apr = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE status = 'feito'")->fetchColumn();
             if ($apr) $add('manutencao', 'info', "$apr serviço(s) feito(s) para aprovar", 'Confira e aprove no quadro', 'manutencao/');
+        }
+    }
+
+    if ($lim) {
+        // Situação de hoje dos banheiros (mesma regra da tela da Limpeza).
+        require_once __DIR__ . '/../limpeza/rotas.php';
+        CtxLim::$u = $u;
+        $q = lim_quadro($hoje);
+        $atr = array_column(array_filter($q, fn ($a) => in_array($a['status_dia'], ['ATRASADA', 'NAO_REALIZADA'], true)), 'nome');
+        $pen = array_column(array_filter($q, fn ($a) => $a['status_dia'] === 'PENDENTE'), 'nome');
+        if ($atr) $add('limpeza', 'urgente', count($atr) . ' banheiro(s) com limpeza atrasada', implode(', ', array_slice($atr, 0, 4)) . (count($atr) > 4 ? '…' : ''), 'limpeza/');
+        if ($pen) $add('limpeza', 'atencao', count($pen) . ' banheiro(s) para limpar hoje', implode(', ', array_slice($pen, 0, 4)) . (count($pen) > 4 ? '…' : ''), 'limpeza/');
+        if (array_intersect(['direcao', 'supervisao'], $lim)) {
+            $val = (int) q("SELECT COUNT(*) FROM lim_execucoes WHERE validacao = 'PENDENTE'")->fetchColumn();
+            if ($val) $add('limpeza', 'info', "$val limpeza(s) para validar", 'Confira as fotos', 'limpeza/');
+            $oco = (int) q("SELECT COUNT(*) FROM lim_ocorrencias WHERE status = 'ABERTA'")->fetchColumn();
+            if ($oco) $add('limpeza', 'atencao', "$oco problema(s) reportado(s) nos banheiros", 'Ocorrências abertas da limpeza', 'limpeza/');
         }
     }
 
