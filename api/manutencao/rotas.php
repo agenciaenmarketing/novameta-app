@@ -26,8 +26,10 @@ function rotas_manutencao(string $acao, string $metodo): never
         'carregar' => man_carregar(),
         'tarefa' => man_tarefa((string) ($d['id'] ?? '')),
         'salvar' => man_salvar((array) ($d['tarefa'] ?? [])),
-        'mover' => man_mover((string) ($d['id'] ?? ''), (string) ($d['status'] ?? ''), trim((string) ($d['texto'] ?? ''))),
+        'mover' => man_mover((string) ($d['id'] ?? ''), (string) ($d['status'] ?? ''), trim((string) ($d['texto'] ?? '')), (array) ($d['fotos'] ?? [])),
         'registrar' => man_registrar((string) ($d['id'] ?? ''), (string) ($d['tipo'] ?? ''), trim((string) ($d['texto'] ?? ''))),
+        'foto' => man_foto((string) ($d['id'] ?? ''), (string) ($d['tipo'] ?? ''), (string) ($d['foto'] ?? '')),
+        'foto_excluir' => man_foto_excluir((string) ($d['foto_id'] ?? '')),
         'excluir' => man_excluir((string) ($d['id'] ?? ''), trim((string) ($d['motivo'] ?? ''))),
         'dia' => man_dia((string) ($d['data'] ?? '')),
         default => throw new ErroApi('Rota não encontrada.', 404),
@@ -43,10 +45,11 @@ function man_linha(array $r): array
 {
     return [
         'id' => $r['id'], 'titulo' => $r['titulo'], 'local' => $r['local'], 'orientacoes' => $r['orientacoes'], 'status' => $r['status'],
-        'prioridade' => (bool) $r['prioridade'], 'responsavel_id' => $r['responsavel_id'], 'prazo' => $r['prazo'], 'material' => $r['material'],
+        'prioridade' => (int) $r['prioridade'], 'responsavel_id' => $r['responsavel_id'], 'prazo' => $r['prazo'], 'material' => $r['material'],
         'criado_por' => $r['criado_por'], 'criado_em' => iso_ts($r['criado_em']), 'atualizado_em' => iso_ts($r['atualizado_em']),
         'feito_em' => iso_ts($r['feito_em']), 'aprovado_em' => iso_ts($r['aprovado_em']), 'aprovado_por' => $r['aprovado_por'],
         'n_registros' => (int) ($r['n_registros'] ?? 0),
+        'n_fotos' => (int) ($r['n_fotos'] ?? 0),
     ];
 }
 
@@ -54,7 +57,8 @@ function man_carregar(): array
 {
     // Aprovadas só dos últimos 30 dias; o resto sempre.
     $desde = gmdate('Y-m-d H:i:s', time() - 30 * 86400);
-    $rows = q("SELECT t.*, (SELECT COUNT(*) FROM man_registros r WHERE r.tarefa_id = t.id AND r.tipo <> 'etapa') n_registros
+    $rows = q("SELECT t.*, (SELECT COUNT(*) FROM man_registros r WHERE r.tarefa_id = t.id AND r.tipo <> 'etapa') n_registros,
+        (SELECT COUNT(*) FROM arquivos a WHERE a.bu = 'manutencao' AND a.ref = t.id) n_fotos
         FROM man_tarefas t WHERE t.status <> 'aprovado' OR t.aprovado_em >= ? ORDER BY t.prioridade DESC, t.prazo IS NULL, t.prazo, t.criado_em", [$desde])->fetchAll();
     $equipe = q("SELECT u.id, u.nome, p.papel FROM usuarios u JOIN usuario_papeis p ON p.usuario_id = u.id AND p.bu = 'manutencao' WHERE u.ativo = 1 ORDER BY u.nome")->fetchAll();
     return [
@@ -78,7 +82,7 @@ function man_tarefa(string $id): array
     $t = man_buscar($id);
     $reg = q('SELECT id, usuario_id, tipo, texto, em FROM man_registros WHERE tarefa_id = ? ORDER BY em DESC, id DESC', [$id])->fetchAll();
     foreach ($reg as &$r) $r['em'] = iso_ts($r['em']);
-    return ['tarefa' => man_linha($t), 'registros' => $reg];
+    return ['tarefa' => man_linha($t), 'registros' => $reg, 'fotos' => fotos_de('manutencao', $id)];
 }
 
 /** Zeladoria mexe nas tarefas dela e nas sem responsável. */
@@ -108,20 +112,22 @@ function man_salvar(array $d): array
         'local' => mb_substr(trim((string) ($d['local'] ?? '')), 0, 120) ?: null,
         'orientacoes' => trim((string) ($d['orientacoes'] ?? '')) ?: null,
         'material' => trim((string) ($d['material'] ?? '')) ?: null,
-        'prioridade' => !empty($d['prioridade']) ? 1 : 0,
+        'prioridade' => max(0, min(3, (int) ($d['prioridade'] ?? 1))),
         'prazo' => $prazo,
         'responsavel_id' => $resp,
     ];
     $id = (string) ($d['id'] ?? '');
     if ($id === '') {
         // Zeladoria pode lançar tarefa (ex.: serviço que apareceu); fica com ela.
-        if (CtxMan::zel()) { $campos['responsavel_id'] = CtxMan::$u['id']; $campos['prioridade'] = 0; $campos['orientacoes'] = null; }
+        // Ela diz a urgência; orientação é da gestão.
+        if (CtxMan::zel()) { $campos['responsavel_id'] = CtxMan::$u['id']; $campos['orientacoes'] = null; }
         $id = uuid();
         $agora = agora_sql();
         q('INSERT INTO man_tarefas (id, titulo, local, orientacoes, material, prioridade, prazo, responsavel_id, status, criado_por, criado_em, atualizado_em)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$id, $campos['titulo'], $campos['local'], $campos['orientacoes'], $campos['material'], $campos['prioridade'],
             $campos['prazo'], $campos['responsavel_id'], 'a_fazer', CtxMan::$u['id'], $agora, $agora]);
         auditar('manutencao', 'man_tarefas', $id, 'insert', CtxMan::$u['id'], null, $campos);
+        man_fotos_novas($id, 'antes', (array) ($d['fotos'] ?? []));
         return man_tarefa($id);
     }
     $t = man_buscar($id);
@@ -134,10 +140,11 @@ function man_salvar(array $d): array
     q('UPDATE man_tarefas SET titulo=?, local=?, orientacoes=?, material=?, prioridade=?, prazo=?, responsavel_id=?, atualizado_em=? WHERE id=?',
         [$campos['titulo'], $campos['local'], $campos['orientacoes'], $campos['material'], $campos['prioridade'], $campos['prazo'], $campos['responsavel_id'], agora_sql(), $id]);
     auditar('manutencao', 'man_tarefas', $id, 'update', CtxMan::$u['id'], $antes, $campos);
+    man_fotos_novas($id, 'antes', (array) ($d['fotos'] ?? []));
     return man_tarefa($id);
 }
 
-function man_mover(string $id, string $status, string $texto): array
+function man_mover(string $id, string $status, string $texto, array $fotos = []): array
 {
     if (!in_array($status, ETAPAS_MAN, true)) throw new ErroApi('Etapa inválida.');
     $t = man_buscar($id);
@@ -151,6 +158,12 @@ function man_mover(string $id, string $status, string $texto): array
     }
     if ($de === 'feito' && CtxMan::ger() && $status !== 'aprovado' && $texto === '') throw new ErroApi('Diga o que falta para devolver a tarefa.');
     if ($status === 'falta_material' && $texto === '' && trim((string) $t['material']) === '') throw new ErroApi('Diga qual material está faltando.');
+    // Controle de qualidade: serviço só fica "feito" com foto de como ficou.
+    if ($status === 'feito' && cfg('man_foto_feito_obrigatoria', true) && !$fotos
+        && !q("SELECT 1 FROM arquivos WHERE bu = 'manutencao' AND ref = ? AND tipo = 'depois'", [$id])->fetchColumn()) {
+        throw new ErroApi('Tire a foto do serviço pronto para marcar como feito.');
+    }
+    man_fotos_novas($id, 'depois', $fotos);
     $agora = agora_sql();
     $sets = ['status = ?', 'atualizado_em = ?'];
     $args = [$status, $agora];
@@ -181,6 +194,7 @@ function man_excluir(string $id, string $motivo): array
     if (!CtxMan::ger()) throw new ErroApi('Só a gestão exclui tarefas.', 403);
     if ($motivo === '') throw new ErroApi('Diga o motivo da exclusão.');
     $t = man_buscar($id);
+    apagar_fotos_de('manutencao', $id);
     q('DELETE FROM man_tarefas WHERE id = ?', [$id]);
     auditar('manutencao', 'man_tarefas', $id, 'delete', CtxMan::$u['id'], $t, null, $motivo);
     return ['ok' => true];
@@ -197,4 +211,38 @@ function man_dia(string $data): array
         WHERE r.em >= ? AND r.em < ? ORDER BY r.em", [$ini, $fim])->fetchAll();
     foreach ($reg as &$r) $r['em'] = iso_ts($r['em']);
     return ['data' => $data, 'registros' => $reg];
+}
+
+/** Grava fotos novas (antes = o que precisa fazer; depois = serviço pronto). No máximo 6 por tipo. */
+function man_fotos_novas(string $id, string $tipo, array $fotos): void
+{
+    $fotos = array_values(array_filter($fotos, 'is_string'));
+    if (!$fotos) return;
+    $ja = (int) q('SELECT COUNT(*) FROM arquivos WHERE bu = ? AND ref = ? AND tipo = ?', ['manutencao', $id, $tipo])->fetchColumn();
+    if ($ja + count($fotos) > 6) throw new ErroApi('No máximo 6 fotos de cada tipo por tarefa.');
+    foreach ($fotos as $f) salvar_foto($f, 'manutencao', $id, $tipo, CtxMan::$u['id']);
+    man_reg($id, 'obs', count($fotos) . ' foto(s) ' . ($tipo === 'antes' ? 'do que precisa fazer' : 'do serviço pronto'));
+}
+
+function man_foto(string $id, string $tipo, string $foto): array
+{
+    if (!in_array($tipo, ['antes', 'depois'], true)) throw new ErroApi('Tipo de foto inválido.');
+    $t = man_buscar($id);
+    if (!man_pode_mexer($t)) throw new ErroApi(CtxMan::$papel === 'consulta' ? 'Seu acesso é só de consulta.' : 'Essa tarefa é de outra pessoa.', 403);
+    if ($t['status'] === 'aprovado' && !CtxMan::ger()) throw new ErroApi('Tarefa já aprovada.', 403);
+    man_fotos_novas($id, $tipo, [$foto]);
+    q('UPDATE man_tarefas SET atualizado_em = ? WHERE id = ?', [agora_sql(), $id]);
+    return man_tarefa($id);
+}
+
+function man_foto_excluir(string $fotoId): array
+{
+    $a = e_uuid($fotoId) ? q("SELECT * FROM arquivos WHERE id = ? AND bu = 'manutencao'", [$fotoId])->fetch() : null;
+    if (!$a) throw new ErroApi('Foto não encontrada.', 404);
+    $t = man_buscar((string) $a['ref']);
+    if (!CtxMan::ger() && $a['criado_por'] !== CtxMan::$u['id']) throw new ErroApi('Só quem tirou a foto ou a gestão pode apagar.', 403);
+    if ($t['status'] === 'aprovado' && !CtxMan::ger()) throw new ErroApi('Tarefa já aprovada.', 403);
+    apagar_foto($fotoId);
+    auditar('manutencao', 'arquivos', $fotoId, 'delete', CtxMan::$u['id'], ['tarefa' => $t['id'], 'tipo' => $a['tipo']], null);
+    return man_tarefa($t['id']);
 }

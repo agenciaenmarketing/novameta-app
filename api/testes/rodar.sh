@@ -11,7 +11,7 @@ mariadb -S "${NM_DB_SOCKET}" -uroot -e "DROP DATABASE IF EXISTS nm_teste; CREATE
 rm -f "$(php -r 'echo sys_get_temp_dir();')"/novameta-migracao-*
 cat > "$TMP/config.php" <<PHP
 <?php return ['db_host' => '127.0.0.1', 'db_porta' => ${NM_DB_PORTA:-3306}, 'db_nome' => 'nm_teste', 'db_usuario' => 'nm', 'db_senha' => 'nm',
-  'url_base' => 'http://127.0.0.1:${PORTA_HTTP}', 'cookie_seguro' => false, 'admin_email' => 'dono@teste.com', 'email_arquivo' => '$TMP/emails.log'];
+  'url_base' => 'http://127.0.0.1:${PORTA_HTTP}', 'cookie_seguro' => false, 'admin_email' => 'dono@teste.com', 'email_arquivo' => '$TMP/emails.log', 'arquivos_dir' => '$TMP/arquivos'];
 PHP
 (cd "$API/../passeios" && npx vite-node scripts/gerar-seed-json.ts > "$TMP/seed.json")
 NOVAMETA_CONFIG="$TMP/config.php" php -S 127.0.0.1:$PORTA_HTTP "$API/index.php" > "$TMP/server.log" 2>&1 &

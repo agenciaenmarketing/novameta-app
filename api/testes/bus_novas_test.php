@@ -35,6 +35,8 @@ function convidar(string $quem, string $email, array $papeis): string
     return $r['id'];
 }
 const SENHA = 'senha-teste-123';
+// PNG 1x1
+const FOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 if (req('dono', 'auth/entrar', ['email' => 'dono@teste.com', 'senha' => SENHA])[0] !== 200) req('dono', 'auth/cadastrar', ['email' => 'dono@teste.com', 'senha' => SENHA, 'nome' => 'Dono']);
 
 // ---------- Manutenção ----------
@@ -45,20 +47,29 @@ ok(req('anon', 'manutencao/carregar', [])[0] === 401, 'manutenção exige login'
 ok(req('jo', 'cozinha/carregar', [])[0] === 403, 'sem papel na cozinha: 403');
 [$st, $r] = req('dono', 'manutencao/carregar', []);
 ok($st === 200 && $r['eu']['papel'] === 'direcao' && count($r['equipe']) === 4, 'gestão carrega quadro e equipe', $r);
-$t1 = req('dono', 'manutencao/salvar', ['tarefa' => ['titulo' => 'Trocar lâmpada sala 3', 'local' => 'Sala 3', 'prioridade' => true, 'prazo' => '2020-01-01', 'responsavel_id' => $ze, 'orientacoes' => 'Usar LED']])[1]['tarefa'];
-ok($t1['status'] === 'a_fazer' && $t1['prioridade'] === true, 'gestão cria tarefa prioritária', $t1);
-$t2 = req('ze', 'manutencao/salvar', ['tarefa' => ['titulo' => 'Consertar torneira', 'responsavel_id' => $jo, 'prioridade' => true]])[1]['tarefa'];
-ok($t2['responsavel_id'] === $ze && $t2['prioridade'] === false, 'zelador cria tarefa para si, sem prioridade', $t2);
+$t1 = req('dono', 'manutencao/salvar', ['tarefa' => ['titulo' => 'Trocar lâmpada sala 3', 'local' => 'Sala 3', 'prioridade' => 3, 'prazo' => '2020-01-01', 'responsavel_id' => $ze, 'orientacoes' => 'Usar LED', 'fotos' => [FOTO]]])[1]['tarefa'];
+ok($t1['status'] === 'a_fazer' && $t1['prioridade'] === 3 && $t1['n_fotos'] === 0, 'gestão cria tarefa urgente', $t1);
+$t2 = req('ze', 'manutencao/salvar', ['tarefa' => ['titulo' => 'Consertar torneira', 'responsavel_id' => $jo, 'prioridade' => 2, 'orientacoes' => 'x']])[1]['tarefa'];
+ok($t2['responsavel_id'] === $ze && $t2['prioridade'] === 2 && $t2['orientacoes'] === null, 'zelador cria tarefa para si com urgência, sem orientação', $t2);
+[, $rt] = req('dono', 'manutencao/tarefa', ['id' => $t1['id']]);
+ok(count($rt['fotos']) === 1 && $rt['fotos'][0]['tipo'] === 'antes', 'foto do que precisa fazer salva', $rt['fotos']);
+$c = curl_init($URL . '/api/arquivo?id=' . $rt['fotos'][0]['id']); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEFILE => $jarras['ze']]);
+$img = curl_exec($c); ok(curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200 && curl_getinfo($c, CURLINFO_CONTENT_TYPE) === 'image/png' && strlen((string) $img) > 50, 'zelador vê a foto');
+$c = curl_init($URL . '/api/arquivo?id=' . $rt['fotos'][0]['id']); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true]); curl_exec($c);
+ok(curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 401, 'foto exige login');
+ok(req('dono', 'manutencao/salvar', ['tarefa' => ['titulo' => 'x', 'fotos' => [base64_encode('não é imagem')]]])[0] === 400, 'arquivo que não é foto recusado');
 ok(req('jo', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'em_andamento'])[0] === 403, 'zelador não mexe em tarefa de outro');
 ok(req('ver', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'em_andamento'])[0] === 403, 'consulta não mexe');
 ok(req('ze', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'falta_material'])[0] === 400, 'falta material exige dizer qual');
 ok(req('ze', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'falta_material', 'texto' => '2 lâmpadas LED 9W'])[1]['tarefa']['material'] === '2 lâmpadas LED 9W', 'falta material registra o material');
 ok(req('ze', 'manutencao/registrar', ['id' => $t1['id'], 'tipo' => 'servico', 'texto' => 'Troquei a primeira'])[0] === 200, 'zelador registra serviço');
 ok(req('ze', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'aprovado'])[0] === 403, 'zelador não aprova');
-ok(req('ze', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'feito'])[1]['tarefa']['status'] === 'feito', 'zelador marca feito');
+ok(req('ze', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'feito'])[0] === 400, 'feito sem foto do serviço pronto: recusado');
+[, $rf] = req('ze', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'feito', 'fotos' => [FOTO]]);
+ok($rf['tarefa']['status'] === 'feito' && count(array_filter($rf['fotos'], fn ($f) => $f['tipo'] === 'depois')) === 1, 'zelador marca feito com foto', $rf);
 ok(req('dono', 'manutencao/mover', ['id' => $t1['id'], 'status' => 'a_fazer'])[0] === 400, 'devolver exige dizer o que falta');
 $d = req('dono', 'manutencao/tarefa', ['id' => $t1['id']])[1];
-ok(count($d['registros']) === 3, 'linha do tempo com etapas e serviço', $d['registros']);
+ok(count($d['registros']) === 5 && count($d['fotos']) === 2, 'linha do tempo com etapas e serviço', $d['registros']);
 [, $h] = req('dono', 'portal/hoje', []);
 $bus = array_column($h['itens'], 'titulo', 'bu');
 ok(isset($bus['manutencao']), 'portal mostra pendência da manutenção', $h['itens']);

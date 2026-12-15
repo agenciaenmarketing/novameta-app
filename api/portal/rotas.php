@@ -119,7 +119,7 @@ function portal_hoje(array $u, array $pas, array $uni): array
         $abertas = "status NOT IN ('feito','aprovado')";
         $atr = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE $abertas AND prazo < ?$filtro", array_merge([$hoje], $arg))->fetchColumn();
         if ($atr) $add('manutencao', 'urgente', "$atr tarefa(s) de manutenção atrasada(s)", 'Prazo de entrega já passou', 'manutencao/');
-        $pri = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE $abertas AND prioridade = 1 AND (prazo IS NULL OR prazo >= ?)$filtro", array_merge([$hoje], $arg))->fetchColumn();
+        $pri = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE $abertas AND prioridade >= 2 AND (prazo IS NULL OR prazo >= ?)$filtro", array_merge([$hoje], $arg))->fetchColumn();
         if ($pri) $add('manutencao', 'atencao', "$pri tarefa(s) prioritária(s) em aberto", 'Quadro da manutenção', 'manutencao/');
         $mat = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE status = 'falta_material'$filtro", $arg)->fetchColumn();
         if ($mat && $ger) $add('manutencao', 'atencao', "$mat tarefa(s) esperando material", 'Comprar para a zeladoria seguir', 'manutencao/');

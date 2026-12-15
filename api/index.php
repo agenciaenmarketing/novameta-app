@@ -1,10 +1,11 @@
 <?php
-// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*, /api/uniforme/*, /api/manutencao/*, /api/cozinha/*, /api/portal/*.
+// API do novameta.app. Rotas: /api/auth/*, /api/passeios/*, /api/uniforme/*, /api/manutencao/*, /api/cozinha/*, /api/portal/*, /api/arquivo?id= (fotos).
 declare(strict_types=1);
 
 require __DIR__ . '/nucleo/base.php';
 require __DIR__ . '/nucleo/migrar.php';
 require __DIR__ . '/nucleo/sessao.php';
+require __DIR__ . '/nucleo/arquivos.php';
 
 set_exception_handler(function (Throwable $e) {
     if ($e instanceof ErroApi) responder(['error' => $e->getMessage()], $e->status);
@@ -29,6 +30,7 @@ match ($modulo) {
     'manutencao' => (function () use ($acao, $metodo) { require __DIR__ . '/manutencao/rotas.php'; rotas_manutencao($acao, $metodo); })(),
     'cozinha' => (function () use ($acao, $metodo) { require __DIR__ . '/cozinha/rotas.php'; rotas_cozinha($acao, $metodo); })(),
     'portal' => (function () use ($acao, $metodo) { require __DIR__ . '/portal/rotas.php'; rotas_portal($acao, $metodo); })(),
+    'arquivo' => arquivo_servir(),
     'saude' => responder(['ok' => true]),
     default => throw new ErroApi('Rota não encontrada.', 404),
 };

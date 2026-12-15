@@ -9,3 +9,9 @@
 - Portal "O que fazer hoje": atrasadas, prioritárias, falta material (gestão), feitas para aprovar.
 - API `/api/manutencao`, tabelas `man_tarefas` e `man_registros` (`api/sql/030_manutencao.sql`).
 - Substitui a ideia de manutenção da pasta `limpeza-manutencao/` (Fase 0 em Apps Script); a parte de higienização segue planejada.
+
+## 2026-12-15 · Prioridade e fotos (controle de qualidade)
+- Prioridade em 4 níveis: Baixa, Normal, Alta, Urgente (0–3; antes era sim/não). Zeladoria escolhe ao lançar; depois só a Gestão muda. "Prioritárias" no filtro e no Portal = Alta ou Urgente.
+- Fotos "antes" (o que precisa fazer) ao criar ou no detalhe; foto "depois" obrigatória para marcar Feito (config `man_foto_feito_obrigatoria`, padrão sim). Até 6 por tipo.
+- Fotos comprimidas no aparelho (1280 px, JPEG) e guardadas fora do public_html (`arquivos/`, config `arquivos_dir`); servidas por `/api/arquivo?id=` só para quem tem acesso ao sistema.
+- Parte comum: `comum/nucleo.js` ganhou `comprimirFoto`, `FotosNovas`, `Galeria` e o ícone `camera`; `api/nucleo/arquivos.php` + tabela `arquivos` (`api/sql/050_arquivos.sql`).

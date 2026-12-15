@@ -517,6 +517,20 @@ tr.mud td{background:var(--accent-soft)}
 .lin.usr .acts-u{justify-content:flex-end}
 @media (max-width:767px){.lin.usr .acts-u{width:100%;justify-content:flex-start}}
 .shell{align-content:start}
+/* fotos (manutenção, limpeza) */
+.fotos{display:flex;flex-wrap:wrap;gap:8px}
+.foto{position:relative;width:88px;height:88px;border-radius:12px;overflow:hidden;background:var(--sunk);border:1px solid var(--line)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-ver{all:unset;cursor:zoom-in;display:block;width:100%;height:100%}
+.foto-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer}
+.foto.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line-2);background:transparent;color:var(--ink-2);font:inherit;font-size:11px;cursor:pointer;text-align:center;padding:4px}
+.foto.add:hover{border-color:var(--ink);color:var(--ink)}
+.foto-cheia{display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.foto-cheia img{max-width:100%;max-height:88vh;border-radius:12px}
+.foto-cheia .icon-btn{position:absolute;top:12px;right:12px;background:#fff}
+.prio{display:inline-flex;gap:4px;flex-wrap:wrap}
+.tcard.p3{border-left:4px solid var(--bad)} .tcard.p2{border-left:4px solid var(--warn)}
+.seg button.on.p2{background:var(--warn);color:#fff} .seg button.on.p3{background:var(--bad);color:#fff}
 </style>
 </head><body>
 <div id="app"><div class="gate"><div class="loading"><span class="spin"></span>Carregando o quadro…</div></div></div>
@@ -613,6 +627,7 @@ const ICON = {
   entrada:'<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>',
   saida:'<path d="M12 20V9M7 13.5l5-5 5 5M5 4.5h14"/>',
   lista:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.8" cy="6" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="18" r="1"/>',
+  camera:'<path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.5l1.5-2.5h6L16.5 7H19a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/>',
   balanca:'<path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7 2.5 13a3 3 0 0 0 5 0zM19 7l-2.5 6a3 3 0 0 0 5 0z"/>',
 };
 const I = (n, cls='ic') => html`<svg class=${cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{__html:ICON[n]||''}}></svg>`;
@@ -676,6 +691,39 @@ function useCarga(rota){
   useEffect(()=>{ carregar(); },[]);
   return [st, carregar, d=>setSt(s=>({...s,d:{...s.d,...d}}))];
 }
+/* ---------- fotos: comprime no aparelho (lado maior 1280 px, JPEG 0,72) e manda como data URL ---------- */
+function comprimirFoto(file, max=1280, q=0.72){
+  return new Promise((ok,falha)=>{
+    if (!file || !/^image\//.test(file.type)) return falha(new Error('Escolha uma imagem.'));
+    const url=URL.createObjectURL(file); const img=new Image();
+    img.onload=()=>{ const k=Math.min(1, max/Math.max(img.width,img.height)); const c=document.createElement('canvas');
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg',q)); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); falha(new Error('Não deu para ler a foto.')); };
+    img.src=url;
+  });
+}
+const fotoUrl = id => '/api/arquivo?id='+encodeURIComponent(id);
+/** Fotos novas ainda não enviadas: miniaturas + botão de câmera. */
+function FotosNovas({fotos, setFotos, max=6, rotulo='Tirar foto'}){
+  const ref=useRef(null); const [lendo,setLendo]=useState(false);
+  async function escolher(e){ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; setLendo(true);
+    try{ const novas=[]; for (const f of fs.slice(0, max-fotos.length)) novas.push(await comprimirFoto(f)); setFotos([...fotos,...novas]); }catch(er){ toast(er.message,'erro'); }
+    setLendo(false); }
+  return html`<div class="fotos">
+    ${fotos.map((f,i)=>html`<div class="foto"><img src=${f} alt=${'Foto '+(i+1)}/><button type="button" class="foto-x" aria-label="Tirar esta foto" onClick=${()=>setFotos(fotos.filter((_,j)=>j!==i))}>${I('x','ic sm')}</button></div>`)}
+    ${fotos.length<max?html`<button type="button" class="foto add" disabled=${lendo} onClick=${()=>ref.current.click()}>${lendo?html`<span class="spin"></span>`:I('camera')}<span>${rotulo}</span></button>`:null}
+    <input ref=${ref} type="file" accept="image/*" capture="environment" multiple hidden onChange=${escolher}/>
+  </div>`;
+}
+/** Fotos já salvas: miniaturas que abrem em tela cheia; apagar opcional. */
+function Galeria({fotos, apagar}){
+  const [ver,setVer]=useState(null);
+  return html`<div class="fotos">
+    ${fotos.map(f=>html`<div class="foto"><button type="button" class="foto-ver" onClick=${()=>setVer(f.id)} aria-label="Ver foto"><img loading="lazy" src=${fotoUrl(f.id)} alt="Foto"/></button>${apagar&&apagar(f)?html`<button type="button" class="foto-x" aria-label="Apagar foto" onClick=${()=>apagar(f)(f)}>${I('trash','ic sm')}</button>`:null}</div>`)}
+    ${ver?html`<div class="ovl foto-cheia" onClick=${()=>setVer(null)}><img src=${fotoUrl(ver)} alt="Foto"/><button class="icon-btn" aria-label="Fechar">${I('x')}</button></div>`:null}
+  </div>`;
+}
 async function copiar(t){ try{ await navigator.clipboard.writeText(t); toast('Copiado.'); }catch{ toast('Não deu para copiar. Selecione o texto e copie.', 'erro'); } }
 
 const LOGO_COR='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"><path d="M171.3784 53.9311 C213.2484 42.224 213.2484 42.224 255.1184 42.224 C296.9884 42.224 296.9881 42.224 338.8581 53.9311 L344.8397 140.2398 C344.8395 170.9997 296.9881 211.9737 255.1184 241.2408 C213.2484 211.9737 165.3968 170.9997 165.3968 140.2398 L171.3784 53.9311 Z" fill="#242021" fill-rule="evenodd"></path><path d="M177.0619 58.4269 L171.379 140.4278 C171.576 166.3339 212.413 201.1686 231.2161 216.1185 C239.0031 222.3096 246.9923 228.2683 255.1184 234.0303 C263.2445 228.2683 271.2336 222.3096 279.0207 216.1182 C297.824 201.1683 338.6605 166.3336 338.8575 140.4278 L333.1746 58.4269 C326.1841 56.4653 319.1757 54.5009 312.1393 52.7394 C306.6636 51.3686 301.1732 50.1568 295.5699 49.4036 C290.2133 48.6836 284.8377 48.3922 279.4365 48.2479 C271.3436 48.0319 263.2147 48.0776 255.1184 48.0776 C247.0221 48.0776 238.8932 48.0319 230.8003 48.2479 C225.3988 48.3922 220.0235 48.6836 214.6666 49.4036 C209.0631 50.1568 203.5729 51.3686 198.0972 52.7394 C191.0608 54.5009 184.0524 56.4653 177.0619 58.4269 Z" fill="#FFFFFF" fill-rule="evenodd"></path><path d="M182.7482 62.8886 L177.3629 140.5916 C177.7686 163.8522 218.16 198.1962 234.9882 211.5754 C241.5657 216.805 248.2894 221.8671 255.1184 226.7833 C261.9476 221.8671 268.6714 216.805 275.2489 211.5754 C292.0771 198.1962 332.4677 163.8522 332.8736 140.5916 L327.4889 62.8886 C316.7535 59.8184 305.4115 56.6348 294.7558 55.2027 C282.0813 53.4991 267.9097 53.9308 255.1184 53.9308 C242.3273 53.9308 228.155 53.4991 215.4807 55.2027 C204.8255 56.6348 193.4827 59.8184 182.7482 62.8886 Z" fill="#242021" fill-rule="evenodd"></path><path d="M185.0219 64.6773 L179.7571 140.6483 C180.0607 154.0128 195.0163 171.1755 203.8898 180.4405 C213.9231 190.9165 225.1083 200.704 236.4968 209.7581 C242.5907 214.6037 248.8073 219.3015 255.1184 223.8735 C261.4297 219.3015 267.6461 214.6037 273.7406 209.7581 C285.1288 200.7034 296.3137 190.9159 306.3472 180.4399 C315.2203 171.1755 330.1758 154.0128 330.4794 140.6483 L325.2146 64.6773 C315.1519 61.8029 304.7961 58.9156 294.4304 57.522 C281.5554 55.7915 268.0971 56.2723 255.1184 56.2723 C242.1391 56.2723 228.6816 55.7915 215.8061 57.522 C205.4404 58.9156 195.0843 61.8029 185.0219 64.6773 Z" fill="#FFF200" fill-rule="evenodd"></path><path d="M230.0304 110.6923 L230.0304 79.1178 L223.4166 79.1178 L223.4166 63.8819 L246.1802 63.8819 L263.2929 92.6008 L263.2929 79.1178 L256.6791 79.1178 L256.6791 63.8819 L286.8197 63.8819 L286.8197 79.1178 L280.2061 79.1178 L280.2061 125.9283 L264.0566 125.9283 L246.9436 97.2094 L246.9436 110.6923 L253.5571 110.6923 L253.5571 125.9283 L223.4166 125.9283 L223.4166 110.6923 L230.0304 110.6923 L230.0304 110.6923 Z M229.4603 175.7143 L229.4603 144.3926 L223.4166 144.3926 L223.4166 129.1476 L244.6064 129.1476 L255.619 154.7254 L266.5913 129.1476 L286.8197 129.1476 L286.8197 144.3926 L280.7762 144.3926 L280.7762 175.7143 L286.8197 175.7143 L286.8197 190.9593 L259.8562 190.9593 L259.8562 184.405 L255.7953 194.1208 L251.0912 183.2043 L251.0912 190.9593 L223.4166 190.9593 L223.4166 175.7143 L229.4603 175.7143 L229.4603 175.7143 Z M263.4888 175.7143 L265.9045 175.7143 L265.9201 169.8976 L263.4888 175.7143 L263.4888 175.7143 Z M247.8634 175.7143 L245.2252 169.592 L245.2252 175.7143 L247.8634 175.7143 Z " fill="#242021" fill-rule="evenodd"></path><path d="M225.2112 124.1722 L225.2112 112.4481 L231.8247 112.4481 L231.8247 77.3617 L225.2112 77.3617 L225.2112 65.6379 L245.1492 65.6379 L265.0873 99.0981 L265.0873 77.3617 L258.4738 77.3617 L258.4738 65.6379 L285.0253 65.6379 L285.0253 77.3617 L278.4118 77.3617 L278.4118 124.1722 L265.0873 124.1722 L245.1492 90.7118 L245.1492 112.4481 L251.7627 112.4481 L251.7627 124.1722 L225.2112 124.1722 L225.2112 124.1722 Z M225.2112 189.2001 L225.2112 177.4732 L231.2546 177.4732 L231.2546 142.6337 L225.2112 142.6337 L225.2112 130.9065 L243.4161 130.9065 L255.6218 159.2563 L267.7833 130.9065 L285.0253 130.9065 L285.0253 142.6337 L278.9819 142.6337 L278.9819 177.4732 L285.0253 177.4732 L285.0253 189.2001 L261.6506 189.2001 L261.6506 177.4732 L267.6943 177.4732 L267.7388 160.9072 L255.7701 189.5417 L243.4309 160.9072 L243.4309 177.4732 L249.2969 177.4732 L249.2969 189.2001 L225.2112 189.2001 Z " fill="#FFFFFF" fill-rule="evenodd"></path><path d="M227.0055 122.4162 L249.9684 122.4162 L249.9684 114.2042 L243.3549 114.2042 L243.3549 84.2145 L266.1182 122.4162 L276.6175 122.4162 L276.6175 75.6057 L283.231 75.6057 L283.231 67.394 L260.2681 67.394 L260.2681 75.6057 L266.8819 75.6057 L266.8819 105.5957 L244.1183 67.394 L227.0055 67.394 L227.0055 75.6057 L233.619 75.6057 L233.619 114.2042 L227.0055 114.2042 L227.0055 122.4162 L227.0055 122.4162 Z M227.0055 187.4412 L247.5023 187.4412 L247.5023 179.2321 L241.6365 179.2321 L241.6365 152.2225 L255.7449 184.9626 L269.5575 151.9169 L269.4841 179.2321 L263.4452 179.2321 L263.4452 187.4412 L283.231 187.4412 L283.231 179.2321 L277.1875 179.2321 L277.1875 140.8745 L283.231 140.8745 L283.231 132.6657 L268.9753 132.6657 L255.6249 163.7872 L242.2259 132.6657 L227.0055 132.6657 L227.0055 140.8745 L233.0493 140.8745 L233.0493 179.2321 L227.0055 179.2321 L227.0055 187.4412 Z " fill="#242021" fill-rule="evenodd"></path></svg>';
@@ -692,6 +740,8 @@ const ETAPAS = [
   {id:'aprovado', t:'Aprovado', cor:'var(--ok)'},
 ];
 const ETAPA = Object.fromEntries(ETAPAS.map(e=>[e.id,e]));
+const PRIOS = [{v:0,t:'Baixa'},{v:1,t:'Normal'},{v:2,t:'Alta',k:'warn'},{v:3,t:'Urgente',k:'bad'}];
+const prioPill = t => t.prioridade>=2 && aberta(t) ? Pill(PRIOS[t.prioridade].t, PRIOS[t.prioridade].k) : null;
 const PAPEL = {direcao:'Gestão', zelador:'Zeladoria', consulta:'Consulta'};
 const M = {d:null, set:null}; // estado da carga, visível para as telas
 
@@ -712,7 +762,7 @@ function prazoPill(t){
 /** Troca de etapa; algumas pedem um texto (material que falta, motivo para devolver). */
 async function mover(t, status, abrirTexto){
   if (status===t.status) return;
-  const precisa = (status==='falta_material' && !(t.material||'').trim()) || (t.status==='feito' && ehGestao() && status!=='aprovado');
+  const precisa = status==='feito' || (status==='falta_material' && !(t.material||'').trim()) || (t.status==='feito' && ehGestao() && status!=='aprovado');
   if (precisa && abrirTexto) return abrirTexto(t, status);
   try{ const r=await api('manutencao/mover',{id:t.id, status}); trocarTarefa(r.tarefa); toast(status==='aprovado'?'Serviço aprovado.':'Movida para '+ETAPA[status].t.split(' ·')[0]+'.'); return r; }
   catch(e){ toast(e.message,'erro'); }
@@ -720,9 +770,17 @@ async function mover(t, status, abrirTexto){
 function trocarTarefa(nova){ const ts=M.d.tarefas.some(x=>x.id===nova.id) ? M.d.tarefas.map(x=>x.id===nova.id?nova:x) : [nova,...M.d.tarefas]; M.set({tarefas:ts}); }
 
 function TextoEtapa({alvo, fechar}){
-  const {t, status}=alvo; const [txt,setTxt]=useState(''); const [busy,setBusy]=useState(false);
+  const {t, status}=alvo; const [txt,setTxt]=useState(''); const [busy,setBusy]=useState(false); const [fotos,setFotos]=useState([]);
   const falta = status==='falta_material';
-  async function ok(){ setBusy(true); try{ const r=await api('manutencao/mover',{id:t.id, status, texto:txt}); trocarTarefa(r.tarefa); toast('Tarefa atualizada.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  async function ok(){ setBusy(true); try{ const r=await api('manutencao/mover',{id:t.id, status, texto:txt.trim(), fotos}); trocarTarefa(r.tarefa); toast(status==='feito'?'Serviço marcado como feito.':'Tarefa atualizada.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  if (status==='feito') return html`<${Modal} title="Serviço pronto" onClose=${fechar}
+    footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!fotos.length} onClick=${ok}>${busy?'Enviando…':'Marcar como feito'}</button>`}>
+    <div class="stack gap12">
+      <p class="small ink2"><b>${t.titulo}</b></p>
+      <${Fld} label="Foto de como ficou" hint="Obrigatória: é o controle de qualidade do serviço."><${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${3} rotulo="Tirar foto"/><//>
+      <${Fld} label="Comentário (opcional)"><textarea value=${txt} onInput=${e=>setTxt(e.target.value)} placeholder="Ex.: troquei o reparo e testei a descarga"></textarea><//>
+    </div>
+  <//>`;
   return html`<${Modal} title=${falta?'Qual material está faltando?':'Devolver para '+ETAPA[status].t} onClose=${fechar}
     footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!txt.trim()} onClick=${ok}>${falta?'Salvar':'Devolver'}</button>`}>
     <p class="small ink2" style="margin-bottom:10px"><b>${t.titulo}</b></p>
@@ -734,12 +792,13 @@ function TextoEtapa({alvo, fechar}){
 
 function FormTarefa({t, fechar, onSalvo}){
   const g=ehGestao();
-  const [f,setF]=useState(t? {...t} : {titulo:'', local:'', orientacoes:'', material:'', prazo:'', prioridade:false, responsavel_id: g? '' : M.d.eu.id});
+  const [f,setF]=useState(t? {...t} : {titulo:'', local:'', orientacoes:'', material:'', prazo:'', prioridade:1, responsavel_id: g? '' : M.d.eu.id});
+  const [fotos,setFotos]=useState([]);
   const [busy,setBusy]=useState(false);
-  const up=k=>e=>setF({...f,[k]: e.target.type==='checkbox'? e.target.checked : e.target.value});
+  const up=k=>e=>setF({...f,[k]: e.target.value});
   const zel = M.d.equipe.filter(p=>p.papel!=='consulta');
   async function salvar(e){ e.preventDefault(); setBusy(true);
-    try{ const r=await api('manutencao/salvar',{tarefa:f}); trocarTarefa(r.tarefa); toast(t?'Tarefa salva.':'Tarefa criada.'); onSalvo&&onSalvo(r.tarefa); fechar(); }catch(er){ toast(er.message,'erro'); }
+    try{ const r=await api('manutencao/salvar',{tarefa:{...f, fotos: t?[]:fotos}}); trocarTarefa(r.tarefa); toast(t?'Tarefa salva.':'Tarefa criada.'); onSalvo&&onSalvo(r.tarefa); fechar(); }catch(er){ toast(er.message,'erro'); }
     setBusy(false); }
   return html`<${Modal} title=${t?'Editar tarefa':'Nova tarefa'} onClose=${fechar}
     footer=${html`<button class="btn" type="button" onClick=${fechar}>Cancelar</button><button class="btn pri" form="f-tarefa" disabled=${busy}>${busy?'Salvando…':'Salvar'}</button>`}>
@@ -751,9 +810,10 @@ function FormTarefa({t, fechar, onSalvo}){
       </div>
       ${g ? html`<div class="frow">
         <${Fld} label="Responsável"><select value=${f.responsavel_id||''} onChange=${up('responsavel_id')}><option value="">Sem responsável (qualquer um)</option>${zel.map(p=>html`<option value=${p.id}>${p.nome}</option>`)}</select><//>
-        <div class="fld" style="justify-content:flex-end"><label class="check"><input type="checkbox" checked=${!!f.prioridade} onChange=${up('prioridade')}/> Prioritária</label></div>
       </div>
       <${Fld} label="Orientações" hint="Como fazer, cuidados, quem procurar."><textarea value=${f.orientacoes||''} onInput=${up('orientacoes')}></textarea><//>` : null}
+      ${g||!t ? html`<${Fld} label="Prioridade"><div class="seg">${PRIOS.map(p=>html`<button type="button" class=${(+f.prioridade===p.v?'on ':'')+'p'+p.v} onClick=${()=>setF({...f,prioridade:p.v})}>${p.t}</button>`)}</div><//>` : null}
+      ${!t ? html`<${Fld} label="Fotos do que precisa fazer" hint="Opcional. Ajuda a equipe a achar e entender o problema."><${FotosNovas} fotos=${fotos} setFotos=${setFotos}/><//>` : null}
       <${Fld} label="Material que falta comprar" hint="Deixe em branco se tem tudo."><textarea value=${f.material||''} onInput=${up('material')}></textarea><//>
     </form>
   <//>`;
@@ -772,17 +832,25 @@ function Detalhe({id, fechar, abrirTexto}){
     try{ const r=await api('manutencao/registrar',{id, ...reg}); setD(r); trocarTarefa({...r.tarefa}); setReg({...reg, texto:''}); toast(reg.tipo==='servico'?'Serviço registrado.':'Observação registrada.'); }catch(er){ toast(er.message,'erro'); }
     setBusy(false); }
   async function excluir(){ if(!excl?.trim()) return; try{ await api('manutencao/excluir',{id, motivo:excl}); M.set({tarefas:M.d.tarefas.filter(x=>x.id!==id)}); toast('Tarefa excluída.'); fechar(); }catch(er){ toast(er.message,'erro'); } }
+  async function addFoto(tipo, lista){ setBusy(true); try{ let r; for (const foto of lista) r=await api('manutencao/foto',{id, tipo, foto}); setD(r); trocarTarefa(r.tarefa); toast('Foto salva.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  async function apagarFoto(f){ if(!confirm('Apagar esta foto?')) return; try{ const r=await api('manutencao/foto_excluir',{foto_id:f.id}); setD(r); trocarTarefa(r.tarefa); toast('Foto apagada.'); }catch(er){ toast(er.message,'erro'); } }
+  const podeApagar = f => (g || f.por===M.d.eu.id) && (g || t.status!=='aprovado') ? apagarFoto : null;
+  const fAntes=d.fotos.filter(f=>f.tipo==='antes'), fDepois=d.fotos.filter(f=>f.tipo==='depois');
   const etapas = ETAPAS.filter(e=> e.id!=='aprovado' || g);
   return html`<${Modal} title=${t.titulo} wide onClose=${fechar}
     footer=${html`${g&&excl===null?html`<button class="btn danger" onClick=${()=>setExcl('')}>${I('trash')} Excluir</button>`:null}<span class="grow"></span>${pode&&(g||t.status!=='aprovado')?html`<button class="btn" onClick=${()=>setEdit(true)}>${I('edit')} Editar</button>`:null}<button class="btn pri" onClick=${fechar}>Fechar</button>`}>
     <div class="stack gap16">
       ${excl!==null?html`<div class="confirm"><span class="grow">Excluir esta tarefa? Diga o motivo.</span><input class="sm" style="max-width:260px" value=${excl} onInput=${e=>setExcl(e.target.value)} placeholder="Motivo"/><button class="btn sm dangerfill" disabled=${!excl.trim()} onClick=${excluir}>Excluir</button><button class="btn sm" onClick=${()=>setExcl(null)}>Cancelar</button></div>`:null}
       <div class="row gap8 wrap">
-        ${t.prioridade?Pill('Prioritária','bad'):null}${prazoPill(t)}${Pill(ETAPA[t.status].t.split(' ·')[0], t.status==='aprovado'||t.status==='feito'?'ok':t.status==='falta_material'?'warn':'')}
+        ${prioPill(t)}${prazoPill(t)}${Pill(ETAPA[t.status].t.split(' ·')[0], t.status==='aprovado'||t.status==='feito'?'ok':t.status==='falta_material'?'warn':'')}
         <span class="small muted">${t.local?t.local+' · ':''}${nomeDe(t.responsavel_id)}${t.prazo?' · prazo '+fData(t.prazo):''}</span>
       </div>
       ${t.orientacoes?html`<div><div class="lbl">Orientações</div><p style="white-space:pre-wrap;margin-top:4px">${t.orientacoes}</p></div>`:null}
       ${t.material?html`<div class="banner warn" style="margin:0">${I('compras')}<span><b>Material:</b> ${t.material}</span></div>`:null}
+      <div class="frow">
+        <div><div class="lbl" style="margin-bottom:6px">Antes · o que precisa fazer</div>${fAntes.length||pode?html`<div class="row gap8 wrap"><${Galeria} fotos=${fAntes} apagar=${podeApagar}/>${pode&&fAntes.length<6?html`<${FotosNovas} fotos=${[]} setFotos=${l=>addFoto('antes',l)} max=${6-fAntes.length} rotulo="Foto"/>`:null}</div>`:html`<p class="small muted">Sem foto.</p>`}</div>
+        <div><div class="lbl" style="margin-bottom:6px">Depois · serviço pronto</div>${fDepois.length?html`<${Galeria} fotos=${fDepois} apagar=${podeApagar}/>`:html`<p class="small muted">${aberta(t)?'Pedida ao marcar como feito.':'Sem foto.'}</p>`}</div>
+      </div>
       ${pode && !(t.status==='aprovado' && !g) ? html`<div><div class="lbl" style="margin-bottom:6px">Etapa</div><div class="etapas">${etapas.map(e=>html`<button class=${'btn sm'+(t.status===e.id?' on':'')} disabled=${e.id==='aprovado'&&t.status!=='feito'&&t.status!=='aprovado'} onClick=${()=>mover(t,e.id,abrirTexto)}>${e.t.split(' ·')[0]}</button>`)}</div></div>` : null}
       ${pode ? html`<form class="card pad stack gap8" onSubmit=${registrar}>
         <div class="seg"><button type="button" class=${reg.tipo==='servico'?'on':''} onClick=${()=>setReg({...reg,tipo:'servico'})}>Serviço feito</button><button type="button" class=${reg.tipo==='obs'?'on':''} onClick=${()=>setReg({...reg,tipo:'obs'})}>Observação</button></div>
@@ -799,10 +867,10 @@ function Detalhe({id, fechar, abrirTexto}){
 
 function Cartao({t, abrir}){
   const arrastar = podeMexer(t) && window.matchMedia('(min-width:768px)').matches;
-  return html`<button class=${'tcard'+(t.prioridade&&aberta(t)?' pri':'')} draggable=${arrastar} onDragStart=${e=>{ e.dataTransfer.setData('text/plain',t.id); }} onClick=${()=>abrir(t.id)}>
+  return html`<button class=${'tcard'+(t.prioridade>=2&&aberta(t)?' p'+t.prioridade:'')} draggable=${arrastar} onDragStart=${e=>{ e.dataTransfer.setData('text/plain',t.id); }} onClick=${()=>abrir(t.id)}>
     <div class="tt">${t.titulo}</div>
-    <div class="meta">${prazoPill(t)}${t.local?html`<span>${t.local}</span>`:null}</div>
-    <div class="meta"><span>${I('alunos','ic sm')} ${t.responsavel_id?primeiroNome(nomeDe(t.responsavel_id)):'Sem responsável'}</span>${t.material&&t.status==='falta_material'?html`<span>${I('compras','ic sm')} material</span>`:null}${t.n_registros?html`<span>${I('file','ic sm')} ${t.n_registros}</span>`:null}</div>
+    <div class="meta">${prioPill(t)}${prazoPill(t)}${t.local?html`<span>${t.local}</span>`:null}</div>
+    <div class="meta"><span>${I('alunos','ic sm')} ${t.responsavel_id?primeiroNome(nomeDe(t.responsavel_id)):'Sem responsável'}</span>${t.material&&t.status==='falta_material'?html`<span>${I('compras','ic sm')} material</span>`:null}${t.n_registros?html`<span>${I('file','ic sm')} ${t.n_registros}</span>`:null}${t.n_fotos?html`<span>${I('camera','ic sm')} ${t.n_fotos}</span>`:null}</div>
   </button>`;
 }
 
@@ -814,7 +882,7 @@ function Quadro({abrir, abrirTexto}){
   const [nova,setNova]=useState(false);
   const lista = M.d.tarefas.filter(t=>
     (quem==='todas' || (quem==='minhas' ? (t.responsavel_id===M.d.eu.id || !t.responsavel_id) : t.responsavel_id===quem)) &&
-    (!soPri || t.prioridade) && (!busca || norm(t.titulo+' '+(t.local||'')).includes(norm(busca))));
+    (!soPri || t.prioridade>=2) && (!busca || norm(t.titulo+' '+(t.local||'')).includes(norm(busca))));
   const porEtapa = id => lista.filter(t=>t.status===id);
   const atrasadas = lista.filter(t=>aberta(t) && t.prazo && t.prazo<M.d.hoje).length;
   async function soltar(e, status){ e.preventDefault(); setSobre(null); const id=e.dataTransfer.getData('text/plain'); const t=M.d.tarefas.find(x=>x.id===id); if(t && podeMexer(t)) mover(t,status,abrirTexto); }
@@ -852,7 +920,7 @@ function Prazos({abrir}){
   return html`<div>
     <div class="pagehead"><div><h1>Prazos</h1><p class="sub">Tarefas em aberto pela data de entrega.</p></div></div>
     ${abertas.length? grupos.filter(([,l])=>l.length).map(([n,l])=>html`<div class="grupo-h">${n} · ${l.length}</div><div class="lst">${l.map(t=>html`<button class="lin" style="text-align:left;cursor:pointer;font:inherit;color:inherit" onClick=${()=>abrir(t.id)}>
-        <div class="grow"><b>${t.prioridade?'⚑ ':''}${t.titulo}</b><div class="sub">${t.local?t.local+' · ':''}${nomeDe(t.responsavel_id)} · ${ETAPA[t.status].t}</div></div>${prazoPill(t)||Pill('Sem prazo')}</button>`)}</div>`)
+        <div class="grow"><b>${t.titulo}</b><div class="sub">${t.local?t.local+' · ':''}${nomeDe(t.responsavel_id)} · ${ETAPA[t.status].t}</div></div>${prioPill(t)}${prazoPill(t)||Pill('Sem prazo')}</button>`)}</div>`)
       : html`<${Empty} t="Nenhuma tarefa em aberto.">Tudo em dia.<//>`}
   </div>`;
 }
