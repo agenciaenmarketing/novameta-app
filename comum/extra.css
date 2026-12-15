@@ -389,3 +389,10 @@ a.lin:hover,button.lin:hover{transform:translateX(3px);border-color:var(--ink-3)
 .ordem .icon-btn svg{transform:rotate(90deg)}
 .lin.est{flex-wrap:wrap}
 @media print{.nao-imprime,.side,.topbar,.menu-btn{display:none!important}}
+/* Manutenção: cartão inteiro na cor da prioridade (Urgente com destaque máximo) */
+.tcard.prio{border-left:5px solid var(--pc)}
+.tcard.prio.n3{border:2px solid var(--pc);border-left-width:6px;background:color-mix(in srgb,var(--pc) 10%,var(--surface))}
+.tcard.prio.n2{background:color-mix(in srgb,var(--pc) 6%,var(--surface))}
+.tcard.prio.fechada{border-left-color:var(--line);background:var(--surface)}
+.pill.atrasado{font-weight:700}
+a.pill.origem{text-decoration:none}

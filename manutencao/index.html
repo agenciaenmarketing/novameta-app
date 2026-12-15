@@ -847,6 +847,13 @@ a.lin:hover,button.lin:hover{transform:translateX(3px);border-color:var(--ink-3)
 .ordem .icon-btn svg{transform:rotate(90deg)}
 .lin.est{flex-wrap:wrap}
 @media print{.nao-imprime,.side,.topbar,.menu-btn{display:none!important}}
+/* Manutenção: cartão inteiro na cor da prioridade (Urgente com destaque máximo) */
+.tcard.prio{border-left:5px solid var(--pc)}
+.tcard.prio.n3{border:2px solid var(--pc);border-left-width:6px;background:color-mix(in srgb,var(--pc) 10%,var(--surface))}
+.tcard.prio.n2{background:color-mix(in srgb,var(--pc) 6%,var(--surface))}
+.tcard.prio.fechada{border-left-color:var(--line);background:var(--surface)}
+.pill.atrasado{font-weight:700}
+a.pill.origem{text-decoration:none}
 </style>
 </head><body>
 <div id="app"><div class="gate"><div class="loading"><span class="spin"></span>Carregando o quadro…</div></div></div>
@@ -1091,8 +1098,11 @@ const ETAPAS = [
   {id:'aprovado', t:'Aprovado', cor:'var(--ok)'},
 ];
 const ETAPA = Object.fromEntries(ETAPAS.map(e=>[e.id,e]));
-const PRIOS = [{v:0,t:'Baixa'},{v:1,t:'Normal'},{v:2,t:'Alta',k:'warn'},{v:3,t:'Urgente',k:'bad'}];
-const prioPill = t => t.prioridade>=2 && aberta(t) ? Pill(PRIOS[t.prioridade].t, PRIOS[t.prioridade].k) : null;
+// Prioridades: nome, cor e prazo vêm das Configurações da Direção (Portal).
+const prioPill = t => aberta(t) ? PrioPill(t.prioridade, M.d.prioridades) : null;
+/** Ordem padrão das colunas: prioridade, depois prazo (sem prazo por último). */
+const ordemPadrao = (a,b) => (b.prioridade-a.prioridade) || ((a.prazo||'9999').localeCompare(b.prazo||'9999')) || (a.criado_em||'').localeCompare(b.criado_em||'');
+const origemPill = t => t.origem==='limpeza' ? html`<a class="pill info origem" href="/limpeza/" onClick=${e=>{ e.stopPropagation(); lsSet('nm-lim-view','problemas'); }}>${I('limpeza','ic sm')} Origem: Limpeza</a>` : null;
 const PAPEL = {direcao:'Gestão', zelador:'Zeladoria', consulta:'Consulta'};
 const M = {d:null, set:null}; // estado da carga, visível para as telas
 
@@ -1104,7 +1114,7 @@ const aberta = t => !['feito','aprovado'].includes(t.status);
 function prazoPill(t){
   if (!t.prazo || !aberta(t)) return null;
   const d = diffDias(M.d.hoje, t.prazo);
-  if (d<0) return Pill('Atrasada '+fDataC(t.prazo),'bad');
+  if (d<0) return html`<span class="pill bad atrasado">Atrasado · ${-d} dia${d===-1?'':'s'}</span>`;
   if (d===0) return Pill('Para hoje','warn');
   if (d<=2) return Pill('Até '+fDataC(t.prazo),'warn');
   return Pill('Até '+fDataC(t.prazo));
@@ -1163,7 +1173,7 @@ function FormTarefa({t, fechar, onSalvo}){
         <${Fld} label="Responsável"><select value=${f.responsavel_id||''} onChange=${up('responsavel_id')}><option value="">Sem responsável (qualquer um)</option>${zel.map(p=>html`<option value=${p.id}>${p.nome}</option>`)}</select><//>
       </div>
       <${Fld} label="Orientações" hint="Como fazer, cuidados, quem procurar."><textarea value=${f.orientacoes||''} onInput=${up('orientacoes')}></textarea><//>` : null}
-      ${g||!t ? html`<${Fld} label="Prioridade"><div class="seg">${PRIOS.map(p=>html`<button type="button" class=${(+f.prioridade===p.v?'on ':'')+'p'+p.v} onClick=${()=>setF({...f,prioridade:p.v})}>${p.t}</button>`)}</div><//>` : null}
+      ${g||!t ? html`<${Fld} label="Prioridade" hint=${g&&!f.prazo?'Sem prazo definido: a prioridade sugere o prazo pelo SLA da Direção.':''}><${PrioSeg} v=${f.prioridade} set=${v=>setF({...f,prioridade:v, prazo: f.prazo || (g ? addDias(M.d.hoje, Math.max(0, Math.ceil(prioDe(v,M.d.prioridades).sla_horas/24))) : f.prazo)})} lista=${M.d.prioridades}/><//>` : null}
       ${!t ? html`<${Fld} label="Fotos do que precisa fazer" hint="Opcional. Ajuda a equipe a achar e entender o problema."><${FotosNovas} fotos=${fotos} setFotos=${setFotos}/><//>` : null}
       <${Fld} label="Material que falta comprar" hint="Deixe em branco se tem tudo."><textarea value=${f.material||''} onInput=${up('material')}></textarea><//>
     </form>
@@ -1184,7 +1194,8 @@ function Detalhe({id, fechar, abrirTexto}){
     setBusy(false); }
   async function excluir(){ if(!excl?.trim()) return; try{ await api('manutencao/excluir',{id, motivo:excl}); M.set({tarefas:M.d.tarefas.filter(x=>x.id!==id)}); toast('Tarefa excluída.'); fechar(); }catch(er){ toast(er.message,'erro'); } }
   async function addFoto(tipo, lista){ setBusy(true); try{ let r; for (const foto of lista) r=await api('manutencao/foto',{id, tipo, foto}); setD(r); trocarTarefa(r.tarefa); toast('Foto salva.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
-  async function apagarFoto(f){ if(!confirm('Apagar esta foto?')) return; try{ const r=await api('manutencao/foto_excluir',{foto_id:f.id}); setD(r); trocarTarefa(r.tarefa); toast('Foto apagada.'); }catch(er){ toast(er.message,'erro'); } }
+  const conf=useRef(null);
+  async function apagarFoto(f){ if(conf.current!==f.id){ conf.current=f.id; setTimeout(()=>{ if(conf.current===f.id) conf.current=null; },4000); toast('Toque de novo para apagar a foto.'); return; } conf.current=null; try{ const r=await api('manutencao/foto_excluir',{foto_id:f.id}); setD(r); trocarTarefa(r.tarefa); toast('Foto apagada.'); }catch(er){ toast(er.message,'erro'); } }
   const podeApagar = f => (g || f.por===M.d.eu.id) && (g || t.status!=='aprovado') ? apagarFoto : null;
   const fAntes=d.fotos.filter(f=>f.tipo==='antes'), fDepois=d.fotos.filter(f=>f.tipo==='depois');
   const etapas = ETAPAS.filter(e=> e.id!=='aprovado' || g);
@@ -1193,7 +1204,7 @@ function Detalhe({id, fechar, abrirTexto}){
     <div class="stack gap16">
       ${excl!==null?html`<div class="confirm"><span class="grow">Excluir esta tarefa? Diga o motivo.</span><input class="sm" style="max-width:260px" value=${excl} onInput=${e=>setExcl(e.target.value)} placeholder="Motivo"/><button class="btn sm dangerfill" disabled=${!excl.trim()} onClick=${excluir}>Excluir</button><button class="btn sm" onClick=${()=>setExcl(null)}>Cancelar</button></div>`:null}
       <div class="row gap8 wrap">
-        ${prioPill(t)}${prazoPill(t)}${Pill(ETAPA[t.status].t.split(' ·')[0], t.status==='aprovado'||t.status==='feito'?'ok':t.status==='falta_material'?'warn':'')}
+        ${prioPill(t)}${prazoPill(t)}${origemPill(t)}${Pill(ETAPA[t.status].t.split(' ·')[0], t.status==='aprovado'||t.status==='feito'?'ok':t.status==='falta_material'?'warn':'')}
         <span class="small muted">${t.local?t.local+' · ':''}${nomeDe(t.responsavel_id)}${t.prazo?' · prazo '+fData(t.prazo):''}</span>
       </div>
       ${t.orientacoes?html`<div><div class="lbl">Orientações</div><p style="white-space:pre-wrap;margin-top:4px">${t.orientacoes}</p></div>`:null}
@@ -1218,9 +1229,10 @@ function Detalhe({id, fechar, abrirTexto}){
 
 function Cartao({t, abrir}){
   const arrastar = podeMexer(t) && window.matchMedia('(min-width:768px)').matches;
-  return html`<button class=${'tcard'+(t.prioridade>=2&&aberta(t)?' p'+t.prioridade:'')} draggable=${arrastar} onDragStart=${e=>{ e.dataTransfer.setData('text/plain',t.id); }} onClick=${()=>abrir(t.id)}>
+  const p=prioDe(t.prioridade, M.d.prioridades);
+  return html`<button class=${'tcard prio n'+p.nivel+(aberta(t)?'':' fechada')} style=${'--pc:'+p.cor} draggable=${arrastar} onDragStart=${e=>{ e.dataTransfer.setData('text/plain',t.id); }} onClick=${()=>abrir(t.id)}>
     <div class="tt">${t.titulo}</div>
-    <div class="meta">${prioPill(t)}${prazoPill(t)}${t.local?html`<span>${t.local}</span>`:null}</div>
+    <div class="meta">${prioPill(t)}${prazoPill(t)}${origemPill(t)}${t.local?html`<span>${t.local}</span>`:null}</div>
     <div class="meta"><span>${I('alunos','ic sm')} ${t.responsavel_id?primeiroNome(nomeDe(t.responsavel_id)):'Sem responsável'}</span>${t.material&&t.status==='falta_material'?html`<span>${I('compras','ic sm')} material</span>`:null}${t.n_registros?html`<span>${I('file','ic sm')} ${t.n_registros}</span>`:null}${t.n_fotos?html`<span>${I('camera','ic sm')} ${t.n_fotos}</span>`:null}</div>
   </button>`;
 }
@@ -1234,7 +1246,7 @@ function Quadro({abrir, abrirTexto}){
   const lista = M.d.tarefas.filter(t=>
     (quem==='todas' || (quem==='minhas' ? (t.responsavel_id===M.d.eu.id || !t.responsavel_id) : t.responsavel_id===quem)) &&
     (!soPri || t.prioridade>=2) && (!busca || norm(t.titulo+' '+(t.local||'')).includes(norm(busca))));
-  const porEtapa = id => lista.filter(t=>t.status===id);
+  const porEtapa = id => lista.filter(t=>t.status===id).sort(ordemPadrao);
   const atrasadas = lista.filter(t=>aberta(t) && t.prazo && t.prazo<M.d.hoje).length;
   async function soltar(e, status){ e.preventDefault(); setSobre(null); const id=e.dataTransfer.getData('text/plain'); const t=M.d.tarefas.find(x=>x.id===id); if(t && podeMexer(t)) mover(t,status,abrirTexto); }
   return html`<div>
@@ -1307,7 +1319,7 @@ function Material({abrir}){
 function App(){
   const [st, , mesclar] = useCarga('manutencao/carregar');
   const [view,setView]=useState(lsGet('nm-man-view')||'quadro');
-  const [aberta_,setAberta]=useState(null); const [texto,setTexto]=useState(null);
+  const [aberta_,setAberta]=useState(()=>{ const id=new URLSearchParams(location.search).get('tarefa'); if(id) history.replaceState(null,'',location.pathname); return id; }); const [texto,setTexto]=useState(null);
   M.d=st.d; M.set=mesclar;
   if (!st.ok) return html`<${Carregando} t="Carregando o quadro…"/>`;
   if (st.erro) return html`<${SemAcesso} sistema="Manutenção" msg=${st.erro.message}/>`;
@@ -1327,7 +1339,7 @@ function App(){
   const V={quadro:Quadro, prazos:Prazos, dia:Dia, material:Material}[view]||Quadro;
   return html`<${Shell} sistema="Manutenção" nav=${nav} atual=${view} ir=${ir} quem=${d.eu.nome} papel=${PAPEL[d.eu.papel]}>
     <${V} abrir=${setAberta} abrirTexto=${abrirTexto}/>
-    ${aberta_?html`<${Detalhe} id=${aberta_} fechar=${()=>setAberta(null)} abrirTexto=${abrirTexto}/>`:null}
+    ${aberta_&&d.tarefas.some(t=>t.id===aberta_)?html`<${Detalhe} id=${aberta_} fechar=${()=>setAberta(null)} abrirTexto=${abrirTexto}/>`:null}
     ${texto?html`<${TextoEtapa} alvo=${texto} fechar=${()=>setTexto(null)}/>`:null}
   <//>`;
 }

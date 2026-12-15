@@ -15,3 +15,10 @@
 - Fotos "antes" (o que precisa fazer) ao criar ou no detalhe; foto "depois" obrigatória para marcar Feito (config `man_foto_feito_obrigatoria`, padrão sim). Até 6 por tipo.
 - Fotos comprimidas no aparelho (1280 px, JPEG) e guardadas fora do public_html (`arquivos/`, config `arquivos_dir`); servidas por `/api/arquivo?id=` só para quem tem acesso ao sistema.
 - Parte comum: `comum/nucleo.js` ganhou `comprimirFoto`, `FotosNovas`, `Galeria` e o ícone `camera`; `api/nucleo/arquivos.php` + tabela `arquivos` (`api/sql/050_arquivos.sql`).
+
+## dez/2026 — pacote de alterações, seção 2
+- Cartões na cor da prioridade (lista da Direção em Configurações do Portal; Urgente com borda e fundo vermelho claro).
+- Colunas ordenadas por prioridade e depois prazo; prazo vencido mostra "Atrasado · N dias".
+- Prioridade escolhida sugere o prazo pelo SLA quando a tarefa ainda não tem prazo.
+- Tarefas vindas da Limpeza: selo "Origem: Limpeza" com link; concluir fecha o problema lá. Link direto: /manutencao/?tarefa=<id>.
+- Apagar foto sem confirm() do navegador (toque duas vezes).

@@ -65,6 +65,7 @@ function man_carregar(): array
     return [
         'eu' => ['id' => CtxMan::$u['id'], 'nome' => CtxMan::$u['nome'], 'papel' => CtxMan::$papel],
         'hoje' => man_hoje(),
+        'prioridades' => prioridades(),
         'tarefas' => array_map('man_linha', $rows),
         'equipe' => $equipe,
         'nomes' => q('SELECT id, nome FROM usuarios')->fetchAll(PDO::FETCH_KEY_PAIR),
