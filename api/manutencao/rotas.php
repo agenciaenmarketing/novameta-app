@@ -50,6 +50,7 @@ function man_linha(array $r): array
         'feito_em' => iso_ts($r['feito_em']), 'aprovado_em' => iso_ts($r['aprovado_em']), 'aprovado_por' => $r['aprovado_por'],
         'n_registros' => (int) ($r['n_registros'] ?? 0),
         'n_fotos' => (int) ($r['n_fotos'] ?? 0),
+        'origem' => $r['origem'] ?? null, 'origem_id' => $r['origem_id'] ?? null,
     ];
 }
 
@@ -175,6 +176,7 @@ function man_mover(string $id, string $status, string $texto, array $fotos = [])
     q('UPDATE man_tarefas SET ' . implode(', ', $sets) . ' WHERE id = ?', $args);
     man_reg($id, 'etapa', ETAPA_NOME[$de] . ' → ' . ETAPA_NOME[$status] . ($texto !== '' ? ': ' . $texto : ''));
     auditar('manutencao', 'man_tarefas', $id, 'status', CtxMan::$u['id'], ['status' => $de], ['status' => $status], $texto ?: null);
+    evento_tarefa_manutencao($t, $status, CtxMan::$u['id']);
     return man_tarefa($id);
 }
 
@@ -196,6 +198,7 @@ function man_excluir(string $id, string $motivo): array
     $t = man_buscar($id);
     apagar_fotos_de('manutencao', $id);
     q('DELETE FROM man_tarefas WHERE id = ?', [$id]);
+    q('UPDATE lim_ocorrencias SET man_tarefa_id = NULL WHERE man_tarefa_id = ?', [$id]);
     auditar('manutencao', 'man_tarefas', $id, 'delete', CtxMan::$u['id'], $t, null, $motivo);
     return ['ok' => true];
 }

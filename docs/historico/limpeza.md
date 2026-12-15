@@ -11,3 +11,11 @@
 
 ## Próximas fases
 - Estoque do almoxarifado com lotes/FEFO; reposição e compras; e-mails; relatórios; folha de contingência em PDF.
+
+## dez/2026 — pacote de alterações, seção 1
+- Checklist editável (lim_procedimentos, ids 1–8 preservados): flag obrigatório por item, ordem, ativo; produto + quantidade para baixa automática.
+- Registro só bloqueia quando falta item obrigatório; a mensagem lista os itens que faltam (tela e API).
+- Estoque no motor comum api/nucleo/estoque.php (est_produtos/est_movimentos, bu = limpeza): entrada, saída, baixa automática, ajuste, perda; motivo e usuário em tudo; alerta por e-mail ao cruzar o mínimo (Configurações da Direção).
+- Precisa comprar (zerados primeiro, sugestão ideal − atual, CSV e impressão/PDF, pedido feito → recebido gera entrada) e Consumo (por produto e banheiro, média diária, dias até zerar).
+- Tipos de problema editáveis (lim_tipos_problema) com gera_tarefa_manutencao: cria tarefa na Manutenção (origem/origem_id) com foto, local e prioridade; a tarefa concluída fecha o problema e avisa quem reportou (api/nucleo/eventos.php).
+- QR novo sem confirm() do navegador.

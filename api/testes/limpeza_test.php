@@ -77,8 +77,44 @@ ok(req('cel', 'limpeza/registrar', ['fotos' => []] + $reg + ['pin_token' => $tok
 ok(req('cel', 'limpeza/registrar', ['k' => 'x'] + $reg + ['pin_token' => $tok])[0] === 403, 'QR inválido não registra');
 $e1 = req('cel', 'limpeza/registrar', $reg + ['pin_token' => $tok]);
 ok($e1[0] === 200 && $e1[1]['execucao']['colaborador_id'] === $ana && $e1[1]['execucao']['cumpriu'] && in_array($e1[1]['execucao']['status'], ['NO_PRAZO', 'ATRASADA'], true) && count($e1[1]['execucao']['fotos']) === 1, 'equipe registra com foto e hora do servidor', $e1[1]);
-$e2 = req('cel', 'limpeza/registrar', ['procedimentos' => [5]] + $reg + ['pin_token' => $tok]);
-ok($e2[0] === 200 && $e2[1]['execucao']['status'] === 'EXTRA' && !$e2[1]['execucao']['cumpriu'], 'segunda no mesmo dia é EXTRA e sem obrigatórios', $e2[1]);
+$sem = req('cel', 'limpeza/registrar', ['procedimentos' => [1, 5]] + $reg + ['pin_token' => $tok]);
+ok($sem[0] === 400 && str_contains($sem[1]['error'], 'Limpeza do vaso sanitário, Limpeza da pia, Limpeza do piso') && !str_contains($sem[1]['error'], 'Coleta'), 'falta de obrigatório bloqueia e lista só os que faltam', $sem[1]);
+// estoque: entrada, baixa automática pelo checklist, mínimo e precisa comprar
+$prods = req('ges', 'limpeza/carregar', [])[1]['produtos'];
+ok(count($prods) === 12, '12 produtos iniciais', count($prods));
+$ph = array_values(array_filter($prods, fn ($x) => $x['nome'] === 'Papel higiênico'))[0];
+ok(req('cel', 'limpeza/mov', ['produto_id' => $ph['id'], 'tipo' => 'ENTRADA', 'qtd' => 30, 'motivo' => 'x', 'pin_token' => $tok])[0] === 403, 'equipe não lança estoque');
+ok(req('sup', 'limpeza/mov', ['produto_id' => $ph['id'], 'tipo' => 'ENTRADA', 'qtd' => 30])[0] === 400, 'movimentação exige motivo');
+$mv = req('sup', 'limpeza/mov', ['produto_id' => $ph['id'], 'tipo' => 'ENTRADA', 'qtd' => 30, 'motivo' => 'Compra do mês']);
+ok($mv[0] === 200 && array_values(array_filter($mv[1]['produtos'], fn ($x) => $x['id'] === $ph['id']))[0]['estoque'] == 30, 'entrada soma no estoque', $mv[1]);
+ok(req('sup', 'limpeza/mov', ['produto_id' => $ph['id'], 'tipo' => 'SAIDA', 'qtd' => 99, 'motivo' => 'uso'])[0] === 400, 'saída maior que o estoque recusada');
+req('dono', 'portal/config_salvar', ['alertas' => ['estoque_minimo' => 'compras-lim@teste.com']]);
+$e2 = req('cel', 'limpeza/registrar', ['procedimentos' => [1, 2, 3, 4, 5]] + $reg + ['pin_token' => $tok]);
+ok($e2[0] === 200 && $e2[1]['execucao']['status'] === 'EXTRA' && $e2[1]['execucao']['cumpriu'], 'segunda no mesmo dia é EXTRA', $e2[1]);
+$mvs = req('sup', 'limpeza/movimentos', ['produto_id' => $ph['id']])[1]['movimentos'];
+ok($mvs[0]['tipo'] === 'BAIXA_AUTO' && $mvs[0]['qtd'] == -1 && $mvs[0]['saldo'] == 29 && $mvs[0]['ambiente_id'] === 'BAN01', 'refil de papel higiênico dá baixa automática de 1 rolo', $mvs[0]);
+$aj = req('sup', 'limpeza/mov', ['produto_id' => $ph['id'], 'tipo' => 'AJUSTE', 'qtd' => 6, 'motivo' => 'Contagem de sexta']);
+$cp = req('sup', 'limpeza/compras', [])[1]['compras'];
+$cph = array_values(array_filter($cp, fn ($x) => $x['id'] === $ph['id']))[0] ?? null;
+ok($aj[0] === 200 && $cph && $cph['situacao'] === 'BAIXO' && $cph['sugerido'] == 90 && $cp[0]['situacao'] === 'ZERADO', 'ajuste abaixo do mínimo entra no Precisa comprar (zerados primeiro, sugere ideal − atual)', $cp);
+ok(str_contains((string) @file_get_contents((string) getenv('NM_EMAILS')), 'compras-lim@teste.com'), 'alerta por e-mail ao cruzar o mínimo');
+ok(req('sup', 'limpeza/pedido', ['id' => $ph['id'], 'feito' => true])[1]['produto']['pedido_qtd'] == 90, 'marca pedido feito com a quantidade sugerida');
+$rc = req('sup', 'limpeza/recebido', ['id' => $ph['id']]);
+ok($rc[0] === 200 && $rc[1]['produto']['estoque'] == 96 && $rc[1]['produto']['pedido_em'] === null, 'recebido gera entrada e limpa o pedido', $rc[1]);
+$rel = req('sup', 'limpeza/relatorio', ['de' => date('Y-m-d', strtotime('-6 days')), 'ate' => date('Y-m-d')])[1];
+$rph = array_values(array_filter($rel['produtos'], fn ($x) => $x['id'] === $ph['id']))[0];
+ok($rph['consumo'] == 1 && $rel['dias'] === 7 && $rel['ambientes'][0]['ambiente_id'] === 'BAN01', 'relatório de consumo por produto e por banheiro', $rel);
+// checklist editável
+ok(req('sup', 'limpeza/proc_salvar', ['proc' => ['nome' => 'X']])[0] === 403, 'só a gestão edita o checklist');
+$pc = req('ges', 'limpeza/proc_salvar', ['proc' => ['id' => 6, 'nome' => 'Refil de copo', 'obrigatorio' => true, 'produto_id' => $ph['id'], 'qtd' => 2]]);
+$p6 = array_values(array_filter($pc[1]['procs'], fn ($x) => $x['id'] === 6))[0];
+ok($pc[0] === 200 && $p6['obrigatorio'] && $p6['qtd'] == 2, 'gestão marca item como obrigatório e vincula produto', $p6);
+$a2 = array_values(array_filter($pc[1]['ambientes'], fn ($a) => $a['id'] === 'BAN02'))[0];
+ok(in_array(6, $a2['obrigatorios'], true), 'banheiro sem regra própria segue a flag do item');
+req('ges', 'limpeza/proc_salvar', ['proc' => ['id' => 6, 'nome' => 'Refil de copo', 'obrigatorio' => false]]);
+$nv = req('ges', 'limpeza/proc_salvar', ['proc' => ['nome' => 'Limpeza do espelho']]);
+ok($nv[0] === 200 && count($nv[1]['procs']) === 9, 'gestão cria item novo');
+ok(req('ges', 'limpeza/csv_inexistente', [])[0] === 404, 'rota desconhecida 404');
 $foto = $e1[1]['execucao']['fotos'][0];
 ok(req('cel', 'arquivo?id=' . $foto, null, 'GET')[0] === 200, 'equipe vê a foto');
 $cel = req('cel', 'limpeza/carregar', ['pin_token' => $tok])[1];
@@ -102,10 +138,25 @@ ok(req('cel', 'limpeza/retroativo', ['data' => $ontem, 'ambiente_id' => 'BAN03',
 ok(req('sup', 'limpeza/retroativo', ['data' => date('Y-m-d', strtotime('+2 days')), 'ambiente_id' => 'BAN03', 'procedimentos' => [1], 'motivo' => 'x'])[0] === 400, 'retroativo no futuro recusado');
 
 // ocorrência
-ok(req('cel', 'limpeza/ocorrencia', ['ambiente_id' => 'BAN04', 'tipo' => 'VAZAMENTO', 'descricao' => 'Torneira pingando', 'foto' => FOTO, 'pin_token' => $tok])[0] === 200, 'equipe reporta problema com foto');
+ok(req('cel', 'limpeza/ocorrencia', ['ambiente_id' => 'BAN04', 'tipo' => 'NAOEXISTE', 'descricao' => 'x', 'pin_token' => $tok])[0] === 400, 'tipo de problema inválido recusado');
+$ro = req('cel', 'limpeza/ocorrencia', ['ambiente_id' => 'BAN04', 'tipo' => 'VAZAMENTO', 'prioridade' => 3, 'descricao' => 'Torneira pingando', 'foto' => FOTO, 'pin_token' => $tok]);
+ok($ro[0] === 200 && $ro[1]['man_tarefa_id'], 'problema do grupo Manutenção cria tarefa no quadro', $ro[1]);
+$ro2 = req('cel', 'limpeza/ocorrencia', ['ambiente_id' => 'BAN05', 'tipo' => 'FALTA_PRODUTO', 'descricao' => 'Acabou sabonete', 'pin_token' => $tok]);
+ok($ro2[0] === 200 && !$ro2[1]['man_tarefa_id'], 'falta de produto não vira tarefa');
 $oc = req('sup', 'limpeza/ocorrencias', []);
-ok($oc[0] === 200 && count($oc[1]['ocorrencias']) === 1 && count($oc[1]['ocorrencias'][0]['fotos']) === 1, 'supervisão vê a ocorrência', $oc[1]);
-ok(req('sup', 'limpeza/ocorrencia_resolver', ['id' => $oc[1]['ocorrencias'][0]['id']])[1]['ocorrencias'][0]['status'] === 'RESOLVIDA', 'supervisão resolve');
+$o1 = array_values(array_filter($oc[1]['ocorrencias'], fn ($o) => $o['id'] === $ro[1]['id']))[0];
+ok($oc[0] === 200 && count($oc[1]['ocorrencias']) === 2 && count($o1['fotos']) === 1 && $o1['tarefa_status'] === 'a_fazer' && $o1['tipo_nome'] === 'Vazamento', 'supervisão vê a ocorrência com o status da tarefa', $o1);
+ok(req('sup', 'limpeza/ocorrencia_resolver', ['id' => $o1['id']])[0] === 400, 'problema com tarefa fecha só pela Manutenção');
+convidar('man', 'man-lim@teste.com', ['manutencao' => ['direcao']]);
+$tm = array_values(array_filter(req('man', 'manutencao/carregar', [])[1]['tarefas'], fn ($t) => $t['id'] === $ro[1]['man_tarefa_id']))[0] ?? null;
+ok($tm && $tm['origem'] === 'limpeza' && $tm['origem_id'] === $o1['id'] && $tm['prioridade'] === 3 && str_contains($tm['local'], 'Banheiro 04') && $tm['n_fotos'] >= 1, 'tarefa guarda origem, local, prioridade e foto', $tm);
+ok(req('man', 'manutencao/mover', ['id' => $tm['id'], 'status' => 'feito', 'fotos' => [FOTO]])[0] === 200, 'manutenção conclui com foto');
+$o1b = array_values(array_filter(req('sup', 'limpeza/ocorrencias', [])[1]['ocorrencias'], fn ($o) => $o['id'] === $o1['id']))[0];
+ok($o1b['status'] === 'RESOLVIDA' && $o1b['tarefa_status'] === 'feito', 'concluir a tarefa fecha o problema da limpeza', $o1b);
+ok(str_contains((string) @file_get_contents((string) getenv('NM_EMAILS')), 'concluiu o problema reportado'), 'quem reportou é avisado');
+ok(req('sup', 'limpeza/ocorrencia_resolver', ['id' => $ro2[1]['id']])[0] === 200, 'supervisão resolve problema sem tarefa');
+$tp = req('ges', 'limpeza/tipo_salvar', ['tipo' => ['nome' => 'Ar-condicionado', 'gera_tarefa_manutencao' => true]]);
+ok($tp[0] === 200 && (bool) array_filter($tp[1]['tipos_problema'], fn ($t) => $t['nome'] === 'Ar-condicionado' && $t['gera_tarefa_manutencao']), 'gestão cria tipo de problema do grupo Manutenção');
 
 // QR regenerado invalida o antigo
 req('ges', 'limpeza/qr_regenerar', ['id' => 'BAN01']);
@@ -116,7 +167,7 @@ $am = req('ges', 'limpeza/ambiente_salvar', ['ambiente' => ['id' => 'BAN01', 'no
 $a1 = array_values(array_filter($am[1]['todos_ambientes'] ?? [], fn ($a) => $a['id'] === 'BAN01'))[0] ?? null;
 ok($am[0] === 200 && $a1['nome'] === 'Banheiro Feminino Térreo' && $a1['horario_limite'] === '09:30' && $a1['obrigatorios'] === [1, 2], 'gestão edita ambiente', $am[1]);
 ok(req('ges', 'limpeza/config_salvar', ['config' => ['horario_limite' => '25:00']])[0] === 400, 'config com horário inválido recusada');
-ok(req('ges', 'limpeza/config_salvar', ['config' => ['horario_limite' => '10:30', 'fechamento' => '18:00', 'tolerancia_min' => 20, 'obrigatorios' => [1, 2, 3, 4], 'dias_operacao' => [1, 2, 3, 4, 5, 6], 'fotos_min' => 1, 'fotos_max' => 3]])[0] === 200, 'gestão salva configuração');
+ok(req('ges', 'limpeza/config_salvar', ['config' => ['horario_limite' => '10:30', 'fechamento' => '18:00', 'tolerancia_min' => 20, 'dias_operacao' => [1, 2, 3, 4, 5, 6], 'fotos_min' => 1, 'fotos_max' => 3]])[0] === 200, 'gestão salva configuração');
 
 // portal
 $hj = req('sup', 'portal/hoje', [])[1];

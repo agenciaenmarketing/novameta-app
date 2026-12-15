@@ -3,9 +3,7 @@
 // checklist dos 8 procedimentos com foto obrigatória (hora do servidor), pendências do dia e validação pela supervisão.
 declare(strict_types=1);
 
-const LIM_PROC = [1 => 'Coleta de lixo', 2 => 'Limpeza do vaso sanitário', 3 => 'Limpeza da pia', 4 => 'Limpeza do piso',
-    5 => 'Refil de papel higiênico', 6 => 'Refil de copo', 7 => 'Refil de sabonete', 8 => 'Refil de papel para secar as mãos'];
-const LIM_OCO_TIPOS = ['VAZAMENTO', 'DANO', 'FALTA_PRODUTO', 'ENTUPIMENTO', 'OUTRO'];
+// Itens do checklist (lim_procedimentos), tipos de problema (lim_tipos_problema) e produtos (est_produtos) são editáveis pela gestão.
 
 final class CtxLim
 {
@@ -19,16 +17,18 @@ final class CtxLim
 
 function rotas_limpeza(string $acao, string $metodo): never
 {
-    if ($metodo !== 'POST') throw new ErroApi('Use POST.', 405);
     $u = exigir_login();
     $p = papeis($u, 'limpeza');
     CtxLim::$u = $u;
     CtxLim::$papel = in_array('direcao', $p, true) ? 'direcao' : (in_array('supervisao', $p, true) ? 'supervisao' : (in_array('equipe', $p, true) ? 'equipe' : ''));
     if (!CtxLim::$papel) throw new ErroApi('Você não tem acesso à Limpeza. Peça ao administrador do Portal.', 403);
+    if ($metodo === 'GET' && $acao === 'compras_csv') { if (!CtxLim::sup()) throw new ErroApi('Só a supervisão faz isso.', 403); est_compras_csv('limpeza'); }
+    if ($metodo !== 'POST') throw new ErroApi('Use POST.', 405);
     $d = entrada();
     CtxLim::$colab = lim_pin_valido((string) ($d['pin_token'] ?? ''));
-    $sup = ['dia', 'execucoes', 'validar', 'dispensar', 'desfazer_dispensa', 'retroativo', 'ocorrencia_resolver', 'execucao'];
-    $ger = ['ambiente_salvar', 'qr', 'qr_regenerar', 'colab_salvar', 'config_salvar'];
+    $sup = ['dia', 'execucoes', 'validar', 'dispensar', 'desfazer_dispensa', 'retroativo', 'ocorrencia_resolver', 'execucao',
+        'estoque', 'mov', 'compras', 'pedido', 'recebido', 'movimentos', 'relatorio'];
+    $ger = ['ambiente_salvar', 'qr', 'qr_regenerar', 'colab_salvar', 'config_salvar', 'proc_salvar', 'tipo_salvar', 'produto_salvar', 'ordem'];
     if (in_array($acao, $sup, true) && !CtxLim::sup()) throw new ErroApi('Só a supervisão faz isso.', 403);
     if (in_array($acao, $ger, true) && !CtxLim::ger()) throw new ErroApi('Só a gestão faz isso.', 403);
     responder(match ($acao) {
@@ -51,6 +51,17 @@ function rotas_limpeza(string $acao, string $metodo): never
         'qr_regenerar' => lim_qr_regenerar((string) ($d['id'] ?? '')),
         'colab_salvar' => lim_colab_salvar((array) ($d['colab'] ?? [])),
         'config_salvar' => lim_config_salvar((array) ($d['config'] ?? [])),
+        'proc_salvar' => lim_proc_salvar((array) ($d['proc'] ?? [])),
+        'tipo_salvar' => lim_tipo_salvar((array) ($d['tipo'] ?? [])),
+        'ordem' => lim_ordem((string) ($d['lista'] ?? ''), (array) ($d['ids'] ?? [])),
+        'produto_salvar' => ['produto' => est_produto_salvar('limpeza', (array) ($d['produto'] ?? []), $u['id'])] + lim_estoque(),
+        'estoque' => lim_estoque(),
+        'mov' => lim_mov($d),
+        'compras' => ['compras' => est_compras('limpeza')],
+        'pedido' => ['produto' => est_pedido('limpeza', (int) ($d['id'] ?? 0), !empty($d['feito']), est_num($d['qtd'] ?? 0), $u['id'])],
+        'recebido' => ['produto' => est_recebido('limpeza', (int) ($d['id'] ?? 0), est_num($d['qtd'] ?? 0), $u['id'])],
+        'movimentos' => ['movimentos' => est_movimentos('limpeza', $d)],
+        'relatorio' => est_relatorio('limpeza', lim_data((string) ($d['de'] ?? '')), lim_data((string) ($d['ate'] ?? ''))),
         default => throw new ErroApi('Rota não encontrada.', 404),
     });
 }
@@ -63,7 +74,21 @@ function lim_cfg(): array
     return $c;
 }
 function lim_cfg_int(string $k, int $padrao): int { return (int) (lim_cfg()[$k] ?? $padrao); }
-function lim_lista(string $s): array { return array_values(array_filter(array_map('intval', explode(',', $s)), fn ($n) => isset(LIM_PROC[$n]))); }
+function lim_lista(string $s): array { $t = lim_proc_todos(); return array_values(array_filter(array_map('intval', explode(',', $s)), fn ($n) => isset($t[$n]))); }
+
+/** Itens do checklist por id (inclui desativados, para o histórico), na ordem da tela. */
+function lim_proc_todos(bool $recarregar = false): array
+{
+    static $l = null;
+    if ($l === null || $recarregar) {
+        $l = [];
+        foreach (q('SELECT * FROM lim_procedimentos ORDER BY ordem, id')->fetchAll() as $r)
+            $l[(int) $r['id']] = ['id' => (int) $r['id'], 'nome' => $r['nome'], 'obrigatorio' => (bool) $r['obrigatorio'], 'ativo' => (bool) $r['ativo'],
+                'produto_id' => $r['produto_id'] === null ? null : (int) $r['produto_id'], 'qtd' => (float) $r['qtd'], 'ordem' => (int) $r['ordem']];
+    }
+    return $l;
+}
+function lim_obrig_padrao(): array { return array_keys(array_filter(lim_proc_todos(), fn ($p) => $p['ativo'] && $p['obrigatorio'])); }
 function lim_agora(): DateTimeImmutable { return new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')); }
 function lim_hoje(): string { return lim_agora()->format('Y-m-d'); }
 function lim_min(string $hhmm): int { [$h, $m] = array_map('intval', explode(':', $hhmm . ':0')); return $h * 60 + $m; }
@@ -142,8 +167,16 @@ function lim_ambientes(bool $todos = false): array
     return array_map(fn ($a) => [
         'id' => $a['id'], 'nome' => $a['nome'], 'local' => $a['local'], 'ativo' => (bool) $a['ativo'], 'ordem' => (int) $a['ordem'],
         'horario_limite' => $a['horario_limite'] ?: ($c['horario_limite'] ?? '10:00'), 'limite_proprio' => (bool) $a['horario_limite'],
-        'obrigatorios' => lim_lista($a['obrigatorios'] ?: ($c['obrigatorios'] ?? '1,2,3,4')), 'obrig_proprio' => (bool) $a['obrigatorios'],
+        'obrigatorios' => lim_obrig_amb($a['obrigatorios']), 'obrig_proprio' => (bool) $a['obrigatorios'],
     ], $rows);
+}
+
+/** Obrigatórios do banheiro: os marcados no próprio banheiro (só itens ativos) ou os itens com flag de obrigatório. */
+function lim_obrig_amb(?string $proprio): array
+{
+    if (!$proprio) return lim_obrig_padrao();
+    $t = lim_proc_todos();
+    return array_values(array_filter(lim_lista($proprio), fn ($n) => $t[$n]['ativo']));
 }
 
 function lim_exec_linha(array $e): array
@@ -196,8 +229,11 @@ function lim_carregar(): array
         'eu' => ['id' => CtxLim::$u['id'], 'nome' => CtxLim::$u['nome'], 'papel' => CtxLim::$papel],
         'colab' => CtxLim::$colab,
         'hoje' => $hoje,
-        'procedimentos' => LIM_PROC,
-        'config' => array_diff_key(lim_cfg(), ['segredo' => 1]),
+        'procedimentos' => array_map(fn ($p) => $p['nome'], lim_proc_todos()),
+        'procs' => array_values(array_filter(lim_proc_todos(), fn ($p) => $p['ativo'] || CtxLim::ger())),
+        'tipos_problema' => lim_tipos(CtxLim::ger()),
+        'prioridades' => prioridades(),
+        'config' => array_diff_key(lim_cfg(), ['segredo' => 1, 'obrigatorios' => 1]),
         'colaboradores' => array_map(fn ($c) => CtxLim::ger()
             ? ['id' => $c['id'], 'nome' => $c['nome'], 'ativo' => (bool) $c['ativo'], 'tem_pin' => (bool) $c['tem_pin'], 'bloqueado' => $c['bloqueado_ate'] && strtotime($c['bloqueado_ate'] . ' UTC') > time()]
             : ['id' => $c['id'], 'nome' => $c['nome']], array_values(array_filter($colabs, fn ($c) => $c['ativo'] || CtxLim::ger()))),
@@ -208,7 +244,9 @@ function lim_carregar(): array
     if (CtxLim::sup()) {
         $ret['para_validar'] = (int) q("SELECT COUNT(*) FROM lim_execucoes WHERE validacao = 'PENDENTE'")->fetchColumn();
         $ret['ocorrencias_abertas'] = (int) q("SELECT COUNT(*) FROM lim_ocorrencias WHERE status = 'ABERTA'")->fetchColumn();
+        $ret['comprar'] = (int) q("SELECT COUNT(*) FROM est_produtos WHERE bu = 'limpeza' AND ativo = 1 AND estoque <= minimo")->fetchColumn();
     }
+    if (CtxLim::ger()) $ret['produtos'] = est_produtos('limpeza', true);
     return $ret;
 }
 
@@ -236,10 +274,36 @@ function lim_ambiente_qr(string $id, string $k): array
 
 function lim_procs(mixed $v): array
 {
-    $l = array_values(array_unique(array_filter(array_map('intval', (array) $v), fn ($n) => isset(LIM_PROC[$n]))));
+    $t = lim_proc_todos();
+    $l = array_values(array_unique(array_filter(array_map('intval', (array) $v), fn ($n) => isset($t[$n]) && $t[$n]['ativo'])));
     sort($l);
     if (!$l) throw new ErroApi('Marque o que foi feito.');
     return $l;
+}
+
+/** 1.1: só bloqueia quando falta item obrigatório; a mensagem diz exatamente quais. */
+function lim_exigir_obrigatorios(array $obrig, array $procs): void
+{
+    $falta = array_diff($obrig, $procs);
+    if (!$falta) return;
+    $t = lim_proc_todos();
+    $nomes = array_map(fn ($n) => $t[$n]['nome'], array_values($falta));
+    throw new ErroApi((count($nomes) === 1 ? 'Falta marcar o item obrigatório: ' : 'Faltam itens obrigatórios: ') . implode(', ', $nomes) . '.');
+}
+
+/** Baixa automática: cada item marcado que tem produto vinculado debita a quantidade configurada. */
+function lim_baixar(array $procs, string $ambId, string $execId, array $autor): void
+{
+    $t = lim_proc_todos();
+    auditar_origem('automatico');
+    try {
+        foreach ($procs as $n) {
+            $p = $t[$n] ?? null;
+            if (!$p || !$p['produto_id'] || $p['qtd'] <= 0) continue;
+            est_mover('limpeza', $p['produto_id'], 'BAIXA_AUTO', $p['qtd'], 'Checklist: ' . $p['nome'],
+                ['usuario_id' => $autor['usuario_id'], 'colaborador_id' => $autor['colaborador_id'], 'ambiente_id' => $ambId, 'ref' => $execId]);
+        }
+    } finally { auditar_origem('tela'); }
 }
 
 function lim_registrar(array $d): array
@@ -254,6 +318,7 @@ function lim_registrar(array $d): array
     if (count($fotos) < $fmin) throw new ErroApi($fmin === 1 ? 'Tire a foto do banheiro limpo (sem pessoas).' : "Tire pelo menos $fmin fotos.");
     if (count($fotos) > $fmax) throw new ErroApi("No máximo $fmax fotos.");
     $amb = array_values(array_filter(lim_ambientes(), fn ($x) => $x['id'] === $a['id']))[0];
+    lim_exigir_obrigatorios($amb['obrigatorios'], $procs);
     $hoje = lim_hoje();
     $agora = lim_agora();
     $min = (int) $agora->format('H') * 60 + (int) $agora->format('i');
@@ -266,6 +331,7 @@ function lim_registrar(array $d): array
             $id, $hoje, $a['id'], $autor['colaborador_id'], $autor['usuario_id'], implode(',', $procs), (int) !array_diff($amb['obrigatorios'], $procs),
             mb_substr(trim((string) ($d['obs'] ?? '')), 0, 500) ?: null, $status, 'QR', agora_sql()]);
         foreach ($fotos as $f) salvar_foto($f, 'limpeza', $id, 'execucao', CtxLim::$u['id']);
+        lim_baixar($procs, $a['id'], $id, $autor);
         pdo()->commit();
     } catch (Throwable $e) {
         pdo()->rollBack();
@@ -340,34 +406,60 @@ function lim_retroativo(array $d): array
         $id, $data, $a['id'], $colab ?: null, CtxLim::$u['id'], implode(',', $procs), (int) !array_diff($amb['obrigatorios'], $procs),
         mb_substr($motivo, 0, 500), 'RETROATIVA', 'MANUAL', agora_sql()]);
     foreach (array_slice(array_values(array_filter((array) ($d['fotos'] ?? []), 'is_string')), 0, 3) as $f) salvar_foto($f, 'limpeza', $id, 'execucao', CtxLim::$u['id']);
+    lim_baixar($procs, $a['id'], $id, ['usuario_id' => CtxLim::$u['id'], 'colaborador_id' => $colab ?: null]);
     auditar('limpeza', 'lim_execucoes', $id, 'insert', CtxLim::$u['id'], null, ['data' => $data, 'ambiente' => $a['id'], 'procedimentos' => $procs], $motivo);
     return ['data' => $data, 'ambientes' => lim_quadro($data)];
 }
 
 /* ---------- ocorrências ---------- */
+function lim_tipos(bool $todos = false): array
+{
+    return array_map(fn ($t) => ['id' => $t['id'], 'nome' => $t['nome'], 'gera_tarefa_manutencao' => (bool) $t['gera_tarefa_manutencao'], 'ativo' => (bool) $t['ativo'], 'ordem' => (int) $t['ordem']],
+        q('SELECT * FROM lim_tipos_problema' . ($todos ? '' : ' WHERE ativo = 1') . ' ORDER BY ordem, nome')->fetchAll());
+}
+
 function lim_ocorrencia(array $d): array
 {
     $autor = lim_autor();
     $a = lim_amb((string) ($d['ambiente_id'] ?? ''));
-    $tipo = (string) ($d['tipo'] ?? 'OUTRO');
-    if (!in_array($tipo, LIM_OCO_TIPOS, true)) throw new ErroApi('Tipo inválido.');
-    $grav = in_array($d['gravidade'] ?? '', ['BAIXA', 'MEDIA', 'ALTA'], true) ? $d['gravidade'] : 'MEDIA';
+    $tipo = q('SELECT * FROM lim_tipos_problema WHERE id = ? AND ativo = 1', [(string) ($d['tipo'] ?? '')])->fetch();
+    if (!$tipo) throw new ErroApi('Escolha o tipo do problema.');
+    $prio = isset($d['prioridade']) ? max(0, min(3, (int) $d['prioridade'])) : (['BAIXA' => 0, 'MEDIA' => 1, 'ALTA' => 2][$d['gravidade'] ?? ''] ?? 1);
+    $grav = $prio >= 2 ? 'ALTA' : ($prio === 1 ? 'MEDIA' : 'BAIXA');
     $desc = mb_substr(trim((string) ($d['descricao'] ?? '')), 0, 500);
     if ($desc === '') throw new ErroApi('Conte o que aconteceu.');
+    $foto = is_string($d['foto'] ?? null) && $d['foto'] !== '' ? $d['foto'] : null;
     $id = uuid();
-    q('INSERT INTO lim_ocorrencias (id, ambiente_id, colaborador_id, usuario_id, tipo, gravidade, descricao, criado_em) VALUES (?,?,?,?,?,?,?,?)',
-        [$id, $a['id'], $autor['colaborador_id'], $autor['usuario_id'], $tipo, $grav, $desc, agora_sql()]);
-    if (is_string($d['foto'] ?? null) && $d['foto'] !== '') salvar_foto($d['foto'], 'limpeza', $id, 'ocorrencia', CtxLim::$u['id']);
-    return ['ok' => true, 'id' => $id];
+    $quem = CtxLim::$colab['nome'] ?? CtxLim::$u['nome'];
+    pdo()->beginTransaction();
+    try {
+        q('INSERT INTO lim_ocorrencias (id, ambiente_id, colaborador_id, usuario_id, tipo, gravidade, prioridade, descricao, criado_em) VALUES (?,?,?,?,?,?,?,?,?)',
+            [$id, $a['id'], $autor['colaborador_id'], $autor['usuario_id'], $tipo['id'], $grav, $prio, $desc, agora_sql()]);
+        if ($foto) salvar_foto($foto, 'limpeza', $id, 'ocorrencia', CtxLim::$u['id']);
+        $tarefa = null;
+        if ($tipo['gera_tarefa_manutencao']) {
+            $tarefa = evento_problema_reportado(['id' => $id, 'descricao' => $desc, 'prioridade' => $prio], $tipo['nome'], $a['nome'], $a['local'], $foto, $quem, CtxLim::$u['id']);
+            q('UPDATE lim_ocorrencias SET man_tarefa_id = ? WHERE id = ?', [$tarefa, $id]);
+        }
+        pdo()->commit();
+    } catch (Throwable $e) {
+        pdo()->rollBack();
+        apagar_fotos_de('limpeza', $id);
+        throw $e;
+    }
+    alertar('problema_limpeza', 'Problema na limpeza: ' . $tipo['nome'] . ' · ' . $a['nome'], "$quem reportou:\n$desc" . ($tarefa ? "\n\nTarefa criada na Manutenção." : ''));
+    return ['ok' => true, 'id' => $id, 'man_tarefa_id' => $tarefa];
 }
 
 function lim_ocorrencias(): array
 {
-    $w = CtxLim::sup() ? '' : " WHERE status = 'ABERTA'";
-    $rows = q("SELECT * FROM lim_ocorrencias$w ORDER BY status = 'RESOLVIDA', criado_em DESC LIMIT 300")->fetchAll();
+    $w = CtxLim::sup() ? '' : " WHERE o.status = 'ABERTA'";
+    $rows = q("SELECT o.*, t.status tarefa_status, tp.nome tipo_nome FROM lim_ocorrencias o LEFT JOIN man_tarefas t ON t.id = o.man_tarefa_id
+        LEFT JOIN lim_tipos_problema tp ON tp.id = o.tipo$w ORDER BY o.status = 'RESOLVIDA', o.prioridade DESC, o.criado_em DESC LIMIT 300")->fetchAll();
     return ['ocorrencias' => array_map(fn ($o) => [
         'id' => $o['id'], 'ambiente_id' => $o['ambiente_id'], 'colaborador_id' => $o['colaborador_id'], 'usuario_id' => $o['usuario_id'], 'tipo' => $o['tipo'],
-        'gravidade' => $o['gravidade'], 'descricao' => $o['descricao'], 'status' => $o['status'], 'resolvido_por' => $o['resolvido_por'],
+        'tipo_nome' => $o['tipo_nome'] ?? $o['tipo'], 'prioridade' => (int) $o['prioridade'], 'gravidade' => $o['gravidade'], 'descricao' => $o['descricao'], 'status' => $o['status'],
+        'man_tarefa_id' => $o['man_tarefa_id'], 'tarefa_status' => $o['tarefa_status'], 'resolvido_por' => $o['resolvido_por'],
         'resolvido_em' => iso_ts($o['resolvido_em']), 'em' => iso_ts($o['criado_em']), 'fotos' => array_column(fotos_de('limpeza', $o['id']), 'id'),
     ], $rows)];
 }
@@ -376,9 +468,83 @@ function lim_ocorrencia_resolver(string $id): array
 {
     $o = e_uuid($id) ? q('SELECT * FROM lim_ocorrencias WHERE id = ?', [$id])->fetch() : null;
     if (!$o) throw new ErroApi('Ocorrência não encontrada.', 404);
+    if ($o['man_tarefa_id'] && q("SELECT 1 FROM man_tarefas WHERE id = ? AND status NOT IN ('feito','aprovado')", [$o['man_tarefa_id']])->fetchColumn())
+        throw new ErroApi('Este problema fecha sozinho quando a Manutenção concluir a tarefa.');
     q("UPDATE lim_ocorrencias SET status = 'RESOLVIDA', resolvido_por = ?, resolvido_em = ? WHERE id = ?", [CtxLim::$u['id'], agora_sql(), $id]);
     auditar('limpeza', 'lim_ocorrencias', $id, 'status', CtxLim::$u['id'], ['status' => $o['status']], ['status' => 'RESOLVIDA']);
     return lim_ocorrencias();
+}
+
+/* ---------- checklist, tipos de problema e estoque (gestão) ---------- */
+function lim_proc_salvar(array $d): array
+{
+    $nome = mb_substr(trim((string) ($d['nome'] ?? '')), 0, 80);
+    if ($nome === '') throw new ErroApi('Escreva o nome do item.');
+    $prod = (int) ($d['produto_id'] ?? 0) ?: null;
+    if ($prod) est_produto($prod, 'limpeza');
+    $qtd = $prod ? max(0, est_num($d['qtd'] ?? 1)) : 0;
+    if ($prod && $qtd <= 0) throw new ErroApi('Diga quanto do produto sai a cada vez.');
+    $c = ['nome' => $nome, 'obrigatorio' => (int) !empty($d['obrigatorio']), 'produto_id' => $prod, 'qtd' => $qtd, 'ativo' => array_key_exists('ativo', $d) ? (int) !empty($d['ativo']) : 1];
+    $id = (int) ($d['id'] ?? 0);
+    if ($id) {
+        $antes = q('SELECT * FROM lim_procedimentos WHERE id = ?', [$id])->fetch();
+        if (!$antes) throw new ErroApi('Item não encontrado.', 404);
+        q('UPDATE lim_procedimentos SET nome=?, obrigatorio=?, produto_id=?, qtd=?, ativo=? WHERE id=?', [...array_values($c), $id]);
+        auditar('limpeza', 'lim_procedimentos', (string) $id, 'editar', CtxLim::$u['id'], array_intersect_key($antes, $c), $c);
+    } else {
+        q('INSERT INTO lim_procedimentos (nome, obrigatorio, produto_id, qtd, ativo, ordem) VALUES (?,?,?,?,?,?)', [...array_values($c), 1 + (int) q('SELECT COALESCE(MAX(ordem),0) FROM lim_procedimentos')->fetchColumn()]);
+        auditar('limpeza', 'lim_procedimentos', (string) pdo()->lastInsertId(), 'criar', CtxLim::$u['id'], null, $c);
+    }
+    lim_proc_todos(true);
+    if (!lim_obrig_padrao()) throw new ErroApi('Deixe pelo menos um item obrigatório.');
+    return lim_carregar();
+}
+
+function lim_tipo_salvar(array $d): array
+{
+    $nome = mb_substr(trim((string) ($d['nome'] ?? '')), 0, 60);
+    if ($nome === '') throw new ErroApi('Escreva o nome do tipo de problema.');
+    $c = ['nome' => $nome, 'gera_tarefa_manutencao' => (int) !empty($d['gera_tarefa_manutencao']), 'ativo' => array_key_exists('ativo', $d) ? (int) !empty($d['ativo']) : 1];
+    $id = (string) ($d['id'] ?? '');
+    if ($id !== '') {
+        $antes = q('SELECT * FROM lim_tipos_problema WHERE id = ?', [$id])->fetch();
+        if (!$antes) throw new ErroApi('Tipo não encontrado.', 404);
+        q('UPDATE lim_tipos_problema SET nome=?, gera_tarefa_manutencao=?, ativo=? WHERE id=?', [...array_values($c), $id]);
+        auditar('limpeza', 'lim_tipos_problema', $id, 'editar', CtxLim::$u['id'], array_intersect_key($antes, $c), $c);
+    } else {
+        $n = 1;
+        while (q('SELECT 1 FROM lim_tipos_problema WHERE id = ?', ['T' . $n])->fetchColumn()) $n++;
+        q('INSERT INTO lim_tipos_problema (id, nome, gera_tarefa_manutencao, ativo, ordem) VALUES (?,?,?,?,?)', ['T' . $n, ...array_values($c), 1 + (int) q('SELECT COALESCE(MAX(ordem),0) FROM lim_tipos_problema')->fetchColumn()]);
+        auditar('limpeza', 'lim_tipos_problema', 'T' . $n, 'criar', CtxLim::$u['id'], null, $c);
+    }
+    return lim_carregar();
+}
+
+/** Reordenar itens do checklist ou tipos de problema: ids na nova ordem. */
+function lim_ordem(string $lista, array $ids): array
+{
+    $tab = ['procs' => 'lim_procedimentos', 'tipos' => 'lim_tipos_problema'][$lista] ?? throw new ErroApi('Lista inválida.');
+    foreach (array_values($ids) as $i => $id) q("UPDATE $tab SET ordem = ? WHERE id = ?", [$i + 1, (string) $id]);
+    auditar('limpeza', $tab, null, 'ordem', CtxLim::$u['id'], null, array_values($ids));
+    lim_proc_todos(true);
+    return lim_carregar();
+}
+
+function lim_estoque(): array
+{
+    return ['produtos' => est_produtos('limpeza', true), 'compras' => est_compras('limpeza'), 'tipos_mov' => EST_TIPOS, 'unidades' => EST_UNIDADES];
+}
+
+/** Lançamento manual: entrada, saída (uso), ajuste (contagem) ou perda. Baixa automática só pelo checklist. */
+function lim_mov(array $d): array
+{
+    $tipo = (string) ($d['tipo'] ?? '');
+    if ($tipo === 'BAIXA_AUTO') throw new ErroApi('A baixa automática vem do checklist.');
+    $amb = (string) ($d['ambiente_id'] ?? '');
+    if ($amb !== '') lim_amb($amb);
+    est_mover('limpeza', (int) ($d['produto_id'] ?? 0), $tipo, est_num($d['qtd'] ?? 0), (string) ($d['motivo'] ?? ''),
+        ['usuario_id' => CtxLim::$u['id'], 'colaborador_id' => CtxLim::$colab['id'] ?? null, 'ambiente_id' => $amb ?: null]);
+    return lim_estoque();
 }
 
 /* ---------- cadastros (gestão) ---------- */
@@ -470,7 +636,6 @@ function lim_config_salvar(array $d): array
         'horario_limite' => lim_hhmm($d['horario_limite'] ?? '', false),
         'fechamento' => lim_hhmm($d['fechamento'] ?? '', false),
         'tolerancia_min' => (string) max(0, min(240, (int) ($d['tolerancia_min'] ?? 15))),
-        'obrigatorios' => implode(',', lim_lista(is_array($d['obrigatorios'] ?? null) ? implode(',', $d['obrigatorios']) : (string) ($d['obrigatorios'] ?? ''))),
         'dias_operacao' => implode(',', array_values(array_filter(array_map('intval', (array) ($d['dias_operacao'] ?? [])), fn ($n) => $n >= 1 && $n <= 7))),
         'fotos_min' => (string) max(1, min(3, (int) ($d['fotos_min'] ?? 1))),
         'fotos_max' => (string) max(1, min(6, (int) ($d['fotos_max'] ?? 3))),

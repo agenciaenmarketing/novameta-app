@@ -120,6 +120,12 @@ const ICON = {
 };
 const I = (n, cls='ic') => html`<svg class=${cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{__html:ICON[n]||''}}></svg>`;
 const Pill = (t,k='') => html`<span class=${'pill '+k}>${t}</span>`;
+/* Prioridade no padrão da Direção (nome, cor e prazo editáveis em Configurações do Portal; a API manda a lista). */
+const PRIO_PADRAO = [{nivel:3,nome:'Urgente',cor:'#E53935',sla_horas:4},{nivel:2,nome:'Alta',cor:'#FAA300',sla_horas:24},{nivel:1,nome:'Média',cor:'#F4D020',sla_horas:168},{nivel:0,nome:'Baixa',cor:'#999999',sla_horas:720}];
+const prioLista = l => (l && l.length ? l : PRIO_PADRAO).slice().sort((a,b)=>b.nivel-a.nivel);
+const prioDe = (n,l) => prioLista(l).find(p=>p.nivel===+n) || prioLista(l)[prioLista(l).length-1];
+const PrioPill = (n,l) => { const p=prioDe(n,l); return html`<span class=${'pill prio n'+p.nivel} style=${'--pc:'+p.cor}>${p.nome}</span>`; };
+function PrioSeg({v, set, lista}){ return html`<div class="seg wrap prio-seg">${prioLista(lista).map(p=>html`<button type="button" class=${+v===p.nivel?'on':''} style=${'--pc:'+p.cor} onClick=${()=>set(p.nivel)}><i></i>${p.nome}</button>`)}</div>`; }
 
 /* ---------- componentes base ---------- */
 function Modal({title, onClose, children, wide, footer}){

@@ -6,6 +6,8 @@ require __DIR__ . '/nucleo/base.php';
 require __DIR__ . '/nucleo/migrar.php';
 require __DIR__ . '/nucleo/sessao.php';
 require __DIR__ . '/nucleo/arquivos.php';
+require __DIR__ . '/nucleo/estoque.php';
+require __DIR__ . '/nucleo/eventos.php';
 
 set_exception_handler(function (Throwable $e) {
     if ($e instanceof ErroApi) responder(['error' => $e->getMessage()], $e->status);

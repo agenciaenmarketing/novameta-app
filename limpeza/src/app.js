@@ -1,8 +1,9 @@
 /* ================= Nova Meta Limpeza: higienização dos banheiros =================
    Equipe: celular da escola logado na conta da limpeza; cada pessoa escolhe o nome e digita o PIN.
-   Registro só pelo QR do banheiro: checklist dos 8 procedimentos + foto do ambiente vazio (hora do servidor).
-   Supervisão: quadro do dia, validar/reprovar, dispensar, lançar sem QR (folha de contingência), problemas.
-   Gestão: equipe e PINs, banheiros, QR Codes para imprimir, configurações. */
+   Registro só pelo QR do banheiro: checklist (itens editáveis, com obrigatórios) + foto do ambiente vazio (hora do servidor).
+   Supervisão: quadro do dia, validar/reprovar, dispensar, lançar sem QR, problemas (os do grupo Manutenção viram tarefa),
+   estoque, Precisa comprar e consumo (src/estoque.js).
+   Gestão: equipe e PINs, banheiros, QR Codes, checklist e tipos de problema, produtos, configurações. */
 const PAPEL = {direcao:'Gestão', supervisao:'Supervisão', equipe:'Equipe'};
 const ST = {
   REALIZADA:['Feito','ok','check'], PENDENTE:['Pendente','warn','prazos'], ATRASADA:['Atrasado','bad','alerta'],
@@ -10,8 +11,7 @@ const ST = {
 };
 const EST = {NO_PRAZO:['No prazo','ok'], ATRASADA:['Atrasada','bad'], EXTRA:['Extra','info'], RETROATIVA:['Sem QR','warn']};
 const VAL = {PENDENTE:['A validar','warn'], VALIDADA:['Validada','ok'], REPROVADA:['Reprovada','bad']};
-const OCO = {VAZAMENTO:'Vazamento', DANO:'Algo quebrado', FALTA_PRODUTO:'Falta produto', ENTUPIMENTO:'Entupimento', OUTRO:'Outro'};
-const GRAV = {BAIXA:['Baixa',''], MEDIA:['Média','warn'], ALTA:['Alta','bad']};
+const TAREFA_ST = {a_fazer:['Na fila da Manutenção','warn'], em_andamento:['Manutenção trabalhando','info'], falta_material:['Manutenção: falta material','warn'], stand_by:['Manutenção: em espera',''], feito:['Manutenção concluiu','ok'], aprovado:['Manutenção concluiu','ok']};
 const DIAS_S = ['','Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 const L = {d:null, set:null};
 
@@ -26,7 +26,9 @@ async function apiL(rota, corpo={}){
 const nomeDe = id => id ? (L.d.nomes[id] || '—') : '—';
 const ehSup = () => ['direcao','supervisao'].includes(L.d.eu.papel);
 const ehGer = () => L.d.eu.papel==='direcao';
-const procNome = n => L.d.procedimentos[n] || ('Procedimento '+n);
+const procNome = n => L.d.procedimentos[n] || ('Item '+n);
+const procIds = () => L.d.procs.filter(p=>p.ativo).map(p=>p.id);
+const obrigPadrao = () => L.d.procs.filter(p=>p.ativo&&p.obrigatorio).map(p=>p.id);
 const ambNome = id => (L.d.ambientes.concat(L.d.todos_ambientes||[]).find(a=>a.id===id)||{nome:id}).nome;
 const stPill = s => { const [t,k,i]=ST[s]||[s,'','minus']; return html`<span class=${'pill sem-ponto '+k}>${I(i,'ic sm')} ${t}</span>`; };
 function qs(){ const p=new URLSearchParams(location.search); return {amb:p.get('amb')||'', k:p.get('k')||''}; }
@@ -77,7 +79,9 @@ function Registro({amb, k, voltar}){
   if (!a) return html`<div class="loading"><span class="spin"></span>Abrindo o banheiro…</div>`;
   const tog=n=>setMarc(marc.includes(n)?marc.filter(x=>x!==n):[...marc,n].sort());
   const faltaObr=a.obrigatorios.filter(n=>!marc.includes(n));
-  async function enviar(){ setBusy(true); setFalhou('');
+  async function enviar(){ setFalhou('');
+    if (faltaObr.length){ setFalhou((faltaObr.length===1?'Falta marcar o item obrigatório: ':'Faltam itens obrigatórios: ')+faltaObr.map(procNome).join(', ')+'.'); return; }
+    setBusy(true);
     try{ const r=await apiL('registrar',{ambiente_id:amb, k, procedimentos:marc, fotos, obs}); setFeito(r.execucao); }
     catch(e){ setFalhou(e.status===0?'Sem conexão. Suas marcações e fotos estão guardadas: toque em Enviar de novo.':e.message); }
     setBusy(false); }
@@ -96,16 +100,16 @@ function Registro({amb, k, voltar}){
     ${ja.length?html`<p class="banner info" style="margin:0">${I('check')}<span>Já limpo hoje às ${fHora(ja[ja.length-1].em)} por ${nomeDe(ja[ja.length-1].colaborador_id||ja[ja.length-1].usuario_id)}. Se registrar de novo, conta como limpeza extra.</span></p>`:null}
     ${a.refazer&&!ja.length?html`<p class="banner bad" style="margin:0">${I('alerta')}<span>A supervisão pediu para refazer: ${a.execucoes[a.execucoes.length-1].motivo||''}</span></p>`:null}
     <div class="eq-passo"><span class="n">1</span> O que você fez?</div>
-    <div class="procs">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<button class=${'proc'+(marc.includes(n)?' on':'')} aria-pressed=${marc.includes(n)} onClick=${()=>tog(n)}>
-      <span class="num">${marc.includes(n)?I('check'):n}</span><span class="grow">${procNome(n)}</span>${a.obrigatorios.includes(n)?html`<span class="obr">obrigatório</span>`:null}</button>`)}</div>
-    <button class="btn ghost" onClick=${()=>setMarc(Object.keys(L.d.procedimentos).map(Number))}>${I('checklist')} Marcar todos</button>
+    <div class="procs">${procIds().map(n=>html`<button class=${'proc'+(marc.includes(n)?' on':'')} aria-pressed=${marc.includes(n)} onClick=${()=>tog(n)}>
+      <span class="num">${marc.includes(n)?I('check'):procIds().indexOf(n)+1}</span><span class="grow">${procNome(n)}</span>${a.obrigatorios.includes(n)?html`<span class="obr">obrigatório</span>`:null}</button>`)}</div>
+    <button class="btn ghost" onClick=${()=>setMarc(procIds())}>${I('checklist')} Marcar todos</button>
     <div class="eq-passo"><span class="n">2</span> Foto do banheiro limpo</div>
     <div class="lgpd">${I('camera')}<span><b>Fotografe apenas o ambiente vazio.</b> Nunca fotografe pessoas.</span></div>
     <${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${fmax} rotulo="Tirar foto"/>
     <details class="eq-obs"><summary>Quer deixar uma observação?</summary><textarea value=${obs} onInput=${e=>setObs(e.target.value)} placeholder="Ex.: faltou papel toalha no estoque"></textarea></details>
     ${falhou?html`<p class="eq-erro" role="alert">${falhou}</p>`:null}
     <div class="eq-enviar">
-      ${faltaObr.length&&marc.length?html`<p class="small">Falta obrigatório: ${faltaObr.join(', ')}</p>`:null}
+      ${faltaObr.length&&marc.length&&!falhou?html`<p class="small">Falta obrigatório: ${faltaObr.map(procNome).join(', ')}</p>`:null}
       <button class="btn pri big" disabled=${busy||!marc.length||fotos.length<fmin} onClick=${enviar}>${busy?html`<span class="spin"></span> Enviando…`:html`${I('check')} Enviar`}</button>
       <button class="btn ghost" onClick=${()=>setProb(true)}>${I('alerta')} Reportar problema</button>
     </div>
@@ -114,14 +118,16 @@ function Registro({amb, k, voltar}){
 }
 
 function Ocorrencia({amb, fechar}){
-  const [f,setF]=useState({ambiente_id:amb||'', tipo:'VAZAMENTO', gravidade:'MEDIA', descricao:''}); const [fotos,setFotos]=useState([]); const [busy,setBusy]=useState(false);
-  async function enviar(){ setBusy(true); try{ await apiL('ocorrencia',{...f, foto:fotos[0]||''}); toast('Problema enviado para a supervisão.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  const tipos=L.d.tipos_problema.filter(t=>t.ativo);
+  const [f,setF]=useState({ambiente_id:amb||'', tipo:'', prioridade:1, descricao:''}); const [fotos,setFotos]=useState([]); const [busy,setBusy]=useState(false);
+  const tp=tipos.find(t=>t.id===f.tipo);
+  async function enviar(){ setBusy(true); try{ const r=await apiL('ocorrencia',{...f, foto:fotos[0]||''}); toast(r.man_tarefa_id?'Enviado. Já virou tarefa na Manutenção.':'Problema enviado para a supervisão.'); fechar(); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
   return html`<${Modal} title="Reportar problema" onClose=${fechar}
-    footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!f.ambiente_id||!f.descricao.trim()} onClick=${enviar}>${busy?'Enviando…':'Enviar'}</button>`}>
+    footer=${html`<button class="btn" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy||!f.ambiente_id||!f.tipo||!f.descricao.trim()} onClick=${enviar}>${busy?'Enviando…':'Enviar'}</button>`}>
     <div class="stack gap12">
       ${!amb?html`<${Fld} label="Onde"><select value=${f.ambiente_id} onChange=${e=>setF({...f,ambiente_id:e.target.value})}><option value="">Escolha o banheiro</option>${L.d.ambientes.map(a=>html`<option value=${a.id}>${a.nome}</option>`)}</select><//>`:null}
-      <${Fld} label="O que aconteceu"><div class="seg wrap">${Object.entries(OCO).map(([k,t])=>html`<button type="button" class=${f.tipo===k?'on':''} onClick=${()=>setF({...f,tipo:k})}>${t}</button>`)}</div><//>
-      <${Fld} label="Urgência"><div class="seg">${Object.entries(GRAV).map(([k,[t]])=>html`<button type="button" class=${f.gravidade===k?'on':''} onClick=${()=>setF({...f,gravidade:k})}>${t}</button>`)}</div><//>
+      <${Fld} label="O que aconteceu" hint=${tp&&tp.gera_tarefa_manutencao?'Vai direto para o quadro da Manutenção.':''}><div class="seg wrap">${tipos.map(t=>html`<button type="button" class=${f.tipo===t.id?'on':''} onClick=${()=>setF({...f,tipo:t.id})}>${t.nome}</button>`)}</div><//>
+      <${Fld} label="Urgência"><${PrioSeg} v=${f.prioridade} set=${v=>setF({...f,prioridade:v})} lista=${L.d.prioridades}/><//>
       <${Fld} label="Conte o problema"><textarea value=${f.descricao} onInput=${e=>setF({...f,descricao:e.target.value})} placeholder="Ex.: torneira da pia pingando"></textarea><//>
       <${Fld} label="Foto (opcional)" hint="Só do problema, sem pessoas."><${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${1} rotulo="Foto"/><//>
     </div>
@@ -152,8 +158,8 @@ function ExecModal({e, fechar, mudou}){
       <div class="row gap8 wrap">${Pill(...(EST[e.status]||[e.status]))}${Pill(...(VAL[e.validacao]||[e.validacao]))}${!e.cumpriu?Pill('Faltou obrigatório','bad'):null}
         <span class="small muted">${nomeDe(e.colaborador_id||e.usuario_id)} · ${fHora(e.em)}${e.origem==='MANUAL'?' (lançado por '+nomeDe(e.usuario_id)+')':''}</span></div>
       ${e.fotos.length?html`<${Galeria} fotos=${e.fotos.map(id=>({id}))}/>`:html`<p class="small muted">Sem foto.</p>`}
-      <div class="procs-ver">${Object.keys(L.d.procedimentos).map(Number).map(n=>{ const f=e.procedimentos.includes(n); const o=amb.obrigatorios.includes(n);
-        return html`<div class=${f?'on':o?'falta':''}>${I(f?'check':o?'alerta':'minus','ic sm')} ${n}. ${procNome(n)}${o&&!f?' (obrigatório)':''}</div>`; })}</div>
+      <div class="procs-ver">${procIds().map(n=>{ const f=e.procedimentos.includes(n); const o=amb.obrigatorios.includes(n);
+        return html`<div class=${f?'on':o?'falta':''}>${I(f?'check':o?'alerta':'minus','ic sm')} ${procNome(n)}${o&&!f?' (obrigatório)':''}</div>`; })}</div>
       ${e.obs?html`<div><div class="lbl">Observação</div><p style="white-space:pre-wrap;margin-top:4px">${e.obs}</p></div>`:null}
       ${e.motivo?html`<p class="banner bad" style="margin:0">${I('alerta')}<span><b>Reprovada:</b> ${e.motivo} · ${nomeDe(e.validado_por)}</span></p>`:null}
     </div>
@@ -182,7 +188,7 @@ function Retroativo({amb, data, fechar, pronto}){
         <${Fld} label="Dia"><input type="date" max=${L.d.hoje} value=${f.data} onInput=${e=>setF({...f,data:e.target.value})}/><//>
       </div>
       <${Fld} label="Quem fez"><select value=${f.colaborador_id} onChange=${e=>setF({...f,colaborador_id:e.target.value})}><option value="">Não sei / outra pessoa</option>${L.d.colaboradores.map(c=>html`<option value=${c.id}>${c.nome}</option>`)}</select><//>
-      <${Fld} label="Procedimentos feitos"><div class="chks">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<label class="chk"><input type="checkbox" checked=${marc.includes(n)} onChange=${()=>setMarc(marc.includes(n)?marc.filter(x=>x!==n):[...marc,n])}/> ${n}. ${procNome(n)}</label>`)}</div><//>
+      <${Fld} label="Procedimentos feitos"><div class="chks">${procIds().map(n=>html`<label class="chk"><input type="checkbox" checked=${marc.includes(n)} onChange=${()=>setMarc(marc.includes(n)?marc.filter(x=>x!==n):[...marc,n])}/> ${procNome(n)}</label>`)}</div><//>
       <${Fld} label="Motivo"><input value=${f.motivo} onInput=${e=>setF({...f,motivo:e.target.value})} placeholder="Ex.: sem internet, veio da folha de papel"/><//>
       <${Fld} label="Foto (opcional)"><${FotosNovas} fotos=${fotos} setFotos=${setFotos} max=${3} rotulo="Foto"/><//>
     </div>
@@ -235,7 +241,7 @@ function Validar(){
       ${e.fotos[0]?html`<button class="amb-foto" onClick=${()=>setVer(e)}><img loading="lazy" src=${fotoUrl(e.fotos[0])} alt="Foto"/></button>`:null}
       <div class="pad stack gap8"><div class="row gap8"><b class="grow">${ambNome(e.ambiente_id)}</b>${Pill(...(EST[e.status]||[e.status]))}</div>
         <span class="small muted">${fData(e.data_ref)} ${fHora(e.em)} · ${nomeDe(e.colaborador_id||e.usuario_id)}</span>
-        <span class="small">Feito: ${e.procedimentos.join(', ')}${!e.cumpriu?html` · <b style="color:var(--bad)">faltou obrigatório</b>`:''}</span>
+        <span class="small">Feito: ${e.procedimentos.map(procNome).join(', ')}${!e.cumpriu?html` · <b style="color:var(--bad)">faltou obrigatório</b>`:''}</span>
         <div class="row gap8"><button class="btn sm" onClick=${()=>setVer(e)}>${I('eye','ic sm')} Ver</button><button class="btn sm pri right" onClick=${()=>rapido(e)}>${I('check','ic sm')} Validar</button></div></div>
     </div>`)}</div>`}
     ${ver?html`<${ExecModal} e=${ver} fechar=${()=>setVer(null)} mudou=${carregar}/>`:null}
@@ -269,13 +275,14 @@ function Problemas(){
   useEffect(()=>{ carregar(); },[]);
   async function resolver(o){ try{ const r=await apiL('ocorrencia_resolver',{id:o.id}); setL(r.ocorrencias); L.set({ocorrencias_abertas:r.ocorrencias.filter(x=>x.status==='ABERTA').length}); toast('Marcado como resolvido.'); }catch(e){ toast(e.message,'erro'); } }
   return html`<div>
-    <div class="pagehead"><span class="ph-ic">${I('alerta')}</span><div><h1>Problemas nos banheiros</h1><p class="sub">O que a equipe reportou: vazamento, algo quebrado, falta de produto.</p></div>
+    <div class="pagehead"><span class="ph-ic">${I('alerta')}</span><div><h1>Problemas nos banheiros</h1><p class="sub">O que a equipe reportou. Os tipos do grupo Manutenção viram tarefa no quadro e fecham quando ela for concluída.</p></div>
       <div class="acts"><button class="btn pri" onClick=${()=>setNova(true)}>${I('plus')} Reportar</button></div></div>
     ${!l?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:!l.length?html`<${Empty} t="Nenhum problema reportado."/>`:html`
     <div class="lst">${l.map(o=>html`<div class=${'lin oco '+(o.status==='ABERTA'?'aberta':'')}>
       ${o.fotos[0]?html`<${Galeria} fotos=${[{id:o.fotos[0]}]}/>`:null}
-      <div class="grow"><b>${OCO[o.tipo]} · ${ambNome(o.ambiente_id)}</b><div class="sub">${o.descricao}</div><div class="sub">${nomeDe(o.colaborador_id||o.usuario_id)} · ${fData(o.em)} ${fHora(o.em)}${o.status==='RESOLVIDA'?' · resolvido por '+nomeDe(o.resolvido_por):''}</div></div>
-      ${Pill(...GRAV[o.gravidade])}${o.status==='ABERTA'?html`<button class="btn sm" onClick=${()=>resolver(o)}>${I('check','ic sm')} Resolvido</button>`:Pill('Resolvido','ok')}
+      <div class="grow"><b>${o.tipo_nome} · ${ambNome(o.ambiente_id)}</b><div class="sub">${o.descricao}</div><div class="sub">${nomeDe(o.colaborador_id||o.usuario_id)} · ${fData(o.em)} ${fHora(o.em)}${o.status==='RESOLVIDA'?' · resolvido'+(o.resolvido_por?' por '+nomeDe(o.resolvido_por):''):''}</div>
+        ${o.man_tarefa_id?html`<div class="row gap8 wrap" style="margin-top:6px">${Pill(...(TAREFA_ST[o.tarefa_status]||['Tarefa removida da Manutenção','']))}<a class="link small" href=${'/manutencao/?tarefa='+o.man_tarefa_id}>${I('externo','ic sm')} Ver tarefa</a></div>`:null}</div>
+      ${PrioPill(o.prioridade, L.d.prioridades)}${o.status!=='ABERTA'?Pill('Resolvido','ok'):o.man_tarefa_id&&!['feito','aprovado'].includes(o.tarefa_status)&&o.tarefa_status?null:html`<button class="btn sm" onClick=${()=>resolver(o)}>${I('check','ic sm')} Resolvido</button>`}
     </div>`)}</div>`}
     ${nova?html`<${Ocorrencia} fechar=${()=>{ setNova(false); carregar(); }}/>`:null}
   </div>`;
@@ -314,7 +321,7 @@ function Ambientes(){
     <div class="pagehead"><span class="ph-ic">${I('qr')}</span><div><h1>Banheiros e QR Codes</h1><p class="sub">Nome, local, horário limite e procedimentos obrigatórios de cada banheiro.</p></div>
       <div class="acts"><button class="btn" onClick=${()=>setEd({})}>${I('plus')} Novo</button><button class="btn pri" onClick=${abrirQr}>${I('impressora')} Imprimir QR Codes</button></div></div>
     <div class="lst">${(L.d.todos_ambientes||[]).map(a=>html`<div class="lin" style=${a.ativo?'':'opacity:.55'}><span class="bola-p">${I('banheiro','ic sm')}</span>
-      <div class="grow"><b>${a.nome}</b><div class="sub">${a.id} · ${a.local||'—'} · até ${a.horario_limite}${a.limite_proprio?'':' (padrão)'} · obrigatórios ${a.obrigatorios.join(', ')}${a.obrig_proprio?'':' (padrão)'}${a.ativo?'':' · desativado'}</div></div>
+      <div class="grow"><b>${a.nome}</b><div class="sub">${a.id} · ${a.local||'—'} · até ${a.horario_limite}${a.limite_proprio?'':' (padrão)'} · obrigatórios: ${a.obrig_proprio?a.obrigatorios.map(procNome).join(', '):'os do checklist'}${a.ativo?'':' · desativado'}</div></div>
       <button class="btn sm" onClick=${()=>setEd(a)}>${I('edit','ic sm')} Editar</button></div>`)}</div>
     ${ed?html`<${FormAmb} a=${ed.id?ed:null} fechar=${()=>setEd(null)}/>`:null}
     ${qr?html`<${QrImprimir} qrs=${qr} setQrs=${setQr} fechar=${()=>setQr(null)}/>`:null}
@@ -322,7 +329,7 @@ function Ambientes(){
 }
 function FormAmb({a, fechar}){
   const [f,setF]=useState({id:a?.id||'', nome:a?.nome||'', local:a?.local||'', horario_limite:a?.limite_proprio?a.horario_limite:'', obrigatorios:a?.obrig_proprio?a.obrigatorios:null, ativo:a?a.ativo:true}); const [busy,setBusy]=useState(false);
-  const padrao=(L.d.config.obrigatorios||'').split(',').map(Number);
+  const padrao=obrigPadrao();
   const obr=f.obrigatorios||padrao;
   async function ok(e){ e.preventDefault(); setBusy(true); try{ const r=await apiL('ambiente_salvar',{ambiente:{...f, obrigatorios:f.obrigatorios?f.obrigatorios:''}}); L.set(r); toast('Salvo.'); fechar(); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
   return html`<${Modal} title=${a?'Editar '+a.nome:'Novo ambiente'} onClose=${fechar}
@@ -332,7 +339,7 @@ function FormAmb({a, fechar}){
         ${!a?html`<${Fld} label="Código" hint="Opcional. Ex.: BAN07"><input value=${f.id} onInput=${e=>setF({...f,id:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')})}/><//>`:null}</div>
       <div class="frow"><${Fld} label="Onde fica"><input value=${f.local} onInput=${e=>setF({...f,local:e.target.value})} placeholder="Ex.: térreo, perto da cantina"/><//>
         <${Fld} label="Horário limite" hint=${'Em branco: padrão '+L.d.config.horario_limite}><input type="time" value=${f.horario_limite} onInput=${e=>setF({...f,horario_limite:e.target.value})}/><//></div>
-      <${Fld} label="Procedimentos obrigatórios" hint=${f.obrigatorios?'':'Usando o padrão das configurações.'}><div class="chks">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<label class="chk"><input type="checkbox" checked=${obr.includes(n)} onChange=${()=>setF({...f, obrigatorios: obr.includes(n)?obr.filter(x=>x!==n):[...obr,n].sort()})}/> ${n}. ${procNome(n)}</label>`)}</div><//>
+      <${Fld} label="Procedimentos obrigatórios" hint=${f.obrigatorios?html`Regra própria deste banheiro. <button type="button" class="link" onClick=${()=>setF({...f,obrigatorios:null})}>Voltar ao padrão do checklist</button>`:'Usando os obrigatórios do checklist.'}><div class="chks">${procIds().map(n=>html`<label class="chk"><input type="checkbox" checked=${obr.includes(n)} onChange=${()=>setF({...f, obrigatorios: obr.includes(n)?obr.filter(x=>x!==n):[...obr,n].sort((a,b)=>a-b)})}/> ${procNome(n)}</label>`)}</div><//>
       ${a?html`<label class="chk"><input type="checkbox" checked=${f.ativo} onChange=${e=>setF({...f,ativo:e.target.checked})}/> Em uso (aparece no quadro do dia)</label>`:null}
     </form>
   <//>`;
@@ -346,13 +353,14 @@ function carregarQrLib(){
 }
 function svgQr(url){ const q=window.qrcode(0,'M'); q.addData(url); q.make(); return q.createSvgTag({cellSize:8, margin:2, scalable:true}); }
 function QrImprimir({qrs, setQrs, fechar}){
-  const [so,setSo]=useState('');
+  const [so,setSo]=useState(''); const [conf,setConf]=useState(false);
   const lista=qrs.filter(q=>q.ativo && (!so || q.id===so));
-  async function novo(q){ if(!confirm('Gerar QR novo para '+q.nome+'? O QR impresso hoje deixa de funcionar.')) return; try{ setQrs((await apiL('qr_regenerar',{id:q.id})).qrs); toast('QR novo gerado. Imprima e troque na porta.'); }catch(e){ toast(e.message,'erro'); } }
+  async function novo(q){ setConf(false); try{ setQrs((await apiL('qr_regenerar',{id:q.id})).qrs); toast('QR novo gerado. Imprima e troque na porta.'); }catch(e){ toast(e.message,'erro'); } }
   return html`<div class="qr-tela">
     <div class="qr-barra"><b class="grow">QR Codes (A5, um por página)</b>
       <select class="inline-input" value=${so} onChange=${e=>setSo(e.target.value)}><option value="">Todos</option>${qrs.filter(q=>q.ativo).map(q=>html`<option value=${q.id}>${q.nome}</option>`)}</select>
-      ${so?html`<button class="btn" onClick=${()=>novo(qrs.find(q=>q.id===so))}>Gerar QR novo</button>`:null}
+      ${so&&!conf?html`<button class="btn" onClick=${()=>setConf(true)}>Gerar QR novo</button>`:null}
+      ${so&&conf?html`<span class="confirm"><span>O QR impresso hoje deixa de funcionar.</span><button class="btn sm dangerfill" onClick=${()=>novo(qrs.find(q=>q.id===so))}>Gerar</button><button class="btn sm" onClick=${()=>setConf(false)}>Cancelar</button></span>`:null}
       <button class="btn pri" onClick=${()=>window.print()}>${I('impressora')} Imprimir</button><button class="btn" onClick=${fechar}>${I('x')} Fechar</button></div>
     <div class="qr-folhas">${lista.map(q=>html`<section class="qr-folha">
       <div class="qr-cab"><${Logo} h=${56}/><div><b>Colégio Nova Meta</b><span>Rotina de higienização</span></div></div>
@@ -366,18 +374,18 @@ function QrImprimir({qrs, setQrs, fechar}){
 
 function Config(){
   const c=L.d.config;
-  const [f,setF]=useState({horario_limite:c.horario_limite, fechamento:c.fechamento, tolerancia_min:c.tolerancia_min, obrigatorios:(c.obrigatorios||'').split(',').map(Number), dias_operacao:(c.dias_operacao||'').split(',').map(Number), fotos_min:c.fotos_min, fotos_max:c.fotos_max});
+  const [f,setF]=useState({horario_limite:c.horario_limite, fechamento:c.fechamento, tolerancia_min:c.tolerancia_min, dias_operacao:(c.dias_operacao||'').split(',').map(Number), fotos_min:c.fotos_min, fotos_max:c.fotos_max});
   const [busy,setBusy]=useState(false);
   const tg=(k,n)=>setF({...f,[k]: f[k].includes(n)?f[k].filter(x=>x!==n):[...f[k],n].sort()});
   async function ok(e){ e.preventDefault(); setBusy(true); try{ await apiL('config_salvar',{config:f}); const d=await apiL('carregar'); L.set(d); toast('Configurações salvas.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
   return html`<div>
-    <div class="pagehead"><span class="ph-ic">${I('config')}</span><div><h1>Configurações</h1><p class="sub">Valem para todos os banheiros (cada um pode ter horário e obrigatórios próprios).</p></div></div>
+    <div class="pagehead"><span class="ph-ic">${I('config')}</span><div><h1>Configurações</h1><p class="sub">Valem para todos os banheiros (cada um pode ter horário próprio).</p></div></div>
     <form class="card pad stack gap16" style="max-width:720px" onSubmit=${ok}>
       <div class="frow"><${Fld} label="Horário limite" hint="Até quando a limpeza do dia deve estar feita."><input type="time" required value=${f.horario_limite} onInput=${e=>setF({...f,horario_limite:e.target.value})}/><//>
         <${Fld} label="Tolerância (min)"><input type="number" min="0" max="240" value=${f.tolerancia_min} onInput=${e=>setF({...f,tolerancia_min:e.target.value})}/><//>
         <${Fld} label="Fim do dia" hint="Depois disso, pendente vira não feito."><input type="time" required value=${f.fechamento} onInput=${e=>setF({...f,fechamento:e.target.value})}/><//></div>
       <${Fld} label="Dias com rotina"><div class="seg wrap">${[1,2,3,4,5,6,7].map(n=>html`<button type="button" class=${f.dias_operacao.includes(n)?'on':''} onClick=${()=>tg('dias_operacao',n)}>${DIAS_S[n]}</button>`)}</div><//>
-      <${Fld} label="Procedimentos obrigatórios (padrão)"><div class="chks">${Object.keys(L.d.procedimentos).map(Number).map(n=>html`<label class="chk"><input type="checkbox" checked=${f.obrigatorios.includes(n)} onChange=${()=>tg('obrigatorios',n)}/> ${n}. ${procNome(n)}</label>`)}</div><//>
+      <p class="small ink2">Os itens do checklist e quais são obrigatórios ficam em <b>Checklist e problemas</b>.</p>
       <div class="frow"><${Fld} label="Fotos: mínimo"><input type="number" min="1" max="3" value=${f.fotos_min} onInput=${e=>setF({...f,fotos_min:e.target.value})}/><//><${Fld} label="Fotos: máximo"><input type="number" min="1" max="6" value=${f.fotos_max} onInput=${e=>setF({...f,fotos_max:e.target.value})}/><//></div>
       <div class="row"><button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Salvar'}</button></div>
     </form>
@@ -406,13 +414,19 @@ function App(){
     {id:'validar', label:'Validar', icon:'checklist', bdg:d.para_validar||null, bk:'warn'},
     {id:'historico', label:'Histórico', icon:'historico'},
     {id:'problemas', label:'Problemas', icon:'alerta', bdg:d.ocorrencias_abertas||null, bk:'warn'},
+  ]}, {t:'Estoque', items:[
+    {id:'estoque', label:'Produtos', icon:'estoque'},
+    {id:'comprar', label:'Precisa comprar', icon:'compras', bdg:d.comprar||null, bk:'bad'},
+    {id:'consumo', label:'Consumo', icon:'painel'},
   ]}, ...(ehGer()?[{t:'Gestão', items:[
     {id:'equipe', label:'Equipe e PINs', icon:'chave'},
     {id:'ambientes', label:'Banheiros e QR', icon:'qr'},
+    {id:'checklist', label:'Checklist e problemas', icon:'checklist'},
     {id:'config', label:'Configurações', icon:'config'},
   ]}]:[])];
   const ir=v=>{ if (alvo.amb) voltar(); setView(v); lsSet('nm-lim-view',v); };
-  const V={quadro:Quadro, validar:Validar, historico:Historico, problemas:Problemas, ...(ehGer()?{equipe:Equipe, ambientes:Ambientes, config:Config}:{})}[view]||Quadro;
+  const V={quadro:Quadro, validar:Validar, historico:Historico, problemas:Problemas, estoque:Estoque, comprar:Comprar, consumo:Consumo,
+    ...(ehGer()?{equipe:Equipe, ambientes:Ambientes, checklist:Checklist, config:Config}:{})}[view]||Quadro;
   return html`<${Shell} sistema="Limpeza" nav=${nav} atual=${alvo.amb?'':view} ir=${ir} quem=${d.eu.nome} papel=${PAPEL[d.eu.papel]}>
     ${alvo.amb?html`<${Registro} amb=${alvo.amb} k=${alvo.k} voltar=${voltar}/>`:html`<${V} key=${view}/>`}
   <//>`;

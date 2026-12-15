@@ -817,6 +817,36 @@ a.lin:hover,button.lin:hover{transform:translateX(3px);border-color:var(--ink-3)
 .lin>input.grow{min-width:0}
 @media (max-width:640px){.pagehead{flex-wrap:wrap}.form-area .lin{flex-wrap:wrap}.form-area .lin>input.grow{flex:1 1 100%}}
 .cfg-grid>*{min-width:0}.cfg-grid .row>input.grow{min-width:0}
+/* Portal: configurações e auditoria */
+.prio-ed{display:flex;flex-direction:column;gap:8px}
+.prio-l{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+.prio-l>input{flex:1;min-width:120px}
+.prio-l label{display:inline-flex;align-items:center;gap:6px}
+.prio-l input[type=color]{width:42px;height:34px;padding:2px;border-radius:8px;min-height:0}
+.prio-l input[type=number]{width:80px}
+.prio-amostra{width:18px;height:40px;border-radius:6px;flex:none}
+.lin.aud{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;align-items:flex-start}
+.aud-d{margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;word-break:break-word}
+
+/* ---------- prioridades (padrão da Direção) ---------- */
+.pill.prio{background:color-mix(in srgb,var(--pc) 22%,transparent);border:1px solid var(--pc);color:var(--ink)}
+.pill.prio::before{background:var(--pc)}
+.pill.prio.n3{background:var(--pc);color:#fff;font-weight:700}
+.prio-seg button i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pc);margin-right:6px;vertical-align:-1px}
+.prio-seg button.on{box-shadow:inset 0 0 0 2px var(--pc)}
+.pill.prio.n3::before{background:#fff}
+
+/* ---------- estoque (motor comum) ---------- */
+.link{background:none;border:0;padding:0;color:var(--info,#2563eb);text-decoration:underline;cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:4px}
+.est-sinal{width:12px;height:12px;border-radius:50%;flex:none;background:var(--ok)}
+.est-sinal.bad{background:var(--bad)} .est-sinal.warn{background:#faa300}
+.lin.est.ZERADO{border-left:4px solid var(--bad)} .lin.est.BAIXO{border-left:4px solid #faa300}
+.est-qtd{display:flex;flex-direction:column;align-items:flex-end;min-width:64px}
+.est-qtd b{font-size:20px;font-family:var(--f-display)} .est-qtd span{font-size:12px;color:var(--ink-2)}
+.ordem{display:flex;flex-direction:column;gap:2px}
+.ordem .icon-btn svg{transform:rotate(90deg)}
+.lin.est{flex-wrap:wrap}
+@media print{.nao-imprime,.side,.topbar,.menu-btn{display:none!important}}
 </style>
 </head><body>
 <div id="app"><div class="gate"><div class="loading"><span class="spin"></span>Carregando os currículos…</div></div></div>
@@ -947,6 +977,12 @@ const ICON = {
 };
 const I = (n, cls='ic') => html`<svg class=${cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{__html:ICON[n]||''}}></svg>`;
 const Pill = (t,k='') => html`<span class=${'pill '+k}>${t}</span>`;
+/* Prioridade no padrão da Direção (nome, cor e prazo editáveis em Configurações do Portal; a API manda a lista). */
+const PRIO_PADRAO = [{nivel:3,nome:'Urgente',cor:'#E53935',sla_horas:4},{nivel:2,nome:'Alta',cor:'#FAA300',sla_horas:24},{nivel:1,nome:'Média',cor:'#F4D020',sla_horas:168},{nivel:0,nome:'Baixa',cor:'#999999',sla_horas:720}];
+const prioLista = l => (l && l.length ? l : PRIO_PADRAO).slice().sort((a,b)=>b.nivel-a.nivel);
+const prioDe = (n,l) => prioLista(l).find(p=>p.nivel===+n) || prioLista(l)[prioLista(l).length-1];
+const PrioPill = (n,l) => { const p=prioDe(n,l); return html`<span class=${'pill prio n'+p.nivel} style=${'--pc:'+p.cor}>${p.nome}</span>`; };
+function PrioSeg({v, set, lista}){ return html`<div class="seg wrap prio-seg">${prioLista(lista).map(p=>html`<button type="button" class=${+v===p.nivel?'on':''} style=${'--pc:'+p.cor} onClick=${()=>set(p.nivel)}><i></i>${p.nome}</button>`)}</div>`; }
 
 /* ---------- componentes base ---------- */
 function Modal({title, onClose, children, wide, footer}){
