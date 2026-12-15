@@ -23,6 +23,13 @@
 
 - Ajustes pedidos pela usuária: saiu o modo presença e a lista de presença em PDF (participantes = confirmados no fechamento; eventos antigos com check-in mantêm a presença); Direção pode apagar usuário; disparos da régua podem ser excluídos (o oficial não) e não voltam ao recalcular; evento **gratuito** para os alunos (com ou sem custo para o colégio): abre a adesão direto, Sim gera cobrança isenta, régua sem lembretes de pagamento, aba Custos no lugar da Precificação, fluxo sem "Em cobrança". Migração `api/sql/011_passeios_gratuito.sql`.
 
+## 14–15/12/2026
+- No ar no Hostinger (novameta.app/passeios); dados do Supabase importados (10 eventos).
+- Importar recebidos: a planilha do banco (Audição Musical) vinha com datas em mês/dia e cabeçalhos como `VALOR_PAGAMENTO`; agora lê dia/mês, aceita sublinhado, usa a coluna TURMA e grava em lotes de 50.
+- Financeiro com painel do caixa (recebido, a vencer, vencido, a emitir; por sala; por forma; entradas no tempo). Lista com pendências primeiro.
+- Régua: depois da data do evento só a cobrança continua; avisos de resposta e orientação viram "Dispensável" (botão para dispensar todos).
+- Atenção: duas conversas publicaram em `/passeios` ao mesmo tempo e o index.html ficou apontando para um arquivo inexistente; foi reposto. Só uma conversa publica o Eventos.
+
 ## Pendências
-- Publicar no Hostinger, importar os dados e desligar Vercel e Supabase.
+- Desligar Vercel e Supabase (janeiro/2027).
 - Planos criados no Supabase depois da migração `20261212000001` não entram na importação (a consulta não inclui `planos`).
