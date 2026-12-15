@@ -27,6 +27,19 @@ button.sm{padding:6px 12px;font-size:13px;background:#fff;color:var(--ti)}
 button:disabled{opacity:.6;cursor:wait}.full{width:100%;margin-top:18px}
 .msg{font-size:13px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#FBEAEA;color:var(--bad)}.msg.ok{background:#E6F4EC;color:var(--ok)}
 .h{margin:0 0 16px;font-size:15px}.hide{display:none!important}
+.sec{margin-top:28px}.sec h3{font-family:Fraunces,serif;font-size:20px;margin:0 0 10px}
+.lst{display:grid;gap:8px}.it{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--li);border-left:4px solid var(--su);border-radius:12px;padding:12px 14px;text-decoration:none;color:inherit}
+.it:hover{border-color:var(--ti)}.it.urgente{border-left-color:var(--bad)}.it.atencao{border-left-color:#C98A00}.it.info{border-left-color:var(--co)}
+.it .t{font-weight:600;font-size:14px}.it .d{font-size:13px;color:var(--su)}.it .bu{margin-left:auto;font-size:12px;color:var(--su);white-space:nowrap}
+.vz{font-size:14px;color:var(--su);background:#fff;border:1px dashed var(--li);border-radius:12px;padding:14px}
+.res{display:grid;gap:4px;margin-top:6px}.res button{text-align:left;background:#fff;color:var(--ti);border-color:var(--li);font-weight:500}
+.res button small{color:var(--su);font-weight:400}
+.ficha{background:#fff;border:1px solid var(--li);border-radius:16px;padding:18px;margin-top:12px}
+.ficha a{color:var(--ti);font-weight:500}.ficha h4{font-family:Fraunces,serif;font-size:20px;margin:0}.ficha .sub{font-size:13px;color:var(--su);margin:2px 0 0}
+.ficha h5{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--su);margin:18px 0 6px}
+.ln{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--li);padding:8px 0;font-size:14px}.ln:first-of-type{border-top:0}
+.ln .r{text-align:right;white-space:nowrap}.tg{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--pa)}
+.tg.bad{background:#FBEAEA;color:var(--bad)}.tg.ok{background:#E6F4EC;color:var(--ok)}.tg.warn{background:#FFF6D6;color:#7A5600}
 footer{text-align:center;font-size:12px;color:var(--su);padding:24px 16px}
 @media (max-width:560px){h1{font-size:22px}.b svg{width:42px}.eu .nm{display:none}}
 </style></head><body>
@@ -56,6 +69,11 @@ footer{text-align:center;font-size:12px;color:var(--su);padding:24px 16px}
 <div id="painel" class="hide">
   <p class="h" id="ola"></p>
   <div class="g" id="cards"></div>
+  <section class="sec" id="s-hoje"><h3>O que fazer hoje</h3><div class="lst" id="hoje"><div class="vz">Carregando…</div></div></section>
+  <section class="sec hide" id="s-ficha"><h3>Ficha do aluno</h3>
+    <input id="busca-aluno" type="search" placeholder="Nome do aluno, do responsável ou matrícula" autocomplete="off">
+    <div class="res" id="res-aluno"></div><div id="ficha"></div>
+  </section>
 </div>
 </main>
 <footer>novameta.app · acesso restrito à equipe do colégio</footer>
@@ -74,6 +92,40 @@ async function api(rota,corpo){
 function tela(id){ ['carregando','f-entrar','f-senha','painel'].forEach(x=>$(x).classList.toggle('hide',x!==id)); }
 function msg(id,t,ok){ const m=$(id); m.textContent=t; m.classList.toggle('ok',!!ok); m.classList.toggle('hide',!t); }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const BU={passeios:'Eventos',uniforme:'Uniformes'};
+const brl=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const dt=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
+async function carregarHoje(){
+  try{ const r=await api('portal/hoje',{});
+    $('hoje').innerHTML=r.itens.length? r.itens.map(i=>'<a class="it '+i.nivel+'" href="'+esc(i.link)+'"><div><div class="t">'+esc(i.titulo)+'</div><div class="d">'+esc(i.detalhe)+'</div></div><span class="bu">'+esc(BU[i.bu]||'')+' ›</span></a>').join('')
+      : '<div class="vz">Nada pendente hoje. 🎉</div>';
+    $('s-ficha').classList.toggle('hide',!r.ficha);
+  }catch(e){ $('hoje').innerHTML='<div class="vz">'+esc(e.message)+'</div>'; }
+}
+let tBusca=null;
+$('busca-aluno').oninput=()=>{ clearTimeout(tBusca); tBusca=setTimeout(async()=>{ const q=$('busca-aluno').value.trim();
+  if(q.length<2){ $('res-aluno').innerHTML=''; return; }
+  try{ const r=await api('portal/buscar_aluno',{q});
+    $('res-aluno').innerHTML=r.alunos.length? r.alunos.map(a=>'<button type="button" data-id="'+esc(a.id)+'">'+esc(a.nome)+' <small>· '+esc(a.turma||'sem turma')+(a.responsavel?' · '+esc(a.responsavel):'')+'</small></button>').join('') : '<div class="vz">Nenhum aluno encontrado.</div>';
+  }catch(e){ $('res-aluno').innerHTML='<div class="vz">'+esc(e.message)+'</div>'; } },250); };
+$('res-aluno').onclick=async e=>{ const b=e.target.closest('button[data-id]'); if(!b) return; $('res-aluno').innerHTML=''; await abrirFicha(b.dataset.id); };
+const RESP={sim:['Vai','ok'],nao:['Não vai','bad'],pendente:['Sem resposta','warn']};
+const COB={pago:['Pago','ok'],emitido:['A vencer',''],nao_emitido:['A emitir',''],isento:['Isento',''],cancelado:['Cancelado',''],reembolsado:['Reembolsado','']};
+const ITEM={entregue:'entregue',chegou:'pronto p/ retirada',aguardando:'aguardando confecção',cancelado:'cancelado',trocado:'trocado',devolvido:'devolvido'};
+const tg=([t,c])=>'<span class="tg '+(c||'')+'">'+esc(t)+'</span>';
+async function abrirFicha(id){
+  $('ficha').innerHTML='<div class="vz">Carregando…</div>';
+  try{ const f=await api('portal/ficha',{id}); const a=f.aluno; const hoje=new Date().toISOString().slice(0,10); let h='';
+    h+='<div class="ficha"><h4>'+esc(a.nome)+'</h4><p class="sub">'+esc(a.turma||'sem turma')+' · matrícula '+esc(a.matricula)+(a.ativo=='1'||a.ativo===1?'':' · inativo')+'</p>';
+    h+='<p class="sub">Responsável: '+esc(a.responsavel||'não informado')+(a.telefone?' · '+esc(a.telefone):'')+(a.email?' · '+esc(a.email):'')+'</p>';
+    if(f.eventos){ h+='<h5>Eventos</h5>'+(f.eventos.length? f.eventos.map(e=>{ let c=e.cobranca? (COB[e.cobranca]||[e.cobranca,'']) : null;
+        if(e.cobranca==='emitido'&&e.vencimento&&e.vencimento<hoje) c=['Vencido','bad'];
+        const val=e.cobranca==='pago'? brl(e.valor_pago??e.valor)+' em '+dt(e.pago_em) : (e.valor!=null? brl(e.valor)+(e.vencimento?' · vence '+dt(e.vencimento):'') : '');
+        return '<div class="ln"><div><a href="passeios/passeios/'+esc(e.passeio_id)+'">'+esc(e.nome)+'</a><div class="sub">'+dt(e.data)+'</div></div><div class="r">'+tg(RESP[e.resposta]||[e.resposta,''])+(c&&e.resposta==='sim'?' '+tg(c):'')+(val&&e.resposta==='sim'?'<div class="sub">'+esc(val)+'</div>':'')+'</div></div>'; }).join('') : '<div class="sub">Nenhum evento.</div>'); }
+    if(f.uniforme){ h+='<h5>Uniformes</h5>'+(f.uniforme.length? f.uniforme.map(v=>'<div class="ln"><div>'+(v.numero?'Venda nº '+esc(v.numero)+' · ':'')+dt(v.data)+(v.cancelada?' '+tg(['Cancelada','']):'')+'<div class="sub">'+v.itens.map(i=>esc(i.nome)+' '+esc(i.tamanho)+(i.qtd>1?' ×'+i.qtd:'')+(ITEM[i.status]&&i.status!=='entregue'?' ('+ITEM[i.status]+')':'')).join('; ')+'</div></div><div class="r">'+(v.saldo>0?tg(['Falta '+brl(v.saldo),'bad']):v.cancelada?'':tg(['Pago','ok']))+'</div></div>').join('') : '<div class="sub">Nenhuma compra de uniforme.</div>'); }
+    $('ficha').innerHTML=h+'</div>';
+  }catch(e){ $('ficha').innerHTML='<div class="vz">'+esc(e.message)+'</div>'; }
+}
 async function carregar(){
   tela('carregando');
   let u=null; try{ u=(await api('auth/eu?bu=uniforme')).usuario; }catch(e){ $('carregando').textContent=e.message; return; }
@@ -84,7 +136,7 @@ async function carregar(){
   $('cards').innerHTML=SISTEMAS.map(s=>{ const tem=s.bu&&bus.includes(s.bu);
     const sub=!s.bu? s.d : tem? s.d : 'Sem acesso: peça à Direção';
     return '<a class="c'+(tem?'':' off')+'" href="'+(tem?s.url:'#')+'"><div class="i">'+s.i+'</div><b>'+esc(s.t)+'</b><span>'+esc(sub)+'</span></a>'; }).join('');
-  tela('painel');
+  tela('painel'); carregarHoje();
 }
 $('f-entrar').onsubmit=async e=>{ e.preventDefault(); const b=e.submitter||e.target.querySelector('button[type=submit]'); b.disabled=true; msg('m-entrar','');
   try{ await api('auth/entrar',{email:$('email').value,senha:$('senha').value}); $('senha').value=''; await carregar(); }

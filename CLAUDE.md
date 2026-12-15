@@ -10,7 +10,7 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 
 | Pasta | BU | Situação |
 |---|---|---|
-| `/` (index.html) | Portal: escolha da BU | pronto (estático) |
+| `/` (index.html) | Portal: escolha da BU, "O que fazer hoje" (pendências de todas as BUs por perfil) e ficha única do aluno (`/api/portal/*`) | pronto |
 | `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 ligado à API (`/api/uniforme`, login único); modo demonstração só sem API. Falta publicar. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
 | `passeios/` | Nova Meta Eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | React + Vite + TS rodando na API PHP + MySQL (`npm run build:hostinger`); Vercel + Supabase antigos ainda no ar até a importação |
 | `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios e Uniforme; ver `api/README.md` |

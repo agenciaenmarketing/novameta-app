@@ -39,6 +39,8 @@
 - Comunicados: Copiar/Excluir não aparecem duas vezes.
 - Financeiro no celular: um cartão por aluno.
 - Mensagem de cobrança: versão curta (WhatsApp) e e-mail (assunto + texto) para copiar; nada é enviado.
+- Portal (comum): "O que fazer hoje" (vencidas, a emitir, avisos, realizados com cobrança aberta; encomendas prontas/atrasadas e saldos do Uniforme) e ficha única do aluno (eventos + uniformes). Coordenação vê status sem valores.
+- E-mail: domínio sem SPF/DMARC; adicionados (SPF Hostinger, DMARC p=none). DKIM só com caixa de e-mail no Hostinger.
 
 ## Pendências
 - Desligar Vercel e Supabase (janeiro/2027).
