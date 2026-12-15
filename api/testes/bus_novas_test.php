@@ -113,5 +113,19 @@ $es = req('dono', 'cozinha/estornar', ['id' => $saidaId, 'motivo' => 'lançado e
 ok($es[0] === 200 && abs($it($es)['saldo'] - 9) < 0.001, 'gestão desfaz a saída e o saldo volta', $it($es));
 ok(req('dono', 'cozinha/estornar', ['id' => $saidaId, 'motivo' => 'de novo'])[0] === 400, 'não desfaz duas vezes');
 
+// Nota fiscal (vinda da Skill): várias entradas de uma vez, tudo ou nada.
+$nota = ['fornecedor' => 'Atacadão', 'numero' => '123', 'data' => $h, 'itens' => [
+    ['item_id' => $arroz, 'qtd' => '2', 'custo_total' => '20,00'],
+    ['novo' => ['nome' => 'Feijão carioca', 'unidade' => 'kg'], 'qtd' => 3, 'custo_total' => 24, 'validade' => date('Y-m-d', strtotime('+90 days'))],
+]];
+ok(req('cz', 'cozinha/nota', $nota)[0] === 403, 'cozinha não cria item novo pela nota');
+ok(abs($it(req('dono', 'cozinha/carregar', []))['saldo'] - 9) < 0.001, 'nota recusada não lança nada');
+$rn = req('dono', 'cozinha/nota', $nota);
+$feijao = array_values(array_filter($rn[1]['itens'] ?? [], fn($i) => $i['nome'] === 'Feijão carioca'))[0] ?? null;
+ok($rn[0] === 200 && $rn[1]['lancados'] === 2 && abs($it($rn)['saldo'] - 11) < 0.001 && $feijao && abs($feijao['saldo'] - 3) < 0.001, 'gestão lança nota com item novo', $rn[1]);
+$rc = req('cz', 'cozinha/nota', ['fornecedor' => 'X', 'itens' => [['item_id' => $arroz, 'qtd' => 1], ['item_id' => $arroz, 'qtd' => 0]]]);
+ok($rc[0] === 400 && str_starts_with($rc[1]['error'], 'Linha 2'), 'erro diz a linha e nada é lançado', $rc[1]);
+ok(req('cz', 'cozinha/nota', ['itens' => [['item_id' => $arroz, 'qtd' => 1]]])[0] === 200, 'cozinha lança nota de item existente');
+
 echo $falhas ? "\n$falhas falha(s)\n" : "\nManutenção e Cozinha: todos os testes passaram\n";
 exit($falhas ? 1 : 0);

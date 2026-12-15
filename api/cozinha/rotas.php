@@ -19,13 +19,14 @@ function rotas_cozinha(string $acao, string $metodo): never
     CtxCoz::$papel = in_array('direcao', $p, true) ? 'direcao' : (in_array('cozinha', $p, true) ? 'cozinha' : (in_array('consulta', $p, true) ? 'consulta' : ''));
     if (!CtxCoz::$papel) throw new ErroApi('Você não tem acesso à Cozinha. Peça ao administrador do Portal.', 403);
     $d = entrada();
-    if (in_array($acao, ['entrada', 'saida', 'contagem'], true) && !CtxCoz::lanca()) throw new ErroApi('Seu acesso é só de consulta.', 403);
+    if (in_array($acao, ['entrada', 'nota', 'saida', 'contagem'], true) && !CtxCoz::lanca()) throw new ErroApi('Seu acesso é só de consulta.', 403);
     if (in_array($acao, ['item_salvar', 'estornar'], true) && !CtxCoz::ger()) throw new ErroApi('Só a gestão faz isso.', 403);
     responder(match ($acao) {
         'carregar' => coz_carregar(),
         'movimentos' => coz_movimentos((string) ($d['de'] ?? ''), (string) ($d['ate'] ?? ''), (string) ($d['item_id'] ?? '')),
         'item_salvar' => coz_item_salvar((array) ($d['item'] ?? [])),
         'entrada' => coz_transacao(fn () => coz_entrada($d)),
+        'nota' => coz_transacao(fn () => coz_nota($d)),
         'saida' => coz_transacao(fn () => coz_saida((string) ($d['item_id'] ?? ''), coz_qtd($d['qtd'] ?? null), ($d['tipo'] ?? '') === 'perda' ? 'perda' : 'saida', (string) ($d['obs'] ?? ''))),
         'contagem' => coz_transacao(fn () => coz_contagem((string) ($d['item_id'] ?? ''), coz_qtd($d['qtd'] ?? null, true), (string) ($d['obs'] ?? ''))),
         'estornar' => coz_transacao(fn () => coz_estornar((int) ($d['id'] ?? 0), trim((string) ($d['motivo'] ?? '')))),
@@ -170,6 +171,35 @@ function coz_entrada(array $d): array
     $id = coz_mov($item['id'], 'entrada', $qtd, ['custo_total' => $custo, 'validade' => $validade, 'fornecedor' => mb_substr(trim((string) ($d['fornecedor'] ?? '')), 0, 120) ?: null,
         'obs' => trim((string) ($d['obs'] ?? '')), 'lotes' => [['id' => $lote, 'qtd' => $qtd, 'custo_unit' => $custo === null ? null : round($custo / $qtd, 4)]]]);
     return ['movimento' => $id];
+}
+
+/** Nota fiscal inteira de uma vez (texto que a Skill do Claude lê da foto, conferido na tela). Item novo só a gestão cria. */
+function coz_nota(array $d): array
+{
+    $linhas = array_values(array_filter((array) ($d['itens'] ?? []), 'is_array'));
+    if (!$linhas) throw new ErroApi('Nenhum item para lançar.');
+    if (count($linhas) > 200) throw new ErroApi('Nota grande demais (máx. 200 itens).');
+    $forn = mb_substr(trim((string) ($d['fornecedor'] ?? '')), 0, 120);
+    $num = mb_substr(trim((string) ($d['numero'] ?? '')), 0, 40);
+    $obs = 'Nota' . ($num !== '' ? ' ' . $num : '') . (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d['data'] ?? '')) ? ' de ' . implode('/', array_reverse(explode('-', $d['data']))) : '');
+    $n = 0;
+    foreach ($linhas as $i => $l) {
+        $itemId = (string) ($l['item_id'] ?? '');
+        if ($itemId === '' && is_array($l['novo'] ?? null)) {
+            if (!CtxCoz::ger()) throw new ErroApi('Linha ' . ($i + 1) . ': item novo só a gestão cadastra. Escolha um item existente.', 403);
+            $nome = mb_substr(trim((string) ($l['novo']['nome'] ?? '')), 0, 160);
+            $itemId = (string) (q('SELECT id FROM coz_itens WHERE nome = ?', [$nome])->fetchColumn() ?: '');
+            if ($itemId === '') $itemId = coz_item_salvar(['nome' => $nome, 'unidade' => $l['novo']['unidade'] ?? '', 'categoria' => $l['novo']['categoria'] ?? ''])['id'];
+        }
+        if ($itemId === '') throw new ErroApi('Linha ' . ($i + 1) . ': escolha o item do estoque.');
+        try {
+            coz_entrada(['item_id' => $itemId, 'qtd' => $l['qtd'] ?? null, 'validade' => $l['validade'] ?? '', 'custo_total' => $l['custo_total'] ?? '', 'fornecedor' => $forn, 'obs' => $obs]);
+        } catch (ErroApi $e) {
+            throw new ErroApi('Linha ' . ($i + 1) . ': ' . $e->getMessage(), $e->status);
+        }
+        $n++;
+    }
+    return ['lancados' => $n] + coz_carregar();
 }
 
 /** Tira do estoque consumindo primeiro o que vence antes (sem validade por último). */

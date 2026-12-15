@@ -73,3 +73,7 @@
 .prio{display:inline-flex;gap:4px;flex-wrap:wrap}
 .tcard.p3{border-left:4px solid var(--bad)} .tcard.p2{border-left:4px solid var(--warn)}
 .seg button.on.p2{background:var(--warn);color:#fff} .seg button.on.p3{background:var(--bad);color:#fff}
+/* cozinha: conferir nota */
+.nota-l.off{opacity:.55} .nota-l .frow{margin-top:10px}
+.nota-n{align-items:flex-start} select.falta{border-color:var(--bad)}
+.nota-rodape{position:sticky;bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
