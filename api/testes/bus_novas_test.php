@@ -127,5 +127,86 @@ $rc = req('cz', 'cozinha/nota', ['fornecedor' => 'X', 'itens' => [['item_id' => 
 ok($rc[0] === 400 && str_starts_with($rc[1]['error'], 'Linha 2'), 'erro diz a linha e nada é lançado', $rc[1]);
 ok(req('cz', 'cozinha/nota', ['itens' => [['item_id' => $arroz, 'qtd' => 1]]])[0] === 200, 'cozinha lança nota de item existente');
 
+// ---------- Notas fiscais: planilha padrão, XML da NF-e, duplicidade e vínculo memorizado ----------
+$csv = "nf_numero;nf_serie;nf_data_emissao;fornecedor_nome;fornecedor_cnpj;produto_codigo;produto_descricao;categoria;quantidade;unidade;valor_unitario;valor_total;validade;lote;observacao\n"
+    . "000777;1;2026-12-15;Atacadão;75315333000109;789100;ARROZ TIPO 1 5KG;Grãos;2;pacote;27.90;55.80;2027-06-30;L1;\n"
+    . "000777;1;2026-12-15;Atacadão;75315333000109;;OLEO DE SOJA 900ML;Óleos;3;un;7.50;30;2027-01-10;;\n"
+    . "000777;1;2026-12-15;Atacadão;75315333000109;;;;x;un;1;1;31/02/2027;;\n";
+$pv = req('cz', 'cozinha/nf_previa', ['arquivo' => base64_encode($csv), 'nome' => 'nota.csv']);
+ok($pv[0] === 200 && $pv[1]['tipo'] === 'csv' && count($pv[1]['linhas']) === 3 && $pv[1]['nota']['numero'] === '000777' && $pv[1]['duplicada'] === null, 'prévia da planilha', $pv[1]);
+ok($pv[1]['linhas'][0]['item_id'] === $arroz && $pv[1]['linhas'][0]['como'] === 'parecido', 'descrição parecida sugere o item', $pv[1]['linhas'][0]);
+ok(count($pv[1]['linhas'][2]['erros']) >= 3, 'linha com erro aponta os problemas', $pv[1]['linhas'][2]['erros']);
+ok(req('cz', 'cozinha/nf_previa', ['arquivo' => base64_encode("a;b\n1;2\n")])[0] === 400, 'planilha fora do modelo recusada');
+$imp = ['arquivo' => base64_encode($csv), 'arquivo_nome' => 'nota.csv', 'origem' => 'planilha',
+    'nota' => ['numero' => '000777', 'serie' => '1', 'data' => '2026-12-15', 'fornecedor' => 'Atacadão', 'cnpj' => '75.315.333/0001-09'],
+    'itens' => [['item_id' => $arroz, 'descricao' => 'ARROZ TIPO 1 5KG', 'codigo' => '789100', 'qtd' => 2, 'custo_total' => 55.8, 'validade' => '2027-06-30', 'lote' => 'L1'],
+        ['novo' => ['nome' => 'Óleo de soja', 'unidade' => 'un'], 'descricao' => 'OLEO DE SOJA 900ML', 'qtd' => 3, 'custo_total' => 30, 'validade' => '2027-01-10']]];
+ok(req('cz', 'cozinha/nf_importar', $imp)[0] === 403, 'cozinha não cria item novo na importação');
+$ri = req('dono', 'cozinha/nf_importar', $imp);
+ok($ri[0] === 200 && $ri[1]['lancados'] === 2 && abs($it($ri)['saldo'] - 14) < 0.001, 'gestão importa a nota', $ri[1]);
+$dup = req('dono', 'cozinha/nf_importar', ['nota' => ['numero' => '777', 'data' => '2026-12-15', 'fornecedor' => 'Outro nome', 'cnpj' => '75315333000109'], 'itens' => [['item_id' => $arroz, 'qtd' => 1]]]);
+ok($dup[0] === 409 && str_contains($dup[1]['error'], 'já foi lançada'), 'mesma nota (número + CNPJ) bloqueada', $dup[1]);
+$pv2 = req('cz', 'cozinha/nf_previa', ['arquivo' => base64_encode($csv)]);
+ok($pv2[1]['duplicada'] !== null && $pv2[1]['linhas'][1]['como'] === 'memorizado', 'prévia avisa duplicada e lembra o vínculo', $pv2[1]['linhas'][1]);
+[, $nl] = req('dono', 'cozinha/nf_lista', []);
+$n0 = $nl['notas'][0] ?? [];
+ok(($n0['numero'] ?? '') === '000777' && $n0['itens'] === 2 && abs($n0['valor_total'] - 85.8) < 0.01 && $n0['arquivo_id'], 'nota registrada com arquivo anexado', $n0);
+$c = curl_init($URL . '/api/arquivo?id=' . $n0['arquivo_id']);
+curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEFILE => $jarras['dono']]);
+$resp = (string) curl_exec($c);
+ok(curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200 && str_contains($resp, 'attachment') && str_contains($resp, 'sandbox'), 'arquivo da nota baixa com proteção');
+$xml = '<?xml version="1.0"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe1"><ide><serie>2</serie><nNF>9001</nNF><dhEmi>2026-12-14T10:00:00-03:00</dhEmi></ide>'
+    . '<emit><CNPJ>11222333000181</CNPJ><xNome>Hortifruti Ltda</xNome></emit><det nItem="1"><prod><cProd>55</cProd><cEAN>SEM GTIN</cEAN><xProd>OLEO DE SOJA 900ML</xProd><uCom>UN</uCom>'
+    . '<qCom>2.0000</qCom><vUnCom>7.00</vUnCom><vProd>14.00</vProd></prod></det><total><ICMSTot><vNF>14.00</vNF></ICMSTot></total></infNFe></NFe></nfeProc>';
+$px = req('cz', 'cozinha/nf_previa', ['arquivo' => base64_encode($xml)]);
+ok($px[0] === 200 && $px[1]['tipo'] === 'xml' && $px[1]['nota']['numero'] === '9001' && $px[1]['nota']['cnpj'] === '11222333000181' && $px[1]['nota']['data'] === '2026-12-14'
+    && $px[1]['linhas'][0]['como'] === 'memorizado' && abs($px[1]['linhas'][0]['valor_total'] - 14) < 0.001, 'XML da NF-e lido', $px[1]);
+$pdf = req('cz', 'cozinha/nf_previa', ['arquivo' => base64_encode("%PDF-1.4\n%fake\n")]);
+ok($pdf[0] === 200 && $pdf[1]['tipo'] === 'pdf' && $pdf[1]['linhas'] === [], 'PDF entra só como anexo');
+ok(req('cz', 'cozinha/nf_previa', ['arquivo' => base64_encode("\x00\x01binário")])[0] === 400, 'arquivo estranho recusado');
+
+// ---------- Usei, favoritos, mínimo ----------
+req('cz', 'cozinha/saida', ['item_id' => $arroz, 'qtd' => 1]);
+$fv = req('cz', 'cozinha/favorito', ['item_id' => $arroz, 'favorito' => true]);
+ok($fv[0] === 200 && $it($fv)['favorito'] === true, 'favorito marcado');
+ok(isset($fv[1]['usos'][$arroz]) && $fv[1]['usos'][$arroz] >= 1, 'mais usados vêm na carga', $fv[1]['usos']);
+ok(isset($fv[1]['checkin_itens'][0]) && $fv[1]['config']['dias_validade'] === 7, 'carga traz check-in e configuração');
+
+// ---------- Configuração, check-in e manual ----------
+ok(req('cz', 'cozinha/config_salvar', ['dias_validade' => 5, 'checkin_abertura_ate' => '08:30', 'checkin_fechamento_ate' => '16:00'])[0] === 403, 'cozinha não muda configuração');
+$cf = req('dono', 'cozinha/config_salvar', ['dias_validade' => 5, 'checkin_abertura_ate' => '08:30', 'checkin_fechamento_ate' => '16:00']);
+ok($cf[0] === 200 && $cf[1]['dias_validade'] === 5 && $cf[1]['config']['checkin_abertura_ate'] === '08:30', 'gestão muda dias de validade e horários');
+ok(req('dono', 'cozinha/config_salvar', ['dias_validade' => 5, 'checkin_abertura_ate' => '8h', 'checkin_fechamento_ate' => '16:00'])[0] === 400, 'horário inválido recusado');
+$ab = array_values(array_filter($cf[1]['checkin_itens'], fn($i) => $i['momento'] === 'abertura'));
+$falta = req('cz', 'cozinha/checkin_salvar', ['momento' => 'abertura', 'respostas' => [$ab[0]['id'] => '4']]);
+ok($falta[0] === 400 && str_contains($falta[1]['error'], 'Faltam itens obrigatórios') && str_contains($falta[1]['error'], 'freezer'), 'check-in sem obrigatórios recusado', $falta[1]);
+$resp = [];
+foreach ($ab as $i) $resp[$i['id']] = $i['tipo'] === 'numero' ? ($i['maximo'] < 0 ? '-20' : '7') : true;
+$ff = req('cz', 'cozinha/checkin_salvar', ['momento' => 'abertura', 'respostas' => $resp]);
+ok($ff[0] === 400 && str_contains($ff[1]['error'], 'fora da faixa'), 'temperatura fora da faixa pede observação', $ff[1]);
+$ck = req('cz', 'cozinha/checkin_salvar', ['momento' => 'abertura', 'respostas' => $resp, 'obs' => 'Avisei a gestão']);
+ok($ck[0] === 200 && $ck[1]['fora_faixa'] === true && $ck[1]['checkin_hoje']['abertura']['por'] === 'Cz', 'check-in de abertura salvo', $ck[1]);
+$ci = req('dono', 'cozinha/checkin_item_salvar', ['item' => ['momento' => 'fechamento', 'texto' => 'Foto da bancada limpa', 'tipo' => 'foto', 'obrigatorio' => true]]);
+$foto = array_values(array_filter($ci[1]['itens'] ?? [], fn($i) => $i['texto'] === 'Foto da bancada limpa'))[0] ?? null;
+ok($ci[0] === 200 && $foto && $foto['tipo'] === 'foto', 'gestão cria item de foto no check-in');
+$fe = array_values(array_filter($ci[1]['itens'], fn($i) => $i['momento'] === 'fechamento' && $i['ativo']));
+$resp = []; foreach ($fe as $i) if ($i['tipo'] === 'check') $resp[$i['id']] = true;
+ok(str_contains(req('cz', 'cozinha/checkin_salvar', ['momento' => 'fechamento', 'respostas' => $resp])[1]['error'] ?? '', 'Foto da bancada'), 'foto obrigatória cobrada');
+$ok2 = req('cz', 'cozinha/checkin_salvar', ['momento' => 'fechamento', 'respostas' => $resp, 'fotos' => [$foto['id'] => FOTO]]);
+ok($ok2[0] === 200 && $ok2[1]['checkin_hoje']['fechamento'] !== null, 'check-in de fechamento com foto');
+[, $hist] = req('dono', 'cozinha/checkins', []);
+ok(count($hist['checkins']) === 2 && $hist['checkins'][0]['respostas'], 'histórico do check-in', $hist);
+[, $man] = req('cz', 'cozinha/manual', []);
+ok(str_contains($man['texto'], 'Regras de ouro') && $man['lido_em'] === null && !isset($man['leituras']), 'manual com o conteúdo inicial');
+$li = req('cz', 'cozinha/manual_lido', []);
+ok($li[0] === 200 && $li[1]['lido_em'] !== null, 'lido e entendido registrado');
+ok(req('cz', 'cozinha/manual_salvar', ['texto' => 'x'])[0] === 403, 'cozinha não edita o manual');
+$ms = req('dono', 'cozinha/manual_salvar', ['texto' => "# Manual\nNovo texto", 'nova_leitura' => true]);
+ok($ms[0] === 200 && $ms[1]['versao'] === 2, 'nova versão do manual');
+[, $man2] = req('cz', 'cozinha/manual', []);
+ok($man2['lido_em'] === null, 'nova versão pede nova leitura');
+$quem = array_values(array_filter($ms[1]['leituras'], fn($l) => $l['nome'] === 'Cz'))[0] ?? null;
+ok($quem && $quem['lido_em'] === null && $quem['ultima_versao'] === 1, 'gestão vê quem leu qual versão', $ms[1]['leituras']);
+
 echo $falhas ? "\n$falhas falha(s)\n" : "\nManutenção e Cozinha: todos os testes passaram\n";
 exit($falhas ? 1 : 0);

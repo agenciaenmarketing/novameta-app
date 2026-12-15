@@ -2,6 +2,9 @@
 // Rotas /api/cozinha/*: estoque da cozinha com lotes (validade e custo), consumo do mais antigo primeiro e movimentos que não se editam.
 declare(strict_types=1);
 
+require __DIR__ . '/notas.php';
+require __DIR__ . '/rotina.php';
+
 final class CtxCoz
 {
     public static array $u = [];
@@ -19,8 +22,9 @@ function rotas_cozinha(string $acao, string $metodo): never
     CtxCoz::$papel = in_array('direcao', $p, true) ? 'direcao' : (in_array('cozinha', $p, true) ? 'cozinha' : (in_array('consulta', $p, true) ? 'consulta' : ''));
     if (!CtxCoz::$papel) throw new ErroApi('Você não tem acesso à Cozinha. Peça ao administrador do Portal.', 403);
     $d = entrada();
-    if (in_array($acao, ['entrada', 'nota', 'saida', 'contagem'], true) && !CtxCoz::lanca()) throw new ErroApi('Seu acesso é só de consulta.', 403);
-    if (in_array($acao, ['item_salvar', 'estornar'], true) && !CtxCoz::ger()) throw new ErroApi('Só a gestão faz isso.', 403);
+    if (in_array($acao, ['entrada', 'nota', 'saida', 'contagem', 'nf_previa', 'nf_importar', 'favorito', 'checkin_salvar'], true) && !CtxCoz::lanca()) throw new ErroApi('Seu acesso é só de consulta.', 403);
+    if (in_array($acao, ['item_salvar', 'estornar', 'config_salvar', 'checkin_item_salvar', 'checkin_ordem', 'manual_salvar', 'manual_foto'], true) && !CtxCoz::ger()) throw new ErroApi('Só a gestão faz isso.', 403);
+    if ($acao === 'carregar') tarefas_periodicas();
     responder(match ($acao) {
         'carregar' => coz_carregar(),
         'movimentos' => coz_movimentos((string) ($d['de'] ?? ''), (string) ($d['ate'] ?? ''), (string) ($d['item_id'] ?? '')),
@@ -30,6 +34,19 @@ function rotas_cozinha(string $acao, string $metodo): never
         'saida' => coz_transacao(fn () => coz_saida((string) ($d['item_id'] ?? ''), coz_qtd($d['qtd'] ?? null), ($d['tipo'] ?? '') === 'perda' ? 'perda' : 'saida', (string) ($d['obs'] ?? ''))),
         'contagem' => coz_transacao(fn () => coz_contagem((string) ($d['item_id'] ?? ''), coz_qtd($d['qtd'] ?? null, true), (string) ($d['obs'] ?? ''))),
         'estornar' => coz_transacao(fn () => coz_estornar((int) ($d['id'] ?? 0), trim((string) ($d['motivo'] ?? '')))),
+        'nf_previa' => coz_nf_previa($d),
+        'nf_importar' => coz_transacao(fn () => coz_nf_importar($d)),
+        'nf_lista' => coz_nf_lista(),
+        'favorito' => coz_favorito((string) ($d['item_id'] ?? ''), !empty($d['favorito'])) + coz_carregar(),
+        'config_salvar' => coz_config_salvar($d) + coz_carregar(),
+        'checkin_salvar' => coz_checkin_salvar($d),
+        'checkins' => coz_checkins(),
+        'checkin_item_salvar' => coz_checkin_item_salvar((array) ($d['item'] ?? [])),
+        'checkin_ordem' => coz_checkin_ordem((int) ($d['id'] ?? 0), (int) ($d['dir'] ?? 1)),
+        'manual' => coz_manual(),
+        'manual_salvar' => coz_manual_salvar($d),
+        'manual_lido' => coz_manual_lido(),
+        'manual_foto' => ['id' => salvar_foto((string) ($d['foto'] ?? ''), 'cozinha', 'MANUAL', 'manual', CtxCoz::$u['id'])],
         default => throw new ErroApi('Rota não encontrada.', 404),
     });
 }
@@ -57,22 +74,29 @@ function coz_hoje(): string
 
 function coz_carregar(): array
 {
-    $itens = q('SELECT i.id, i.nome, i.categoria, i.unidade, i.minimo, i.ideal, i.ativo, COALESCE(SUM(l.saldo),0) saldo,
+    $itens = q('SELECT i.id, i.nome, i.categoria, i.unidade, i.minimo, i.ideal, i.ativo, i.favorito, COALESCE(SUM(l.saldo),0) saldo,
         COALESCE(SUM(l.saldo * l.custo_unit),0) valor, MIN(CASE WHEN l.saldo > 0 THEN l.validade END) prox_validade
         FROM coz_itens i LEFT JOIN coz_lotes l ON l.item_id = i.id AND l.saldo > 0 GROUP BY i.id ORDER BY i.nome')->fetchAll();
     foreach ($itens as &$i) {
         foreach (['minimo', 'saldo', 'valor'] as $k) $i[$k] = (float) $i[$k];
         $i['ideal'] = $i['ideal'] === null ? null : (float) $i['ideal'];
         $i['ativo'] = (bool) $i['ativo'];
+        $i['favorito'] = (bool) $i['favorito'];
     }
-    $lotes = q('SELECT id, item_id, validade, custo_unit, qtd_inicial, saldo, criado_em FROM coz_lotes WHERE saldo > 0 ORDER BY validade IS NULL, validade, criado_em')->fetchAll();
+    $lotes = q('SELECT id, item_id, validade, lote, custo_unit, qtd_inicial, saldo, criado_em FROM coz_lotes WHERE saldo > 0 ORDER BY validade IS NULL, validade, criado_em')->fetchAll();
     foreach ($lotes as &$l) { $l['saldo'] = (float) $l['saldo']; $l['qtd_inicial'] = (float) $l['qtd_inicial']; $l['custo_unit'] = $l['custo_unit'] === null ? null : (float) $l['custo_unit']; $l['criado_em'] = iso_ts($l['criado_em']); }
     return [
         'eu' => ['id' => CtxCoz::$u['id'], 'nome' => CtxCoz::$u['nome'], 'papel' => CtxCoz::$papel],
         'hoje' => coz_hoje(),
-        'dias_validade' => (int) cfg('cozinha_dias_validade', 7),
+        'dias_validade' => coz_cfg()['dias_validade'],
+        'config' => coz_cfg(),
         'itens' => $itens,
         'lotes' => $lotes,
+        // Saídas dos últimos 30 dias por item: "mais usados" no topo do painel Usei.
+        'usos' => array_map('intval', q("SELECT item_id, COUNT(*) FROM coz_movimentos WHERE tipo = 'saida' AND estornado_por IS NULL AND em >= ? GROUP BY item_id",
+            [gmdate('Y-m-d H:i:s', time() - 30 * 86400)])->fetchAll(PDO::FETCH_KEY_PAIR)),
+        'checkin_hoje' => coz_checkin_hoje(),
+        'checkin_itens' => coz_checkin_itens(),
     ];
 }
 
@@ -143,18 +167,18 @@ function coz_item_salvar(array $d): array
 
 function coz_mov(string $item, string $tipo, float $qtd, array $extra = []): int
 {
-    q('INSERT INTO coz_movimentos (item_id, tipo, qtd, custo_total, validade, fornecedor, obs, lotes, usuario_id, em) VALUES (?,?,?,?,?,?,?,?,?,?)', [
+    q('INSERT INTO coz_movimentos (item_id, tipo, qtd, custo_total, validade, fornecedor, obs, lotes, usuario_id, em, nota_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [
         $item, $tipo, $qtd, $extra['custo_total'] ?? null, $extra['validade'] ?? null, $extra['fornecedor'] ?? null,
         isset($extra['obs']) && $extra['obs'] !== '' ? mb_substr($extra['obs'], 0, 300) : null,
-        isset($extra['lotes']) ? json_encode($extra['lotes']) : null, CtxCoz::$u['id'], agora_sql(),
+        isset($extra['lotes']) ? json_encode($extra['lotes']) : null, CtxCoz::$u['id'], agora_sql(), $extra['nota_id'] ?? null,
     ]);
     return (int) pdo()->lastInsertId();
 }
 
-function coz_novo_lote(string $item, float $qtd, ?string $validade, ?float $custoUnit): string
+function coz_novo_lote(string $item, float $qtd, ?string $validade, ?float $custoUnit, ?string $lote = null): string
 {
     $id = uuid();
-    q('INSERT INTO coz_lotes (id, item_id, validade, custo_unit, qtd_inicial, saldo, criado_em) VALUES (?,?,?,?,?,?,?)', [$id, $item, $validade, $custoUnit, $qtd, $qtd, agora_sql()]);
+    q('INSERT INTO coz_lotes (id, item_id, validade, custo_unit, qtd_inicial, saldo, lote, criado_em) VALUES (?,?,?,?,?,?,?,?)', [$id, $item, $validade, $custoUnit, $qtd, $qtd, $lote, agora_sql()]);
     return $id;
 }
 
@@ -167,9 +191,9 @@ function coz_entrada(array $d): array
     if ($validade !== null && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $validade)) throw new ErroApi('Validade inválida.');
     $custo = ($d['custo_total'] ?? '') === '' || $d['custo_total'] === null ? null : round((float) $d['custo_total'], 2);
     if ($custo !== null && $custo < 0) throw new ErroApi('Custo inválido.');
-    $lote = coz_novo_lote($item['id'], $qtd, $validade, $custo === null ? null : round($custo / $qtd, 4));
+    $lote = coz_novo_lote($item['id'], $qtd, $validade, $custo === null ? null : round($custo / $qtd, 4), mb_substr(trim((string) ($d['lote'] ?? '')), 0, 40) ?: null);
     $id = coz_mov($item['id'], 'entrada', $qtd, ['custo_total' => $custo, 'validade' => $validade, 'fornecedor' => mb_substr(trim((string) ($d['fornecedor'] ?? '')), 0, 120) ?: null,
-        'obs' => trim((string) ($d['obs'] ?? '')), 'lotes' => [['id' => $lote, 'qtd' => $qtd, 'custo_unit' => $custo === null ? null : round($custo / $qtd, 4)]]]);
+        'obs' => trim((string) ($d['obs'] ?? '')), 'nota_id' => $d['nota_id'] ?? null, 'lotes' => [['id' => $lote, 'qtd' => $qtd, 'custo_unit' => $custo === null ? null : round($custo / $qtd, 4)]]]);
     return ['movimento' => $id];
 }
 
@@ -224,8 +248,23 @@ function coz_saida(string $itemId, float $qtd, string $tipo, string $obs): array
 {
     $item = coz_item($itemId);
     if ($tipo === 'perda' && trim($obs) === '') throw new ErroApi('Diga o motivo da perda (vencido, estragou…).');
+    $antes = (float) q('SELECT COALESCE(SUM(saldo),0) FROM coz_lotes WHERE item_id = ?', [$item['id']])->fetchColumn();
     $usado = coz_consumir($item['id'], $qtd);
-    return ['movimento' => coz_mov($item['id'], $tipo, -$qtd, ['obs' => trim($obs), 'lotes' => $usado])];
+    $mov = coz_mov($item['id'], $tipo, -$qtd, ['obs' => trim($obs), 'lotes' => $usado]);
+    coz_alerta_minimo($item, $antes, $antes - $qtd);
+    return ['movimento' => $mov];
+}
+
+/** Ao cruzar o mínimo para baixo, avisa quem recebe o alerta "estoque_minimo". */
+function coz_alerta_minimo(array $item, float $antes, float $depois): void
+{
+    $min = (float) $item['minimo'];
+    if ($min <= 0 || !$item['ativo'] || !($antes >= $min && $depois < $min)) return;
+    $f = fn ($n) => rtrim(rtrim(number_format($n, 3, ',', '.'), '0'), ',');
+    $sug = max(0, ($item['ideal'] !== null ? (float) $item['ideal'] : $min * 2) - $depois);
+    alertar('estoque_minimo', 'Cozinha precisa comprar: ' . $item['nome'],
+        $item['nome'] . ' chegou a ' . $f($depois) . ' ' . $item['unidade'] . ' (mínimo ' . $f($min) . ").\nSugestão de compra: " . $f($sug) . ' ' . $item['unidade'] . ".\n\n"
+        . rtrim((string) cfg('url_base', 'https://novameta.app'), '/') . '/cozinha/');
 }
 
 /** Contagem física: ajusta o saldo para o número contado. */

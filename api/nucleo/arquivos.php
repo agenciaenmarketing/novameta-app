@@ -29,6 +29,38 @@ function salvar_foto(string $b64, string $bu, ?string $ref, string $tipo, ?strin
     return $id;
 }
 
+const DOC_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Tipo de um documento pelo conteúdo (não pelo nome): pdf, xml, xlsx ou csv. Nulo se não for nenhum. */
+function documento_tipo(string $bin): ?array
+{
+    if (str_starts_with($bin, '%PDF-')) return ['application/pdf', 'pdf'];
+    if (str_starts_with($bin, "PK\x03\x04")) return [DOC_XLSX, 'xlsx'];
+    $t = ltrim(preg_replace('/^\xEF\xBB\xBF/', '', substr($bin, 0, 2000)));
+    if (str_starts_with($t, '<')) return ['application/xml', 'xml'];
+    if (!str_contains(substr($bin, 0, 8000), "\0")) return ['text/csv', 'csv'];
+    return null;
+}
+
+/** Documento (nota fiscal PDF/XML, planilha CSV/XLSX) em base64. Devolve [id, binário, extensão]. */
+function salvar_documento(string $b64, string $nome, string $bu, ?string $ref, string $tipo, ?string $usuario): array
+{
+    $bin = base64_decode(preg_replace('#^data:[^,]*;base64,#', '', trim($b64)), true);
+    if ($bin === false || $bin === '') throw new ErroApi('Arquivo inválido. Envie de novo.');
+    if (strlen($bin) > (int) cfg('doc_max_bytes', 8 * 1024 * 1024)) throw new ErroApi('Arquivo grande demais (máx. 8 MB).');
+    $t = documento_tipo($bin);
+    if (!$t) throw new ErroApi('Envie PDF, XML, CSV ou XLSX.');
+    $id = uuid();
+    $rel = $bu . '/' . gmdate('Y/m') . '/' . $id . '.' . $t[1];
+    $dest = arquivos_dir() . '/' . $rel;
+    if (!is_dir(dirname($dest)) && !mkdir(dirname($dest), 0750, true) && !is_dir(dirname($dest))) throw new RuntimeException('Sem pasta para arquivos: ' . dirname($dest));
+    if (file_put_contents($dest, $bin) === false) throw new RuntimeException('Não gravou o arquivo em ' . $dest);
+    $nome = mb_substr(preg_replace('/[\x00-\x1f"\\\/]/u', '', $nome) ?: 'arquivo.' . $t[1], 0, 160);
+    q('INSERT INTO arquivos (id, bu, ref, tipo, caminho, mime, bytes, nome, criado_por, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [$id, $bu, $ref, $tipo, $rel, $t[0], strlen($bin), $nome, $usuario, agora_sql()]);
+    return [$id, $bin, $t[1]];
+}
+
 /** Lista as fotos de um registro: [{id, tipo, em, por}]. */
 function fotos_de(string $bu, string $ref): array
 {
@@ -63,6 +95,12 @@ function arquivo_servir(): never
     header('Content-Length: ' . filesize($f));
     header('Cache-Control: private, max-age=604800, immutable');
     header('X-Content-Type-Options: nosniff');
+    if (!isset(FOTO_MIMES[$a['mime']])) {
+        // Documento: PDF abre no navegador, o resto baixa; nada roda script.
+        $inline = $a['mime'] === 'application/pdf' && empty($_GET['baixar']);
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode((string) ($a['nome'] ?: 'arquivo')));
+        header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; plugin-types application/pdf; sandbox");
+    }
     readfile($f);
     exit;
 }

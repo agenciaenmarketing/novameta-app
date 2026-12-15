@@ -38,7 +38,7 @@ function rotas_portal(string $acao, string $metodo): never
         });
     }
     responder(match ($acao) {
-        'hoje' => portal_hoje($u, $pas, $uni),
+        'hoje' => (function () use ($u, $pas, $uni) { tarefas_periodicas(); return portal_hoje($u, $pas, $uni); })(),
         'buscar_aluno' => portal_buscar_aluno((string) ($d['q'] ?? ''), $pas, $uni),
         'ficha' => portal_ficha((string) ($d['id'] ?? ''), $pas, $uni),
         default => throw new ErroApi('Rota não encontrada.', 404),

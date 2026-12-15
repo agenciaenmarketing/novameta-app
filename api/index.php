@@ -35,6 +35,6 @@ match ($modulo) {
     'curriculos' => (function () use ($acao, $metodo) { require __DIR__ . '/curriculos/rotas.php'; rotas_curriculos($acao, $metodo); })(),
     'portal' => (function () use ($acao, $metodo) { require __DIR__ . '/portal/rotas.php'; rotas_portal($acao, $metodo); })(),
     'arquivo' => arquivo_servir(),
-    'saude' => responder(['ok' => true]),
+    'saude' => (function () { tarefas_periodicas(); responder(['ok' => true]); })(),
     default => throw new ErroApi('Rota não encontrada.', 404),
 };

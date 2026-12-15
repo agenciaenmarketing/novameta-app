@@ -20,7 +20,7 @@ function validadePill(v){
   return html`<span class="small muted">${fData(v)}</span>`;
 }
 const sugestao = i => Math.max(0, Math.ceil(((i.ideal ?? i.minimo*2) - i.saldo)*10)/10);
-function aplicar(r){ C.set({itens:r.itens, lotes:r.lotes, hoje:r.hoje}); }
+function aplicar(r){ const o={}; ['itens','lotes','hoje','usos','checkin_hoje','checkin_itens','config','dias_validade'].forEach(k=>{ if(r[k]!==undefined) o[k]=r[k]; }); C.set(o); }
 
 /* ---------- lançamento: entrada, saída, perda, contagem ---------- */
 function Lancar({tipo:tipo0, item:item0, fechar}){
@@ -97,8 +97,8 @@ function DetalheItem({id, fechar, lancar}){
     <div class="stack gap16">
       <div class="kpis"><${Kpi} l="Em estoque" v=${qtdF(i.saldo)+' '+i.unidade}/><${Kpi} l="Mínimo" v=${qtdF(i.minimo)}/>${ehGestao()?html`<${Kpi} l="Valor em estoque" v=${brl(i.valor)}/>`:null}</div>
       <div><div class="lbl" style="margin-bottom:6px">Lotes em estoque</div>
-        ${ls.length? html`<div class="tblwrap"><table class="tbl"><thead><tr><th>Entrou</th><th>Validade</th><th class="n">Saldo</th>${ehGestao()?html`<th class="n">Custo/un</th>`:null}</tr></thead><tbody>
-          ${ls.map(l=>html`<tr><td>${fData(l.criado_em)}</td><td>${validadePill(l.validade)||html`<span class="muted small">sem validade</span>`}</td><td class="n">${qtdF(l.saldo)}</td>${ehGestao()?html`<td class="n">${l.custo_unit==null?'—':brl(l.custo_unit)}</td>`:null}</tr>`)}</tbody></table></div>`
+        ${ls.length? html`<div class="tblwrap"><table class="tbl"><thead><tr><th>Entrou</th><th>Validade</th><th>Lote</th><th class="n">Saldo</th>${ehGestao()?html`<th class="n">Custo/un</th>`:null}</tr></thead><tbody>
+          ${ls.map(l=>html`<tr><td>${fData(l.criado_em)}</td><td>${validadePill(l.validade)||html`<span class="muted small">sem validade</span>`}</td><td>${l.lote||'—'}</td><td class="n">${qtdF(l.saldo)}</td>${ehGestao()?html`<td class="n">${l.custo_unit==null?'—':brl(l.custo_unit)}</td>`:null}</tr>`)}</tbody></table></div>`
           : html`<p class="small muted">Nada em estoque.</p>`}</div>
       <div><div class="lbl" style="margin-bottom:6px">Movimentos dos últimos 90 dias</div>
         ${!m? html`<div class="loading"><span class="spin"></span>Carregando…</div>` : m.length? html`<div class="tl">${m.map(x=>html`<div class="tl-it">${I(x.qtd>0?'entrada':'saida')}<div><div>${Pill(TIPO[x.tipo][0],TIPO[x.tipo][1])} <b>${x.qtd>0?'+':''}${qtdF(x.qtd)} ${i.unidade}</b>${x.obs?' · '+x.obs:''}${x.estornado_por?html` <span class="small muted">(desfeito)</span>`:null}</div><div class="q">${fData(x.em)} ${fHora(x.em)} · ${x.usuario||'—'}</div></div></div>`)}</div>` : html`<p class="small muted">Sem movimentos.</p>`}
@@ -144,13 +144,16 @@ function Estoque({lancar, abrir}){
 }
 
 function Validades({lancar}){
-  const lim=addDias(C.d.hoje, 30);
-  const ls=C.d.lotes.filter(l=>l.validade && l.validade<=lim).sort((a,b)=>a.validade.localeCompare(b.validade));
+  const lim=addDias(C.d.hoje, C.d.dias_validade), lim30=addDias(C.d.hoje, 30);
   const nome=id=>C.d.itens.find(i=>i.id===id);
+  const ord=C.d.lotes.filter(l=>l.validade).sort((a,b)=>a.validade.localeCompare(b.validade));
+  const grupos=[['Vencidos', ord.filter(l=>l.validade<C.d.hoje), 'Retire da prateleira e lance como perda.'],
+    ['Vencendo em até '+C.d.dias_validade+' dias', ord.filter(l=>l.validade>=C.d.hoje && l.validade<=lim), 'Use primeiro (PVPS).'],
+    ['Próximos 30 dias', ord.filter(l=>l.validade>lim && l.validade<=lim30), '']];
+  const linha=l=>{ const i=nome(l.item_id); return html`<div class="lin"><div class="grow"><b>${i?.nome}</b><div class="sub">${qtdF(l.saldo)} ${i?.unidade}${l.lote?' · lote '+l.lote:''} · entrou em ${fData(l.criado_em)}</div></div>${validadePill(l.validade)}${lanca()&&l.validade<C.d.hoje?html`<button class="btn sm danger" onClick=${()=>lancar('perda',l.item_id)}>Perda</button>`:null}</div>`; };
   return html`<div>
-    <div class="pagehead"><div><h1>Validades</h1><p class="sub">Lotes que vencem nos próximos 30 dias. Use primeiro.</p></div></div>
-    ${ls.length? html`<div class="lst">${ls.map(l=>{ const i=nome(l.item_id); return html`<div class="lin"><div class="grow"><b>${i?.nome}</b><div class="sub">${qtdF(l.saldo)} ${i?.unidade} · entrou em ${fData(l.criado_em)}</div></div>${validadePill(l.validade)}${lanca()&&l.validade<C.d.hoje?html`<button class="btn sm danger" onClick=${()=>lancar('perda',l.item_id)}>Perda</button>`:null}</div>`; })}</div>`
-      : html`<${Empty} t="Nenhum lote vencendo."><//>`}
+    <div class="pagehead"><div><h1>Validades</h1><p class="sub">PVPS: primeiro que vence, primeiro que sai. Aviso a partir de ${C.d.dias_validade} dias${ehGestao()?' (muda em Configurações)':''}.</p></div></div>
+    ${!grupos.some(g=>g[1].length)? html`<${Empty} t="Nenhum lote vencendo."><//>` : grupos.filter(g=>g[1].length).map(([t,ls,h])=>html`<div class="sect"><div class="sect-h"><h2>${t} <span class="muted small">(${ls.length})</span></h2>${h?html`<span class="small muted right">${h}</span>`:null}</div><div class="lst">${ls.map(linha)}</div></div>`)}
   </div>`;
 }
 
@@ -161,7 +164,7 @@ function Compras(){
   const escolhidos=precisa.filter(i=>sel[i.id]);
   const txt='Lista de compras da cozinha ('+fData(C.d.hoje)+'):\n'+escolhidos.map(i=>'• '+i.nome+': '+(qtd[i.id]||'?')+' '+i.unidade).join('\n');
   return html`<div>
-    <div class="pagehead"><div><h1>Lista de compras</h1><p class="sub">Itens abaixo do mínimo, com a quantidade para chegar ao estoque ideal.</p></div></div>
+    <div class="pagehead"><div><h1>Precisa comprar</h1><p class="sub">Itens abaixo do mínimo, com a quantidade para chegar ao estoque ideal.</p></div></div>
     ${!precisa.length? html`<${Empty} t="Nada para comprar.">Todos os itens estão acima do mínimo.<//>` : html`
       <div class="tblwrap"><table class="tbl cards"><thead><tr><th></th><th>Item</th><th class="n">Em estoque</th><th class="n">Mínimo</th><th class="n">Comprar</th></tr></thead><tbody>
         ${precisa.map(i=>html`<tr><td><input type="checkbox" checked=${!!sel[i.id]} aria-label=${'Incluir '+i.nome} onChange=${e=>setSel({...sel,[i.id]:e.target.checked})}/></td>
@@ -213,77 +216,9 @@ function Itens(){
   </div>`;
 }
 
-/* ---------- nota fiscal: texto gerado pela Skill do Claude a partir da foto, conferido aqui ---------- */
-function dataIso(v){ v=String(v??'').trim(); if(!v) return ''; if(/^\d{4}-\d{2}-\d{2}$/.test(v)) return v; const m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if(!m) return ''; const y=m[3].length===2?'20'+m[3]:m[3]; return y+'-'+pad(+m[2])+'-'+pad(+m[1]); }
-/** Aceita o JSON da Skill (mesmo com texto em volta) ou linhas "nome; qtd; unidade; valor total; validade". */
-function lerNota(txt){
-  const a=txt.indexOf('{'), b=txt.lastIndexOf('}');
-  if (a>=0 && b>a){ try{ const j=JSON.parse(txt.slice(a,b+1)); if (Array.isArray(j.itens)) return {fornecedor:j.fornecedor||'', numero:String(j.numero||''), data:dataIso(j.data), itens:j.itens.map(i=>({nome:String(i.nome||i.descricao||'').trim(), qtd:+parseNum(i.qtd??i.quantidade)||0, unidade:String(i.unidade||'').trim(), valor:i.valor_total==null||i.valor_total===''?null:+parseNum(i.valor_total), validade:dataIso(i.validade)})).filter(i=>i.nome)}; }catch{} }
-  const itens=txt.split(/\r?\n/).map(l=>l.split(/;|\t/).map(x=>x.trim())).filter(c=>c.length>=2 && c[0] && !isNaN(parseNum(c[1])))
-    .map(c=>({nome:c[0], qtd:+parseNum(c[1])||0, unidade:c[2]||'', valor:c[3]?+parseNum(c[3]):null, validade:dataIso(c[4])}));
-  return itens.length? {fornecedor:'', numero:'', data:'', itens} : null;
-}
-const PALAVRAS_FRACAS = new Set(['de','da','do','com','sem','tipo','t1','un','kg','g','ml','l','pct','cx','c','1']);
-const tokens = s => norm(s).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(t=>t.length>1 && !PALAVRAS_FRACAS.has(t) && !/^\d+(g|kg|ml|l)?$/.test(t));
-function lsMapa(){ try{ return JSON.parse(lsGet('nm-coz-nota-mapa')||'{}'); }catch{ return {}; } }
-/** Item do estoque mais parecido com o nome da nota (lembra as escolhas feitas antes neste aparelho). */
-function casar(nome, itens){
-  const lembrado=lsMapa()[norm(nome)]; if (lembrado && itens.some(i=>i.id===lembrado)) return lembrado;
-  const tn=tokens(nome); let melhor='', nota=0;
-  for (const i of itens){ const ti=tokens(i.nome); if(!ti.length) continue; const com=ti.filter(t=>tn.some(x=>x===t||x.startsWith(t)||t.startsWith(x))).length; const sc=com/ti.length; if (sc>nota){ nota=sc; melhor=i.id; } }
-  return nota>=0.5? melhor : '';
-}
-function Nota({irPara}){
-  const g=ehGestao(); const ativos=C.d.itens.filter(i=>i.ativo);
-  const [txt,setTxt]=useState(''); const [n,setN]=useState(null); const [busy,setBusy]=useState(false);
-  function ler(){ const r=lerNota(txt); if(!r) return toast('Não reconheci a nota. Cole o texto que a Skill gerou.','erro');
-    setN({...r, linhas:r.itens.map(i=>{ const id=casar(i.nome,ativos); return {...i, incluir:true, item_id: id || (g?'novo':''), qtdE:qtdF(i.qtd), valorE:i.valor==null?'':String(i.valor).replace('.',','), unidadeNova:(UNIDADES.find(u=>norm(u)===norm(i.unidade))||'un'), nomeNovo:i.nome.charAt(0)+i.nome.slice(1).toLowerCase()}; })}); }
-  const upL=(k,campo)=>e=>setN({...n, linhas:n.linhas.map((l,j)=>j===k?{...l,[campo]: e.target.type==='checkbox'?e.target.checked:e.target.value}:l)});
-  const sel=n? n.linhas.filter(l=>l.incluir) : [];
-  const pend=sel.filter(l=>!l.item_id || !(parseNum(l.qtdE)>0) || (l.item_id==='novo' && !(l.nomeNovo||'').trim())).length;
-  const total=sel.reduce((s,l)=>s+(parseNum(l.valorE)||0),0);
-  async function lancar(){ setBusy(true);
-    try{
-      const itens=sel.map(l=>({...(l.item_id==='novo'?{novo:{nome:(l.nomeNovo||l.nome).trim(), unidade:l.unidadeNova}}:{item_id:l.item_id}), qtd:parseNum(l.qtdE), custo_total:l.valorE===''?null:parseNum(l.valorE), validade:l.validade||null}));
-      const r=await api('cozinha/nota',{fornecedor:n.fornecedor, numero:n.numero, data:n.data, itens}); aplicar(r);
-      const mapa=lsMapa(); sel.forEach(l=>{ if(l.item_id && l.item_id!=='novo') mapa[norm(l.nome)]=l.item_id; else { const novo=r.itens.find(i=>i.nome===(l.nomeNovo||l.nome).trim()); if(novo) mapa[norm(l.nome)]=novo.id; } }); lsSet('nm-coz-nota-mapa',JSON.stringify(mapa));
-      toast(r.lancados+' entrada(s) lançada(s).'); setN(null); setTxt(''); irPara('movimentos');
-    }catch(er){ toast(er.message,'erro'); }
-    setBusy(false); }
-  if (!n) return html`<div>
-    <div class="pagehead"><div><h1>Lançar nota fiscal</h1><p class="sub">Foto da nota → Skill do Claude → cole aqui, confira e lance tudo de uma vez.</p></div></div>
-    <div class="card pad stack gap12" style="max-width:760px">
-      <ol class="small ink2" style="margin:0 0 0 18px;line-height:1.7"><li>No Claude, abra a Skill <b>Nota fiscal Nova Meta</b> e mande a foto da nota.</li><li>Copie o bloco que ela devolver.</li><li>Cole abaixo e toque em <b>Ler nota</b>.</li></ol>
-      <textarea style="min-height:200px;font-family:var(--f-mono);font-size:12.5px" value=${txt} onInput=${e=>setTxt(e.target.value)} placeholder='{"fornecedor":"…","numero":"…","data":"2026-12-15","itens":[{"nome":"Arroz 5kg","qtd":4,"unidade":"pct","valor_total":119.6,"validade":null}]}'></textarea>
-      <div class="row"><button class="btn pri right" disabled=${!txt.trim()} onClick=${ler}>${I('file')} Ler nota</button></div>
-    </div>
-  </div>`;
-  return html`<div>
-    <div class="pagehead"><div><h1>Conferir nota</h1><p class="sub">${n.linhas.length} item(ns) lido(s). Confira item do estoque, quantidade (na unidade do estoque) e validade.</p></div>
-      <div class="acts"><button class="btn" onClick=${()=>setN(null)}>${I('left')} Voltar</button></div></div>
-    <div class="card pad" style="margin-bottom:14px"><div class="frow">
-      <${Fld} label="Fornecedor"><input value=${n.fornecedor} onInput=${e=>setN({...n,fornecedor:e.target.value})}/><//>
-      <${Fld} label="Número da nota"><input value=${n.numero} onInput=${e=>setN({...n,numero:e.target.value})}/><//>
-      <${Fld} label="Data"><input type="date" value=${n.data} onInput=${e=>setN({...n,data:e.target.value})}/><//>
-    </div></div>
-    <div class="stack gap8">${n.linhas.map((l,k)=>{ const it=ativos.find(i=>i.id===l.item_id); return html`<div class=${'card pad nota-l'+(l.incluir?'':' off')}>
-      <label class="check nota-n"><input type="checkbox" checked=${l.incluir} onChange=${upL(k,'incluir')}/><span><b>${l.nome}</b><span class="small muted"> · nota: ${qtdF(l.qtd)} ${l.unidade}${l.valor!=null?' · '+brl(l.valor):''}</span></span></label>
-      ${l.incluir?html`<div class="frow">
-        <${Fld} label="Item do estoque"><select value=${l.item_id} onChange=${upL(k,'item_id')} class=${l.item_id?'':'falta'}><option value="">Escolha…</option>${g?html`<option value="novo">+ Cadastrar "${l.nome}"</option>`:null}${ativos.map(i=>html`<option value=${i.id}>${i.nome} (${i.unidade})</option>`)}</select><//>
-        ${l.item_id==='novo'?html`<${Fld} label="Nome do item novo"><input value=${l.nomeNovo} onInput=${upL(k,'nomeNovo')}/><//><${Fld} label="Unidade"><select value=${l.unidadeNova} onChange=${upL(k,'unidadeNova')}>${UNIDADES.map(u=>html`<option value=${u}>${u}</option>`)}</select><//>`:null}
-        <${Fld} label=${'Quantidade'+(it?' ('+it.unidade+')':'')}><input inputmode="decimal" class="num" value=${l.qtdE} onInput=${upL(k,'qtdE')}/><//>
-        <${Fld} label="Valor total"><input inputmode="decimal" class="num" value=${l.valorE} onInput=${upL(k,'valorE')} placeholder="R$"/><//>
-        <${Fld} label="Validade"><input type="date" value=${l.validade} onInput=${upL(k,'validade')}/><//>
-      </div>`:null}
-    </div>`; })}</div>
-    <div class="nota-rodape"><span class="grow small">${sel.length} de ${n.linhas.length} itens · ${brl(total)}${pend?html` · <b style="color:var(--bad)">${pend} a completar</b>`:''}</span>
-      <button class="btn pri" disabled=${busy||!sel.length||pend} onClick=${lancar}>${busy?'Lançando…':'Lançar '+sel.length+' entrada(s)'}</button></div>
-  </div>`;
-}
-
 function App(){
   const [st, , mesclar] = useCarga('cozinha/carregar');
-  const [view,setView]=useState(lsGet('nm-coz-view')||'estoque');
+  const [view,setView]=useState(lsGet('nm-coz-view')||'');
   const [lanc,setLanc]=useState(null); const [item,setItem]=useState(null);
   C.d=st.d; C.set=mesclar;
   if (!st.ok) return html`<${Carregando} t="Carregando o estoque…"/>`;
@@ -291,19 +226,27 @@ function App(){
   const d=st.d;
   const baixo=d.itens.filter(i=>i.ativo&&i.minimo>0&&i.saldo<i.minimo).length;
   const venc=d.lotes.filter(l=>l.validade&&l.validade<=addDias(d.hoje,d.dias_validade)).length;
+  const ckFalta=['abertura','fechamento'].filter(m=>!d.checkin_hoje[m] && d.checkin_itens.some(i=>i.momento===m)).length;
   const nav=[{items:[
+    ...(lanca()?[{id:'usei', label:'Usei', icon:'saida'}, {id:'checkin', label:'Check-in', icon:'checklist', bdg:ckFalta||null, bk:'warn'}]:[]),
     {id:'estoque', label:'Estoque', icon:'estoque'},
     {id:'validades', label:'Validades', icon:'prazos', bdg:venc||null, bk:'warn'},
-    {id:'compras', label:'Lista de compras', icon:'compras', bdg:baixo||null},
-    ...(lanca()?[{id:'nota', label:'Lançar nota fiscal', icon:'file'}]:[]),
+    {id:'compras', label:'Precisa comprar', icon:'compras', bdg:baixo||null, bk:'bad'},
+    ...(lanca()?[{id:'notas', label:'Notas fiscais', icon:'file'}]:[]),
     {id:'movimentos', label:'Movimentos', icon:'historico'},
-    ...(ehGestao()?[{id:'itens', label:'Itens', icon:'lista'}]:[]),
-  ]}];
+    {id:'manual', label:'Manual da Cozinha', icon:'ficha'},
+  ]}, ...(ehGestao()?[{t:'Gestão', items:[
+    {id:'itens', label:'Itens', icon:'lista'},
+    {id:'config', label:'Check-in e ajustes', icon:'config'},
+  ]}]:[])];
   const ir=v=>{ setView(v); lsSet('nm-coz-view',v); };
   const lancar=(tipo,itemId)=>{ setItem(null); setLanc({tipo,item:itemId}); };
-  const V={estoque:Estoque, validades:Validades, compras:Compras, movimentos:Movimentos, itens:ehGestao()?Itens:Estoque, nota:lanca()?Nota:Estoque}[view]||Estoque;
-  return html`<${Shell} sistema="Cozinha" nav=${nav} atual=${view} ir=${ir} quem=${d.eu.nome} papel=${PAPEL[d.eu.papel]}>
-    <${V} key=${view} lancar=${lancar} abrir=${setItem} irPara=${ir}/>
+  const V0={estoque:Estoque, validades:Validades, compras:Compras, movimentos:Movimentos, manual:Manual,
+    ...(lanca()?{usei:Usei, checkin:Checkin, notas:Notas}:{}), ...(ehGestao()?{itens:Itens, config:ConfigCoz}:{})};
+  const atual=V0[view]? view : (lanca()?'usei':'estoque');
+  const V=V0[atual];
+  return html`<${Shell} sistema="Cozinha" nav=${nav} atual=${atual} ir=${ir} quem=${d.eu.nome} papel=${PAPEL[d.eu.papel]}>
+    <${V} key=${atual} lancar=${lancar} abrir=${setItem} irPara=${ir}/>
     ${item?html`<${DetalheItem} id=${item} fechar=${()=>setItem(null)} lancar=${lancar}/>`:null}
     ${lanc?html`<${Lancar} tipo=${lanc.tipo} item=${lanc.item} fechar=${()=>setLanc(null)}/>`:null}
   <//>`;

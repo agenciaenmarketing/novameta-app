@@ -51,3 +51,28 @@ function evento_tarefa_manutencao(array $t, string $status, string $uid): void
     }
     auditar_origem('tela');
 }
+
+/**
+ * Avisos que dependem do relógio (não há cron): roda a cada carga da Cozinha e do Portal e no /api/saude (monitor de hora em hora).
+ * Check-in da cozinha não feito até o horário configurado → e-mail para a gestão, uma vez por dia e momento (dias úteis).
+ */
+function tarefas_periodicas(): void
+{
+    try {
+        $agora = new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo'));
+        if ((int) $agora->format('N') >= 6) return;
+        $hoje = $agora->format('Y-m-d');
+        $hm = $agora->format('H:i');
+        foreach (['abertura' => '09:00', 'fechamento' => '17:00'] as $m => $padrao) {
+            $limite = config_geral('coz_checkin_' . $m . '_ate', $padrao);
+            if ($hm <= $limite || config_geral('coz_alerta_' . $m) === $hoje) continue;
+            if (q('SELECT 1 FROM coz_checkins WHERE data = ? AND momento = ?', [$hoje, $m])->fetchColumn()) continue;
+            config_geral_set('coz_alerta_' . $m, $hoje);
+            alertar('checkin_cozinha', 'Cozinha: check-in de ' . $m . ' não feito',
+                'O check-in de ' . $m . ' da cozinha de hoje (' . $agora->format('d/m') . ') não foi feito até ' . $limite . ".\n\n"
+                . rtrim((string) cfg('url_base', 'https://novameta.app'), '/') . '/cozinha/');
+        }
+    } catch (Throwable $e) {
+        error_log('[novameta] tarefas_periodicas: ' . $e->getMessage());
+    }
+}
