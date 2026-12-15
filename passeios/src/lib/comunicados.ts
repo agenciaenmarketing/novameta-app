@@ -46,7 +46,7 @@ export function reguaPadrao(p: Passeio, abertura: string): ItemRegua[] {
     );
     itens.push({ chave: "prazo-0", titulo: "Hoje é o último dia de respostas", publico: "pendentes", data_prevista: p.prazo_confirmacao, fase: "adesao", responsavel: "coordenacao", objetivo: "Último aviso para responder SIM ou NÃO." });
   }
-  if (p.vencimento_pagamento) {
+  if (p.vencimento_pagamento && !p.gratuito) {
     itens.push(
       { chave: "venc-3", titulo: "Pagamento vence em 3 dias", publico: "emitidos_nao_pagos", data_prevista: somarDias(p.vencimento_pagamento, -3), fase: "cobranca", responsavel: "financeiro", objetivo: "Lembrar quem confirmou e ainda não pagou." },
       { chave: "venc-0", titulo: "Hoje é o último dia para pagar", publico: "emitidos_nao_pagos", data_prevista: p.vencimento_pagamento, fase: "cobranca", responsavel: "financeiro", objetivo: "Aviso no dia do vencimento para quem confirmou e não pagou." },
@@ -135,15 +135,19 @@ export function comunicadoOficialPadrao(p: Passeio, planos: Plano[] = []): { tit
     p.o_que_levar && ["", "🎒 NÃO ESQUECER", ...lista(p.o_que_levar, "✔️")],
     p.nao_permitido && ["", "🚫 O QUE NÃO É PERMITIDO?", ...lista(p.nao_permitido)],
     p.avisos && ["", "⚠️ IMPORTANTE", ...lista(p.avisos, "👉")],
-    "",
-    "💰 INVESTIMENTO",
-    planos.length
-      ? planos.map((pl) => `• ${pl.nome}${pl.descricao ? ` (${pl.descricao})` : ""}: ${pl.valor != null ? moeda(pl.valor) : "a confirmar"}`)
-      : p.valor_final != null ? moeda(p.valor_final) : "Valor a confirmar",
-    p.valor_inclui && ["", "O valor inclui:", ...lista(p.valor_inclui, "✅")],
-    "",
-    `📌 Pagamento: via ${formasTexto(p)}`,
-    p.vencimento_pagamento && `📅 Vencimento: ${data(p.vencimento_pagamento)}`,
+    p.gratuito
+      ? ["", "🎁 PARTICIPAÇÃO GRATUITA", "Não há nenhum valor a pagar: basta confirmar a participação."]
+      : [
+          "",
+          "💰 INVESTIMENTO",
+          ...(planos.length
+            ? planos.map((pl) => `• ${pl.nome}${pl.descricao ? ` (${pl.descricao})` : ""}: ${pl.valor != null ? moeda(pl.valor) : "a confirmar"}`)
+            : [p.valor_final != null ? moeda(p.valor_final) : "Valor a confirmar"]),
+          ...(p.valor_inclui ? ["", "O valor inclui:", ...lista(p.valor_inclui, "✅")] : []),
+          "",
+          `📌 Pagamento: via ${formasTexto(p)}`,
+          ...(p.vencimento_pagamento ? [`📅 Vencimento: ${data(p.vencimento_pagamento)}`] : []),
+        ],
     "",
     `✅ CONFIRMAÇÃO ${t.do.toUpperCase()}`,
     ev ? "Para organizarmos tudo com carinho, precisamos da sua confirmação." : "Para garantirmos a compra antecipada dos ingressos e a reserva dos lugares no ônibus, precisamos da sua confirmação.",
@@ -266,27 +270,33 @@ export function destinatarios(
         const s = statusDe(p.id);
         return s === "pago" || s === "isento";
       }
-      case "presentes": return p.presenca_ida;
+      case "presentes": return p.presenca_ida || p.resposta === "sim";
     }
   });
 }
 
+type PasseioDatas = Pick<Passeio, "data" | "status"> & { vencimento_pagamento?: string | null; prazo_confirmacao?: string | null };
+
 /**
- * Aviso que perdeu o sentido: depois do evento só a cobrança continua valendo;
- * passado o prazo de respostas, os lembretes de resposta também param.
+ * Aviso que perdeu o sentido: depois do evento só a cobrança continua (respostas e orientações não servem mais);
+ * passado o prazo de respostas, os lembretes de resposta param;
+ * evento cancelado ou encerrado não dispara nada.
  */
-export function foraDeHora(c: Comunicado, p: Pick<Passeio, "data" | "prazo_confirmacao"> | null | undefined, hoje: string): boolean {
-  if (!p || !(c.status === "rascunho" || c.status === "aprovado")) return false;
+export function perdeuSentido(c: Pick<Comunicado, "chave" | "publico"> & { status?: Comunicado["status"] }, p: PasseioDatas | undefined, hoje: string): boolean {
+  if (!p || (c.status && c.status !== "rascunho" && c.status !== "aprovado")) return false;
+  if (p.status === "cancelado" || p.status === "fechado") return true;
+  // Vencimento passado: os avisos de "vai vencer" dão lugar ao de atraso.
+  if ((c.chave === "venc-3" || c.chave === "venc-0") && p.vencimento_pagamento && p.vencimento_pagamento < hoje) return true;
   const fase = infoDisparo(c).fase;
-  if (fase === "cobranca") return false;
-  if (p.data && hoje > p.data) return true;
-  return fase === "adesao" && c.chave !== "oficial" && !!p.prazo_confirmacao && hoje > p.prazo_confirmacao;
+  // Passado o prazo de respostas, os lembretes de resposta também param.
+  if (fase === "adesao" && c.chave !== "oficial" && p.prazo_confirmacao && p.prazo_confirmacao < hoje) return true;
+  return p.data < hoje && fase !== "cobranca" && fase !== "pos";
 }
 
 /** Pendentes de envio com data até hoje (inclui atrasados), sem os que perderam o sentido. */
-export function disparosDoDia(comunicados: Comunicado[], hoje: string, passeioDe?: (id: string) => Pick<Passeio, "data" | "prazo_confirmacao"> | null | undefined): Comunicado[] {
+export function disparosDoDia(comunicados: Comunicado[], hoje: string, passeioDe?: (id: string) => PasseioDatas | undefined): Comunicado[] {
   return comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && c.data_prevista != null && c.data_prevista <= hoje
-    && !(passeioDe && foraDeHora(c, passeioDe(c.passeio_id), hoje)));
+    && !perdeuSentido(c, passeioDe?.(c.passeio_id), hoje));
 }
 
 /** Recado individual de cobrança para a agenda digital do aluno. */

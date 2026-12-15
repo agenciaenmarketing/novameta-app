@@ -23,7 +23,7 @@ const VAZIO: Form = {
   nome: "", destino: "", objetivo: "", data: "", hora_saida: "07:30", hora_retorno: "17:00", local_embarque: "Portão principal do colégio",
   programacao: "", valor_inclui: "", politica_cancelamento: "",
   prazo_confirmacao: "", vencimento_pagamento: "", formas_pagamento: ["pix", "boleto"], parcelas_max: 1, o_que_levar: "", uniforme: "Uniforme do colégio",
-  lanche_incluso: false, lanche_obs: "", contato_responsavel: "", meta_adesao: 80, minimo_alunos: 0,
+  lanche_incluso: false, lanche_obs: "", contato_responsavel: "", meta_adesao: 80, minimo_alunos: 0, gratuito: false, sem_custo: false,
 };
 
 type PlanoForm = Pick<Plano, "nome" | "descricao" | "dias"> & { id?: string };
@@ -102,9 +102,9 @@ export default function PasseioForm() {
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!turmasSel.length) return toast.error("Selecione ao menos uma turma participante.");
-    if (!f.formas_pagamento.length) return toast.error("Selecione ao menos uma forma de pagamento.");
+    if (!f.gratuito && !f.formas_pagamento.length) return toast.error("Selecione ao menos uma forma de pagamento.");
     if (f.prazo_confirmacao && f.prazo_confirmacao > f.data) return toast.error(`O prazo de confirmação deve ser antes ${t.do}.`);
-    const planosOk = planos.filter((x) => x.nome.trim());
+    const planosOk = f.gratuito ? [] : planos.filter((x) => x.nome.trim());
     if (new Set(planosOk.map((x) => x.nome.trim().toLowerCase())).size !== planosOk.length) return toast.error("Há planos com o mesmo nome.");
     setSalvando(true);
     try {
@@ -114,6 +114,8 @@ export default function PasseioForm() {
         vencimento_pagamento: f.vencimento_pagamento || null, o_que_levar: f.o_que_levar || null, uniforme: f.uniforme || null,
         lanche_obs: f.lanche_obs || null, chamada: f.chamada || null, nao_permitido: f.nao_permitido || null, avisos: f.avisos || null, programacao: f.programacao || null, valor_inclui: f.valor_inclui || null, politica_cancelamento: f.politica_cancelamento || null, contato_responsavel: f.contato_responsavel || null, hora_saida: f.hora_saida || null, hora_retorno: f.hora_retorno || null,
         parcelas_max: Number(f.parcelas_max) || 1, meta_adesao: Number(f.meta_adesao) || 0, minimo_alunos: Number(f.minimo_alunos) || 0,
+        gratuito: !!f.gratuito, sem_custo: !!f.gratuito && !!f.sem_custo,
+        ...(f.gratuito ? { vencimento_pagamento: null } : {}),
       };
       let pid = id;
       if (id) {
@@ -158,7 +160,7 @@ export default function PasseioForm() {
       toast.success(id ? `${t.Nome} atualizado${n ? ` · ${n} aluno(s) incluído(s)` : ""}.` : `${t.Nome} criado com ${n} aluno(s) pendente(s).`);
       mudou();
       // A Direção cai direto na precificação do passeio novo.
-      nav(!id && pode.direcao ? `/passeios/${pid}?aba=precificacao` : `/passeios/${pid}`);
+      nav(!id && pode.direcao && !(f.gratuito && f.sem_custo) ? `/passeios/${pid}?aba=precificacao` : `/passeios/${pid}`);
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -201,7 +203,7 @@ export default function PasseioForm() {
         </CardContent>
       </Card>
 
-      <Card>
+      {!f.gratuito && <Card>
         <CardHeader>
           <CardTitle>Planos de participação</CardTitle>
           <CardDescription>
@@ -223,7 +225,7 @@ export default function PasseioForm() {
             {!planos.length && <Button type="button" variant="ghost" size="sm" onClick={() => setPlanos(PLANOS_SUGERIDOS.map((x) => ({ ...x })))}>Usar semanal / quinzenal / mensal</Button>}
           </div>
         </CardContent>
-      </Card>
+      </Card>}
 
       <Card>
         <CardHeader><CardTitle>Data, horários e roteiro</CardTitle></CardHeader>
@@ -257,7 +259,27 @@ export default function PasseioForm() {
       <Card>
         <CardHeader><CardTitle>Prazos e pagamento</CardTitle></CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Campo rotulo="Cobrança" className="sm:col-span-2 lg:col-span-4">
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="cobranca" checked={!f.gratuito} onChange={() => set("gratuito", false)} /> Pago pelas famílias</label>
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="cobranca" checked={!!f.gratuito} onChange={() => set("gratuito", true)} /> Gratuito para os alunos</label>
+              </div>
+              {f.gratuito && (
+                <div className="rounded-md border bg-muted/30 p-3 text-sm">
+                  <label className="flex items-center gap-2 font-medium"><Checkbox checked={!!f.sem_custo} onChange={(v) => set("sem_custo", v)} /> Sem custo para o colégio</label>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {f.sem_custo
+                      ? "Nada a lançar no financeiro (ex.: aula aberta de futebol)."
+                      : "O colégio paga os custos: a Direção lança os gastos na aba Precificação e eles entram no fechamento e no DRE."}
+                    {" "}Não há cobrança das famílias e a adesão abre direto, sem precificação.
+                  </p>
+                </div>
+              )}
+            </div>
+          </Campo>
           <Campo rotulo="Prazo de confirmação"><Input type="date" value={f.prazo_confirmacao ?? ""} onChange={(e) => set("prazo_confirmacao", e.target.value)} /></Campo>
+          {!f.gratuito && <>
           <Campo rotulo="Vencimento do pagamento"><Input type="date" value={f.vencimento_pagamento ?? ""} onChange={(e) => set("vencimento_pagamento", e.target.value)} /></Campo>
           <Campo rotulo="Parcelamento máximo"><Input type="number" min={1} max={12} value={f.parcelas_max} onChange={(e) => set("parcelas_max", Number(e.target.value))} /></Campo>
           <div />
@@ -268,12 +290,16 @@ export default function PasseioForm() {
               ))}
             </div>
           </Campo>
+          </>}
+          {f.gratuito && <div className="hidden lg:col-span-3 lg:block" />}
           <Campo rotulo="Meta de adesão (%)"><Input type="number" min={0} max={100} value={f.meta_adesao} onChange={(e) => set("meta_adesao", Number(e.target.value))} /></Campo>
           <Campo rotulo="Mínimo de alunos"><Input type="number" min={0} value={f.minimo_alunos} onChange={(e) => set("minimo_alunos", Number(e.target.value))} /></Campo>
+          {!f.gratuito && <>
           <p className="self-end text-xs text-muted-foreground sm:col-span-2">O valor {t.do} é definido pela Direção na Precificação.</p>
           <Campo rotulo="O que o valor inclui" ajuda="Um item por linha. Ex.: Transporte de ônibus / Ingresso para o parque." className="sm:col-span-2 lg:col-span-4">
             <Input value={f.valor_inclui ?? ""} onChange={(e) => set("valor_inclui", e.target.value)} />
           </Campo>
+          </>}
         </CardContent>
       </Card>
 
@@ -297,7 +323,7 @@ export default function PasseioForm() {
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => nav(-1)}>Cancelar</Button>
-        <Button type="submit" variant="marca" disabled={salvando}>{id ? "Salvar alterações" : pode.direcao ? "Criar e ir para a precificação" : `Criar e enviar para a precificação`}</Button>
+        <Button type="submit" variant="marca" disabled={salvando}>{id ? "Salvar alterações" : f.gratuito ? (f.sem_custo || !pode.direcao ? "Criar e abrir a adesão" : "Criar e lançar os custos") : pode.direcao ? "Criar e ir para a precificação" : `Criar e enviar para a precificação`}</Button>
       </div>
     </form>
   );

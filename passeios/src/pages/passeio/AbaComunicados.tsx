@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, CheckCircle2, Copy, FileDown, Plus, RefreshCw, RotateCcw, Save, Sparkles } from "lucide-react";
+import { AlertCircle, Ban, CheckCircle2, Copy, FileDown, Plus, RefreshCw, RotateCcw, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { db, mudou, useDados } from "@/data";
 import { useAuth } from "@/auth/AuthContext";
 import type { PasseioQ } from "@/hooks/usePasseio";
 import type { Comunicado, Passeio, PublicoDisparo } from "@/lib/types";
-import { CHAVES_REGUA, comunicadoOficialPadrao, FASES, foraDeHora, infoDisparo, reguaPadrao, textoLembretePadrao, type FaseRegua } from "@/lib/comunicados";
+import { CHAVES_REGUA, comunicadoOficialPadrao, FASES, infoDisparo, perdeuSentido, reguaPadrao, textoLembretePadrao, type FaseRegua } from "@/lib/comunicados";
 import { data, hojeISO, hora, moeda } from "@/lib/format";
 import { FORMAS, PUBLICOS } from "@/lib/rotulos";
 import { somenteLeitura } from "@/lib/passeio";
 import { pdfTexto } from "@/lib/pdf";
 import { uid } from "@/lib/utils";
 import { Kpi, Vazio, useConfirmar } from "@/components/comum";
-import { BadgeComunicado, copiar, dispensar, LinhaDisparo, marcarEnviado } from "@/components/Disparos";
+import { BadgeComunicado, copiar, LinhaDisparo, marcarEnviado } from "@/components/Disparos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Campo, Input, Select, Textarea } from "@/components/ui/input";
@@ -29,7 +29,7 @@ function contextoIA(p: Passeio) {
     tipo: termos(p.tipo).nome,
     chamada: p.chamada, nao_permitido: p.nao_permitido, avisos: p.avisos,
     nome: p.nome, destino: p.destino, objetivo: p.objetivo, data: data(p.data), saida: hora(p.hora_saida), retorno: hora(p.hora_retorno),
-    programacao: p.programacao, embarque: p.local_embarque, valor: moeda(p.valor_final), valor_inclui: p.valor_inclui,
+    programacao: p.programacao, embarque: p.local_embarque, valor: p.gratuito ? "Gratuito para os alunos" : moeda(p.valor_final), valor_inclui: p.valor_inclui,
     formas_pagamento: p.formas_pagamento.map((f) => FORMAS[f]), parcelas_max: p.parcelas_max,
     prazo_confirmacao: data(p.prazo_confirmacao), vencimento: data(p.vencimento_pagamento), o_que_levar: p.o_que_levar, uniforme: p.uniforme,
     lanche: p.lanche_incluso ? `incluso${p.lanche_obs ? ` (${p.lanche_obs})` : ""}` : `não incluso${p.lanche_obs ? ` (${p.lanche_obs})` : ""}`,
@@ -49,11 +49,11 @@ function lerJson(t: string | null): Record<string, string> | null {
 /** O que falta no cadastro do passeio para o comunicado sair completo. */
 function pendenciasComunicado(p: Passeio): string[] {
   const f: string[] = [];
-  if (p.valor_final == null) f.push("Valor final (Direção, na Precificação)");
+  if (p.valor_final == null && !p.gratuito) f.push("Valor final (Direção, na Precificação)");
   if (!p.chamada && !p.objetivo) f.push("Frase de impacto ou apresentação");
-  if (!p.valor_inclui) f.push("O que o valor inclui");
+  if (!p.valor_inclui && !p.gratuito) f.push("O que o valor inclui");
   if (!p.prazo_confirmacao) f.push("Prazo de confirmação");
-  if (!p.vencimento_pagamento) f.push("Vencimento do pagamento");
+  if (!p.vencimento_pagamento && !p.gratuito) f.push("Vencimento do pagamento");
   if (!p.local_embarque) f.push("Local de embarque");
   if (!p.o_que_levar) f.push("O que levar");
   if (!p.contato_responsavel) f.push("Contato para dúvidas");
@@ -85,11 +85,21 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
     return g;
   }, [lembretes]);
 
-  const foraTodos = d.comunicados.filter((c) => c.chave !== "oficial" && foraDeHora(c, p, hoje));
-  const abertos = d.comunicados.filter((c) => (c.status === "rascunho" || c.status === "aprovado") && !foraDeHora(c, p, hoje));
-  const atrasados = abertos.filter((c) => c.data_prevista && c.data_prevista < hoje).length;
+  const abertos = d.comunicados.filter((c) => c.status === "rascunho" || c.status === "aprovado");
+  const semSentido = abertos.filter((c) => perdeuSentido(c, p, hoje));
+  const dispensaveis = semSentido.filter((c) => c.chave !== "oficial");
+  const dispensarSemSentido = async () => {
+    try {
+      for (const c of dispensaveis) await db.dispensarComunicado(c.id);
+      toast.success(`${dispensaveis.length} aviso(s) dispensado(s). Só a cobrança continua.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    mudou();
+  };
+  const atrasados = abertos.filter((c) => c.data_prevista && c.data_prevista < hoje && !semSentido.includes(c)).length;
   const deHoje = abertos.filter((c) => c.data_prevista === hoje).length;
-  const proximo = abertos.filter((c) => c.data_prevista && c.data_prevista > hoje).sort((a, b) => a.data_prevista!.localeCompare(b.data_prevista!))[0];
+  const proximo = abertos.filter((c) => c.data_prevista && c.data_prevista > hoje && !semSentido.includes(c)).sort((a, b) => a.data_prevista!.localeCompare(b.data_prevista!))[0];
 
   const gerarOficial = async (comIA: boolean) => {
     if (oficial && oficial.status !== "rascunho" && !(await confirmar("Substituir o texto do comunicado?", { descricao: "O comunicado voltará para rascunho e precisará de nova aprovação da Direção.", acao: "Substituir" }))) return;
@@ -112,10 +122,12 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
 
   const gerarRegua = async () => {
     const abertura = oficial?.data_prevista ?? hoje;
-    const itens = reguaPadrao(p, abertura).filter((i) => i.chave !== "oficial");
+    // Régua gerada depois da data: só entra o que ainda faz sentido (a cobrança).
+    const itens = reguaPadrao(p, abertura).filter((i) => i.chave !== "oficial" && !perdeuSentido(i, p, hoje));
     const existentes = new Map(lembretes.map((l) => [l.chave, l]));
     try {
-      const novos = itens.filter((i) => !existentes.has(i.chave));
+      // Com a régua já criada, lembretes excluídos não voltam: só as datas são recalculadas.
+      const novos = lembretes.length ? [] : itens.filter((i) => !existentes.has(i.chave));
       if (novos.length) {
         await db.insert("comunicados", novos.map((i) => ({ passeio_id: p.id, chave: i.chave, titulo: i.titulo, publico: i.publico, data_prevista: i.data_prevista, ordem: i.ordem, texto: textoLembretePadrao(i.chave, p) })));
       }
@@ -193,7 +205,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
             <div className="flex flex-wrap gap-2">
               {pode.editarPedagogico && <Button variant="outline" size="sm" onClick={gerarRegua}><RefreshCw /> {lembretes.length ? "Recalcular datas" : "Gerar régua"}</Button>}
               {pode.editarPedagogico && <Button variant="outline" size="sm" onClick={() => setEditando("novo")}><Plus /> Lembrete personalizado</Button>}
-              {foraTodos.length > 0 && <Button variant="outline" size="sm" onClick={async () => { for (const c of foraTodos) await dispensar(c); }}>Dispensar {foraTodos.length} fora de prazo</Button>}
+              {dispensaveis.length > 0 && <Button variant="outline" size="sm" onClick={dispensarSemSentido}><Ban /> Dispensar os que não precisam mais ({dispensaveis.length})</Button>}
             </div>
           )}
         </div>
@@ -208,6 +220,7 @@ export function AbaComunicados({ q }: { q: PasseioQ }) {
               <LinhaDisparo
                 key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome}
                 nomePasseio={p.nome} passeio={p} nomeUsuario={nomeUsuario} onEditar={podeEditar(c) ? () => setEditando(c) : undefined}
+                podeExcluir={!leitura && pode.editarPedagogico}
               />
             ))}
           </div>

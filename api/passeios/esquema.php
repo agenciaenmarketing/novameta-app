@@ -47,7 +47,8 @@ function esquema(): array
             'parcelas_max' => ['i', 1], 'o_que_levar' => ['s', null], 'uniforme' => ['s', null], 'lanche_incluso' => ['b', false],
             'lanche_obs' => ['s', null], 'contato_responsavel' => ['s', null], 'meta_adesao' => ['n', 80], 'minimo_alunos' => ['i', 0],
             'valor_final' => ['n', null], 'status' => ['s', 'rascunho'], 'aprendizados' => ['s', null], 'fechado_em' => ['t', null],
-            'tags' => ['j', []], 'created_by' => ['u', '@usuario'], 'created_at' => ['t', '@agora'],
+            'tags' => ['j', []], 'gratuito' => ['b', false], 'sem_custo' => ['b', false],
+            'created_by' => ['u', '@usuario'], 'created_at' => ['t', '@agora'],
         ]],
         'passeio_turmas' => ['sql' => 'pas_passeio_turmas', 'pk' => ['passeio_id', 'turma_id'], 'cols' => [
             'passeio_id' => ['u'], 'turma_id' => ['u'],

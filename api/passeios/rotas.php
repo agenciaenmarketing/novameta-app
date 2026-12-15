@@ -38,6 +38,7 @@ function rotas_passeios(string $acao, string $metodo): never
             'definir_papeis' => definir_papeis((string) ($d['user_id'] ?? ''), (array) ($d['papeis'] ?? [])),
             'importar' => importar((array) ($d['dados'] ?? [])),
             'ativar' => ativar((string) ($d['user_id'] ?? ''), (bool) ($d['ativo'] ?? false)),
+            'excluir_usuario' => excluir_usuario((string) ($d['user_id'] ?? '')),
             default => throw new ErroApi('Rota não encontrada.', 404),
         };
         pdo()->commit();
@@ -125,6 +126,19 @@ function definir_papeis(string $userId, array $papeis): array
     q("DELETE FROM usuario_papeis WHERE usuario_id = ? AND bu = 'passeios'", [$userId]);
     foreach ($papeis as $p) q("INSERT INTO usuario_papeis (usuario_id, bu, papel) VALUES (?, 'passeios', ?)", [$userId, $p]);
     auditar('passeios', 'user_roles', $userId, 'update', Ctx::id(), $antes, $papeis);
+    return ['ok' => true];
+}
+
+/** Apaga a conta (login, papéis, sessões). Registros antigos guardam só o id de quem fez. */
+function excluir_usuario(string $userId): array
+{
+    if (!Ctx::dir()) negar('Somente a Direção gerencia usuários.');
+    if ($userId === Ctx::id()) negar('Você não pode apagar a sua própria conta.');
+    $u = q('SELECT id, nome, email FROM usuarios WHERE id = ? FOR UPDATE', [$userId])->fetch();
+    if (!$u) throw new ErroApi('Usuário não encontrado.', 404);
+    $papeis = q('SELECT bu, papel FROM usuario_papeis WHERE usuario_id = ?', [$userId])->fetchAll();
+    q('DELETE FROM usuarios WHERE id = ?', [$userId]);
+    auditar('passeios', 'profiles', $userId, 'delete', Ctx::id(), ['nome' => $u['nome'], 'email' => $u['email'], 'papeis' => $papeis], null);
     return ['ok' => true];
 }
 

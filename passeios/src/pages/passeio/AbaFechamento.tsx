@@ -101,8 +101,8 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
       ],
       [
         {
-          titulo: "Adesão e presença por série",
-          head: ["Série", "Alunos", "Sim", "Não", "Sem resposta", "Adesão", "Pagos", "Presentes"],
+          titulo: "Adesão e participação por série",
+          head: ["Série", "Alunos", "Sim", "Não", "Sem resposta", "Adesão", "Pagos", "Participantes"],
           body: [
             ...salas.map((m) => [m.turma, m.total, m.sim, m.nao, m.pendentes, pct(m.adesao, 0), m.pagos, m.presentes]),
             ["TOTAL", geral.total, geral.sim, geral.nao, geral.pendentes, pct(geral.adesao, 0), geral.pagos, geral.presentes],
@@ -135,7 +135,7 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
         }] : []),
         {
           titulo: "Participação e pagamentos",
-          head: ["Confirmados", "Presentes", "Pagantes", "Isentos", "Inadimplentes", "Reembolsos"],
+          head: ["Confirmados", "Participantes", "Pagantes", "Isentos", "Inadimplentes", "Reembolsos"],
           body: [[f.confirmados, `${f.presentes} (${pct(presentesPct, 0)})`, f.pagantes, f.isentos, `${f.inadimplentes} (${moeda(f.valorInadimplente)})`, `${f.reembolsos} (${moeda(f.valorReembolsado)})`]],
         },
         {
@@ -176,7 +176,7 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
         ["Alunos convidados", String(geral.total)],
         ["Adesão", pct(geral.adesao, 0)],
         ["Confirmados", String(f.confirmados)],
-        ["Presentes", `${f.presentes} (${pct(presentesPct, 0)})`],
+        ["Participantes", `${f.presentes} (${pct(presentesPct, 0)})`],
         ["Receita bruta", moeda(f.receitaBruta)],
         ["Custo total", moeda(f.custoTotal)],
         ["Lucro", moeda(f.lucro)],
@@ -190,7 +190,7 @@ export function AbaFechamento({ q }: { q: PasseioQ }) {
       {dialogo}
       {leitura && <div className="flex items-center gap-2 rounded-md bg-muted p-3 text-sm"><Lock className="h-4 w-4" /> {t.Nome} fechado — somente leitura. Use “Alterar status” para reabrir.</div>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Kpi rotulo="Presentes" valor={f.presentes} detalhe={`de ${f.confirmados} confirmados`} />
+        <Kpi rotulo="Participantes" valor={f.presentes} detalhe={`de ${f.confirmados} confirmados`} />
         <Kpi rotulo="Pagantes" valor={f.pagantes} />
         <Kpi rotulo="Isentos" valor={f.isentos} />
         <Kpi rotulo="Inadimplentes" valor={f.inadimplentes} detalhe={moeda(f.valorInadimplente)} destaque={f.inadimplentes ? "vermelho" : undefined} />

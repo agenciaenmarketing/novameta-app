@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cenario, precoParaMargem, resultado, pontoEquilibrio, sensibilidade, sugestoes, arredondarPara, PARAMETROS_PADRAO, TAXAS_PADRAO, mixDasFormas, taxaDaCobranca, precificarPlanos, resultadoPlanos, cenariosComparados } from "./precificacao";
 import { statusCobrancaEfetivo, totaisFinanceiros } from "./cobranca";
 import { semaforo, metricasPorSala, projecaoAdesao, priorizarCobranca } from "./metricas";
-import { reguaPadrao, destinatarios, comunicadoOficialPadrao, disparosDoDia, foraDeHora } from "./comunicados";
+import { reguaPadrao, destinatarios, comunicadoOficialPadrao } from "./comunicados";
 import { aplicarMapeamento, planejarImportacao, sugerirMapeamento } from "./importacao";
 import { podeTransicionar } from "./passeio";
 import { interpretarResposta } from "./layers";
@@ -136,13 +136,20 @@ describe("régua", () => {
       "venc-0": "2026-10-30", "venc+1": "2026-10-31", orientacoes: "2026-11-08", dia: "2026-11-10",
     });
   });
+  it("evento gratuito: sem lembretes de pagamento e comunicado sem valor", () => {
+    const g = { ...PASSEIO, gratuito: true, valor_final: 0 };
+    expect(reguaPadrao(g, "2026-10-08").map((i) => i.chave)).not.toContain("venc-0");
+    const of = comunicadoOficialPadrao(g).texto;
+    expect(of).toContain("PARTICIPAÇÃO GRATUITA");
+    expect(of).not.toContain("INVESTIMENTO");
+  });
   it("destinatários por público", () => {
     const parts = [part("a", "sim"), part("b", "pendente"), part("c", "sim", { presenca_ida: true })];
     const st = (id: string) => (id === "a" ? "vencido" : "pago") as any;
     expect(destinatarios("pendentes", parts, st).map((p) => p.id)).toEqual(["b"]);
     expect(destinatarios("vencidos", parts, st).map((p) => p.id)).toEqual(["a"]);
     expect(destinatarios("pagos", parts, st).map((p) => p.id)).toEqual(["c"]);
-    expect(destinatarios("presentes", parts, st).map((p) => p.id)).toEqual(["c"]);
+    expect(destinatarios("presentes", parts, st).map((p) => p.id)).toEqual(["a", "c"]);
     expect(destinatarios("sem_autorizacao", parts, st).map((p) => p.id)).toEqual(["a", "c"]);
   });
 });
@@ -374,22 +381,16 @@ describe("planos e DRE", () => {
   });
 });
 
-describe("avisos fora de hora", () => {
-  const p = { data: "2027-03-10", prazo_confirmacao: "2027-03-01" } as Passeio;
-  const c = (chave: string, publico: string, data_prevista: string) =>
-    ({ id: chave, passeio_id: "p1", chave, publico, data_prevista, status: "aprovado" } as unknown as import("./types").Comunicado);
-  const lista = [c("prazo-0", "pendentes", "2027-03-01"), c("venc+1", "vencidos", "2027-03-06"), c("dia", "pagos", "2027-03-10"), c("oficial", "todos", "2027-02-01")];
-
-  it("depois do evento só a cobrança continua", () => {
-    const r = disparosDoDia(lista, "2027-03-12", () => p).map((x) => x.chave);
-    expect(r).toEqual(["venc+1"]);
-  });
-  it("passado o prazo de respostas, os lembretes de resposta param", () => {
-    expect(foraDeHora(lista[0], p, "2027-03-02")).toBe(true);
-    expect(foraDeHora(lista[0], p, "2027-03-01")).toBe(false);
-    expect(foraDeHora(lista[2], p, "2027-03-10")).toBe(false);
-  });
-  it("sem o evento informado, nada é escondido", () => {
-    expect(disparosDoDia(lista, "2027-03-12").length).toBe(4);
+import { perdeuSentido, disparosDoDia } from "./comunicados";
+describe("avisos depois do evento", () => {
+  const p = { data: "2026-11-12", status: "realizado" as const };
+  const c = (chave: string, publico: string) => ({ id: chave, passeio_id: "x", chave, publico, status: "rascunho", data_prevista: "2026-11-10" }) as never;
+  it("só a cobrança continua depois do evento", () => {
+    expect(perdeuSentido(c("prazo-0", "pendentes"), p, "2026-11-13")).toBe(true);
+    expect(perdeuSentido(c("orientacoes", "sim"), p, "2026-11-13")).toBe(true);
+    expect(perdeuSentido(c("venc+1", "vencidos"), p, "2026-11-13")).toBe(false);
+    expect(perdeuSentido(c("prazo-0", "pendentes"), p, "2026-11-12")).toBe(false);
+    expect(perdeuSentido(c("prazo-0", "pendentes"), { ...p, prazo_confirmacao: "2026-11-05" }, "2026-11-06")).toBe(true);
+    expect(disparosDoDia([c("prazo-0", "pendentes"), c("venc+1", "vencidos")], "2026-11-13", () => p).map((x: { chave: string }) => x.chave)).toEqual(["venc+1"]);
   });
 });

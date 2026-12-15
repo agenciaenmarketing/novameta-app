@@ -6,6 +6,7 @@ import { disparosDoDia } from "@/lib/comunicados";
 import { metricasPorSala } from "@/lib/metricas";
 import { Kpi, Vazio } from "@/components/comum";
 import { LinhaDisparo } from "@/components/Disparos";
+import { somenteLeitura } from "@/lib/passeio";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 
@@ -78,13 +79,22 @@ export function AbaVisaoGeral({ q }: { q: PasseioQ }) {
           <CardContent>
             <dl className="grid grid-cols-2 gap-4">
               <Info rotulo="Prazo de confirmação" valor={data(p.prazo_confirmacao)} />
-              <Info rotulo="Vencimento" valor={data(p.vencimento_pagamento)} />
-              <Info rotulo="Valor por aluno" valor={p.valor_final != null ? moeda(p.valor_final) : <span className="text-alerta">a definir pela Direção</span>} />
-              <Info rotulo="Parcelamento máx." valor={`${p.parcelas_max}x`} />
-              <Info rotulo="Formas de pagamento" valor={p.formas_pagamento.map((f) => FORMAS[f]).join(", ")} />
+              {p.gratuito ? (
+                <>
+                  <Info rotulo="Valor por aluno" valor="Gratuito" />
+                  <Info rotulo="Custo para o colégio" valor={p.sem_custo ? "Sem custo" : "Com custo (ver Precificação)"} />
+                </>
+              ) : (
+                <>
+                  <Info rotulo="Vencimento" valor={data(p.vencimento_pagamento)} />
+                  <Info rotulo="Valor por aluno" valor={p.valor_final != null ? moeda(p.valor_final) : <span className="text-alerta">a definir pela Direção</span>} />
+                  <Info rotulo="Parcelamento máx." valor={`${p.parcelas_max}x`} />
+                  <Info rotulo="Formas de pagamento" valor={p.formas_pagamento.map((f) => FORMAS[f]).join(", ")} />
+                </>
+              )}
               <Info rotulo="Meta / mínimo" valor={`${pct(p.meta_adesao, 0)} · ${p.minimo_alunos} alunos`} />
             </dl>
-            {p.valor_inclui && <p className="mt-4 text-sm"><span className="text-muted-foreground">O valor inclui: </span>{p.valor_inclui}</p>}
+            {p.valor_inclui && !p.gratuito && <p className="mt-4 text-sm"><span className="text-muted-foreground">O valor inclui: </span>{p.valor_inclui}</p>}
           </CardContent>
         </Card>
         <Card>
@@ -122,7 +132,7 @@ export function AbaVisaoGeral({ q }: { q: PasseioQ }) {
         <CardHeader><CardTitle>Disparos de hoje</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {disparos.length ? disparos.map((c) => (
-            <LinhaDisparo key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome} nomePasseio={p.nome} />
+            <LinhaDisparo key={c.id} c={c} participacoes={d.participacoes} statusDe={x.statusDe} alunos={d.alunos} turmaNome={x.turmaNome} nomePasseio={p.nome} passeio={p} podeExcluir={pode.editarPedagogico && !somenteLeitura(p)} />
           )) : <Vazio titulo="Nada para disparar hoje" descricao="A régua de lembretes mostra aqui o que vence hoje ou está atrasado." />}
         </CardContent>
       </Card>

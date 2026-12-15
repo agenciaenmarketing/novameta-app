@@ -39,9 +39,17 @@ export async function lerMatriz(arquivo: File): Promise<string[][]> {
     if (t.includes(String.fromCharCode(0xfffd))) t = new TextDecoder("windows-1252").decode(buf);
     wb = XLSX.read(t, { type: "string", raw: true });
   } else {
-    wb = XLSX.read(buf, { type: "array" });
+    wb = XLSX.read(buf, { type: "array", cellNF: true });
   }
   const ws = wb.Sheets[wb.SheetNames[0]];
+  // Datas do Excel saem no formato do arquivo (às vezes mês/dia, americano): força dia/mês/ano.
+  for (const k of Object.keys(ws)) {
+    const c = ws[k] as XLSX.CellObject;
+    if (k[0] !== "!" && c?.t === "n" && c.z && XLSX.SSF.is_date(String(c.z))) {
+      const d = XLSX.SSF.parse_date_code(c.v as number);
+      if (d) c.w = `${String(d.d).padStart(2, "0")}/${String(d.m).padStart(2, "0")}/${d.y}`;
+    }
+  }
   return XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, raw: false, defval: "" }).map((l) => l.map((c) => String(c ?? "").trim()));
 }
 

@@ -115,16 +115,37 @@ function antes_gravar(string $t, string $op, ?array &$novo, ?array $antigo): voi
             if (!passeio_editavel(($novo ?? $antigo)['passeio_id'] ?? null)) negar($t === 'planos' ? 'Encerrado: somente leitura.' : 'Passeio fechado: somente leitura.');
         }
     }
-    if ($op === 'delete') return;
+    if ($op === 'delete') {
+        if ($t === 'comunicados' && ($antigo['chave'] ?? '') === 'oficial' && !Ctx::dir()) negar('O comunicado oficial não pode ser excluído.');
+        return;
+    }
+
+    if ($t === 'passeios') {
+        // Evento gratuito: valor zero e adesão liberada sem precificação.
+        if (!empty($novo['gratuito'])) {
+            $novo['valor_final'] = 0;
+            if (in_array($novo['status'], ['rascunho', 'precificacao'], true)) $novo['status'] = 'aberto';
+        } else {
+            $novo['sem_custo'] = false;
+        }
+        if ($op === 'update' && !empty($antigo['gratuito']) && empty($novo['gratuito'])) {
+            $pagos = (int) q("SELECT COUNT(*) FROM pas_participacoes WHERE passeio_id = ? AND resposta = 'sim'", [$antigo['id']])->fetchColumn();
+            if ($pagos) negar('Já há famílias com resposta Sim: o evento não pode deixar de ser gratuito.');
+            $novo['valor_final'] = null;
+            if ($novo['status'] === 'aberto') $novo['status'] = 'precificacao';
+        }
+    }
 
     if ($t === 'passeios' && $op === 'update') {
         $o = $antigo; $n = &$novo;
+        $mudouGratuito = !empty($o['gratuito']) !== !empty($n['gratuito']);
         if (in_array($o['status'], ['fechado', 'cancelado'], true) && !Ctx::dir()) negar("Passeio {$o['status']} está somente leitura. Só a Direção reabre.");
-        if ($n['valor_final'] !== $o['valor_final'] && !Ctx::dir()) negar('Só a Direção define o valor final.');
+        if ($n['valor_final'] !== $o['valor_final'] && !Ctx::dir() && !$mudouGratuito) negar('Só a Direção define o valor final.');
         if ($n['status'] !== $o['status'] && in_array($n['status'], ['fechado', 'cancelado'], true) && !Ctx::dir()) negar('Só a Direção fecha ou cancela o passeio.');
-        if ($n['status'] !== $o['status'] && $n['status'] === 'aberto' && in_array($o['status'], ['rascunho', 'precificacao'], true) && !Ctx::dir()) negar('A Direção libera a adesão ao escolher o valor final.');
+        if ($n['status'] !== $o['status'] && $n['status'] === 'aberto' && in_array($o['status'], ['rascunho', 'precificacao'], true) && !Ctx::dir() && empty($n['gratuito'])) negar('A Direção libera a adesão ao escolher o valor final.');
         if ($n['status'] === 'aberto' && $n['valor_final'] === null) negar('Defina o valor final antes de abrir a adesão.');
         if (!Ctx::coordOuDir()) {
+            if ($mudouGratuito) negar('Financeiro não edita dados do passeio.');
             $a = $o; $b = $n; unset($a['status'], $b['status']);
             if ($a != $b) negar('Financeiro não edita dados do passeio.');
             if (!in_array($n['status'], ['em_cobranca', 'confirmado'], true)) negar('Financeiro só move o passeio para Em cobrança/Confirmado.');
@@ -216,10 +237,25 @@ function registrar_historico(string $t, array $novo, ?array $antigo): void
 /** "Sim" cria a cobrança (valor do plano ou valor final); troca de plano atualiza cobrança não emitida. */
 function depois_gravar(string $t, array $novo, ?array $antigo): void
 {
+    if ($t === 'passeios' && !empty($novo['gratuito']) && ($antigo === null || empty($antigo['gratuito']))) {
+        $ids = q("SELECT id FROM pas_cobrancas WHERE passeio_id = ? AND status = 'nao_emitido'", [$novo['id']])->fetchAll(PDO::FETCH_COLUMN);
+        if ($ids) {
+            q("UPDATE pas_cobrancas SET status = 'isento', valor = 0 WHERE passeio_id = ? AND status = 'nao_emitido'", [$novo['id']]);
+            foreach ($ids as $cid) auditar('passeios', 'cobrancas', $cid, 'update', Ctx::id(), ['status' => 'nao_emitido'], ['status' => 'isento', 'valor' => 0]);
+        }
+        return;
+    }
     if ($t !== 'participacoes' || $novo['resposta'] !== 'sim') return;
     if ($antigo && $antigo['resposta'] === $novo['resposta'] && $antigo['plano_id'] === $novo['plano_id']) return;
-    $p = q('SELECT p.valor_final, p.vencimento_pagamento, pl.valor AS valor_plano FROM pas_passeios p LEFT JOIN pas_planos pl ON pl.id = ? WHERE p.id = ?', [$novo['plano_id'], $novo['passeio_id']])->fetch();
+    $p = q('SELECT p.valor_final, p.vencimento_pagamento, p.gratuito, pl.valor AS valor_plano FROM pas_passeios p LEFT JOIN pas_planos pl ON pl.id = ? WHERE p.id = ?', [$novo['plano_id'], $novo['passeio_id']])->fetch();
     if (!$p) return;
+    if ((int) $p['gratuito'] === 1) {
+        if (q('SELECT 1 FROM pas_cobrancas WHERE participacao_id = ?', [$novo['id']])->fetchColumn()) return;
+        $id = uuid();
+        q("INSERT INTO pas_cobrancas (id, participacao_id, passeio_id, valor, vencimento, status, registrado_por) VALUES (?,?,?,0,NULL,'isento',?)", [$id, $novo['id'], $novo['passeio_id'], Ctx::id()]);
+        auditar('passeios', 'cobrancas', $id, 'insert', Ctx::id(), null, ['id' => $id, 'participacao_id' => $novo['id'], 'valor' => 0, 'status' => 'isento']);
+        return;
+    }
     $valor = $p['valor_plano'] ?? $p['valor_final'];
     $c = q('SELECT * FROM pas_cobrancas WHERE participacao_id = ? FOR UPDATE', [$novo['id']])->fetch();
     if ($c) {

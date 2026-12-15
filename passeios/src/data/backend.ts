@@ -46,6 +46,8 @@ export interface Backend {
   convidarUsuario(email: string, nome: string, papel: Papel): Promise<string | null>;
   definirPapeis(userId: string, papeis: Papel[]): Promise<void>;
   ativarUsuario(userId: string, ativo: boolean): Promise<void>;
+  /** Apaga a conta da pessoa (login e permissões). */
+  excluirUsuario?(userId: string): Promise<void>;
 
   /** Só API: link do último convite (para copiar se o e-mail não chegar). */
   ultimoConvite?(): string | null;

@@ -69,7 +69,8 @@ export function calcularFechamento(
     else if (s === "reembolsado") { reemb++; valorReemb += Number(c?.valor_pago ?? 0); }
     else if (s === "emitido" || s === "vencido" || s === "nao_emitido") { inad++; valorInad += valor; }
   }
-  const presentes = participacoes.filter((p) => p.presenca_ida).length;
+  // Sem o modo presença, participantes = confirmados (eventos antigos com check-in usam a presença).
+  const presentes = participacoes.some((p) => p.presenca_ida) ? participacoes.filter((p) => p.presenca_ida).length : confirmados.length;
   const imp = impostos(params);
   const valorImpostos = bruta * imp.pct + pagantes * imp.porAluno;
   const receitaLiquida = bruta - taxas - valorImpostos;

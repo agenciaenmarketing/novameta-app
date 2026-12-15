@@ -117,6 +117,10 @@ export interface Passeio {
   fechado_em: string | null;
   /** Etiquetas livres (ex.: "2027", "fim de ano", "fund1"). */
   tags: string[];
+  /** Gratuito para os alunos (sem cobrança; a adesão abre sem precificação). */
+  gratuito?: boolean;
+  /** Gratuito e sem custo para o colégio (nada a lançar). */
+  sem_custo?: boolean;
   created_at?: string;
 }
 
@@ -269,7 +273,7 @@ export interface AuditLog {
   em: string;
 }
 
-/** Professor com acesso só ao modo presença das suas turmas. */
+/** Professor com acesso só à consulta dos eventos das suas turmas. */
 export interface ProfessorTurma {
   user_id: string;
   turma_id: string;

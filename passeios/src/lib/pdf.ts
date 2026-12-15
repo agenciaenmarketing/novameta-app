@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Passeio } from "./types";
-import { data, hora } from "./format";
+import { data } from "./format";
 import { LOGO_PDF as LOGO } from "@/assets/logoPdf";
 
 const GRAFITE: [number, number, number] = [36, 32, 33]; // #242021
@@ -42,27 +42,6 @@ function rodape(doc: jsPDF) {
     doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")}`, 14, h - 8);
     doc.text(`Página ${i} de ${n}`, w - 14, h - 8, { align: "right" });
   }
-}
-
-export interface LinhaLista {
-  aluno: string;
-  turma?: string;
-  observacoes: string | null;
-}
-
-/** Lista de presença A4: uma página por série (nº, aluno, ida, volta, observações). */
-export function pdfListaSala(passeio: Passeio, salas: { turma: string; professor: string | null; linhas: LinhaLista[] }[], filtro: string) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  salas.forEach((sala, i) => {
-    if (i > 0) doc.addPage();
-    const y = cabecalhoPdf(doc, `Lista de presença — ${passeio.nome}`, [
-      `Data: ${data(passeio.data)}  ·  Saída ${hora(passeio.hora_saida)}  ·  Retorno ${hora(passeio.hora_retorno)}`,
-      `Série: ${sala.turma}${sala.professor ? `  ·  Professor(a): ${sala.professor}` : ""}  ·  ${filtro}  ·  ${sala.linhas.length} aluno(s)`,
-    ]);
-    tabelaLista(doc, y, sala.linhas);
-  });
-  rodape(doc);
-  doc.save(`presenca_${salas.length === 1 ? `${salas[0].turma}_` : ""}${passeio.nome}.pdf`.replace(/\s+/g, "_"));
 }
 
 export interface LinhaFicha {
@@ -111,17 +90,6 @@ export function pdfFichaRespostas(passeio: Passeio, turmas: FichaTurma[], comPla
   doc.save(`respostas_${passeio.nome}.pdf`.replace(/\s+/g, "_"));
 }
 
-function tabelaLista(doc: jsPDF, y: number, linhas: LinhaLista[]) {
-  autoTable(doc, {
-    startY: y,
-    head: [["Nº", "Aluno", "Ida", "Volta", "Observações"]],
-    body: linhas.map((l, i) => [String(i + 1), l.aluno, "", "", l.observacoes ?? ""]),
-    theme: "grid",
-    styles: { fontSize: 10, cellPadding: 2, lineColor: [200, 200, 200] },
-    headStyles: { fillColor: GRAFITE, textColor: AMARELO },
-    columnStyles: { 0: { cellWidth: 10, halign: "center" }, 2: { cellWidth: 14 }, 3: { cellWidth: 14 }, 4: { cellWidth: 55 } },
-  });
-}
 
 export function pdfTexto(titulo: string, subtitulo: string[], texto: string, arquivo: string) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });

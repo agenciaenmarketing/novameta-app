@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, Select } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+const LOTE = 50;
+
 function Lista({ titulo, itens, tom = "neutro", aberta = false }: { titulo: string; itens: string[]; tom?: "neutro" | "alerta" | "ok"; aberta?: boolean }) {
   if (!itens.length) return null;
   const cor = tom === "alerta" ? "text-[#8a5a00]" : tom === "ok" ? "text-ok" : "";
@@ -91,29 +93,33 @@ export function ImportarRecebidos({ q, onFechar }: { q: PasseioQ; onFechar: () =
           pagos++;
         }
       }
-      // 2) Confirmados que pagaram.
+      // 2) a 5) Tudo numa fila só, enviada em blocos: o servidor não aguenta centenas de chamadas seguidas.
+      const fila: Partial<Cobranca>[] = [];
+      const base = (partId: string) => ({ participacao_id: partId, passeio_id: p.id });
       for (const it of plano.pagar) {
-        const atual = x.cobPorPart.get(it.participacao.id);
-        await db.upsert("cobrancas", [{ participacao_id: it.participacao.id, passeio_id: p.id, ...patchPago(it.pagamento, atual) }], "participacao_id");
+        fila.push({ ...base(it.participacao.id), ...patchPago(it.pagamento, x.cobPorPart.get(it.participacao.id)) });
         pagos++;
       }
-      // 3) Pagamento parcial (parcelado): fica em aberto com anotação.
+      // Pagamento parcial (parcelado): fica em aberto com anotação.
       for (const it of plano.parciais) {
-        await db.upsert("cobrancas", [{
-          participacao_id: it.participacao.id, passeio_id: p.id, status: "emitido", origem: "sophia", parcelas: it.pagamento.parcelasTotal ?? 1,
+        fila.push({
+          ...base(it.participacao.id), status: "emitido", origem: "sophia", parcelas: it.pagamento.parcelasTotal ?? 1,
           observacoes: `Parcelas pagas: ${it.pagamento.parcelasPagas}/${it.pagamento.parcelasTotal} (${moeda(it.pagamento.totalPago)}) — importado de ${nomeArq}`,
           ...(it.pagamento.vencimento ? { vencimento: it.pagamento.vencimento } : {}),
-        }], "participacao_id");
+        });
       }
-      // 4) Títulos em aberto no relatório: garante "emitido" para quem ainda estava "a emitir".
+      // Títulos em aberto no relatório: garante "emitido" para quem ainda estava "a emitir".
       for (const it of plano.emAberto) {
         const atual = x.cobPorPart.get(it.participacao.id);
         if (!atual || atual.status === "nao_emitido") {
-          await db.upsert("cobrancas", [{ participacao_id: it.participacao.id, passeio_id: p.id, status: "emitido", origem: "sophia", ...(it.pagamento.vencimento ? { vencimento: it.pagamento.vencimento } : {}) }], "participacao_id");
+          fila.push({ ...base(it.participacao.id), status: "emitido", origem: "sophia", ...(it.pagamento.vencimento ? { vencimento: it.pagamento.vencimento } : {}) });
         }
       }
       for (const it of plano.cancelados) {
-        await db.upsert("cobrancas", [{ participacao_id: it.participacao.id, passeio_id: p.id, status: "cancelado", origem: "sophia", observacoes: `Cancelado no ERP — ${nomeArq}` }], "participacao_id");
+        fila.push({ ...base(it.participacao.id), status: "cancelado", origem: "sophia", observacoes: `Cancelado no ERP — ${nomeArq}` });
+      }
+      for (let i = 0; i < fila.length; i += LOTE) {
+        await db.upsert("cobrancas", fila.slice(i, i + LOTE), "participacao_id");
       }
       toast.success(`${pagos} pagamento(s) registrado(s) a partir da planilha.`);
       mudou();
