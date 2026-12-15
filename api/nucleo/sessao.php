@@ -9,7 +9,29 @@ const SENHA_MINIMA = 8;
 /** BUs que existem no portal (o primeiro cadastro vira Direção em todas). */
 function bus(): array
 {
-    return (array) cfg('bus', ['passeios', 'uniforme']);
+    return (array) cfg('bus', array_keys(PAPEIS_BU));
+}
+
+/** Papéis de cada sistema (rótulos para o Portal). "multi": a pessoa pode ter mais de um papel ali. */
+const PAPEIS_BU = [
+    'passeios' => ['nome' => 'Nova Meta Eventos', 'multi' => true, 'papeis' => ['direcao' => 'Direção', 'financeiro' => 'Financeiro', 'coordenacao' => 'Coordenação', 'professor' => 'Professor(a)']],
+    'uniforme' => ['nome' => 'Uniformes', 'multi' => false, 'papeis' => ['direcao' => 'Direção', 'secretaria' => 'Secretaria', 'consulta' => 'Consulta']],
+    'manutencao' => ['nome' => 'Manutenção', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'zelador' => 'Zeladoria', 'consulta' => 'Consulta']],
+    'cozinha' => ['nome' => 'Cozinha', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'cozinha' => 'Cozinha', 'consulta' => 'Consulta']],
+];
+
+/** Administrador do Portal: o único que convida e muda acessos (de todos os sistemas). */
+function admin_portal(?array $u): bool
+{
+    if (!$u || !$u['ativo']) return false;
+    if (q("SELECT 1 FROM usuario_papeis WHERE usuario_id = ? AND bu = 'portal' AND papel = 'admin'", [$u['id']])->fetchColumn()) return true;
+    // Sem nenhum administrador ainda: o e-mail do config (dono do sistema) assume.
+    $dono = strtolower(trim((string) cfg('admin_email', '')));
+    if ($dono !== '' && strtolower($u['email']) === $dono && !q("SELECT 1 FROM usuario_papeis WHERE bu = 'portal' AND papel = 'admin'")->fetchColumn()) {
+        q("INSERT IGNORE INTO usuario_papeis (usuario_id, bu, papel) VALUES (?, 'portal', 'admin')", [$u['id']]);
+        return true;
+    }
+    return false;
 }
 
 function usuario_logado(): ?array
@@ -116,7 +138,8 @@ function rotas_auth(string $acao, string $metodo): never
             responder(['usuario' => [
                 'profile' => ['id' => $u['id'], 'nome' => $u['nome'], 'email' => $u['email'], 'ativo' => $u['ativo'], 'created_at' => iso_ts($u['criado_em'])],
                 'papeis' => papeis($u, $bu),
-                'bus' => q('SELECT DISTINCT bu FROM usuario_papeis WHERE usuario_id = ?', [$u['id']])->fetchAll(PDO::FETCH_COLUMN),
+                'bus' => $u['ativo'] ? q("SELECT DISTINCT bu FROM usuario_papeis WHERE usuario_id = ? AND bu <> 'portal'", [$u['id']])->fetchAll(PDO::FETCH_COLUMN) : [],
+                'admin' => admin_portal($u),
             ]]);
         }
         case 'entrar': {
@@ -158,6 +181,7 @@ function rotas_auth(string $acao, string $metodo): never
             $id = uuid();
             q('INSERT INTO usuarios (id, nome, email, senha_hash, criado_em) VALUES (?,?,?,?,?)', [$id, mb_substr($nome, 0, 160), $email, password_hash($senha, PASSWORD_DEFAULT), agora_sql()]);
             foreach (bus() as $bu) q('INSERT INTO usuario_papeis (usuario_id, bu, papel) VALUES (?,?,?)', [$id, $bu, 'direcao']);
+            q("INSERT INTO usuario_papeis (usuario_id, bu, papel) VALUES (?, 'portal', 'admin')", [$id]);
             auditar('comum', 'usuarios', $id, 'insert', $id, null, ['id' => $id, 'nome' => $nome, 'email' => $email, 'papel' => 'direcao']);
             pdo()->commit();
             iniciar_sessao($id);

@@ -50,9 +50,9 @@ function rotas_uniforme(string $acao, string $metodo): never
         $r = match ($acao) {
             'gravar' => uni_gravar((array) ($d['ops'] ?? [])),
             'numero' => uni_numero((string) ($d['tipo'] ?? ''), (int) ($d['minimo'] ?? 0)),
-            'convidar' => uni_convidar((string) ($d['email'] ?? ''), (string) ($d['nome'] ?? ''), (string) ($d['papel'] ?? ''), $d['retorno'] ?? null),
-            'definir_papel' => uni_definir_papel((string) ($d['user_id'] ?? ''), (string) ($d['papel'] ?? '')),
-            'ativar' => uni_ativar((string) ($d['user_id'] ?? ''), (bool) ($d['ativo'] ?? false)),
+            'convidar' => throw new ErroApi('A gestão de usuários fica no Portal (novameta.app), com o administrador.', 403),
+            'definir_papel' => throw new ErroApi('A gestão de usuários fica no Portal (novameta.app), com o administrador.', 403),
+            'ativar' => throw new ErroApi('A gestão de usuários fica no Portal (novameta.app), com o administrador.', 403),
             default => throw new ErroApi('Rota não encontrada.', 404),
         };
         pdo()->commit();

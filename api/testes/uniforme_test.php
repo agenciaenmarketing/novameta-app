@@ -30,11 +30,11 @@ function gravar(string $quem, array ...$ops): array { return req($quem, 'uniform
 /** Convida, aceita o link e cria a senha. */
 function entrar_convidado(string $quem, string $email, string $papel): string
 {
-    [, $r] = req('dono', 'uniforme/convidar', ['email' => $email, 'nome' => ucfirst($quem), 'papel' => $papel]);
+    [, $r] = req('dono', 'portal/usuarios_convidar', ['email' => $email, 'nome' => ucfirst($quem), 'papeis' => ['uniforme' => [$papel]]]);
     parse_str((string) parse_url($r['link'], PHP_URL_QUERY), $qs);
     req($quem, 'auth/token', ['token' => $qs['token']]);
     req($quem, 'auth/senha', ['senha' => SENHA]);
-    return $r['user_id'];
+    return $r['id'];
 }
 const SENHA = 'senha-teste-123';
 const ALUNO = '20000000-0000-4000-8000-0000000000a1';
@@ -57,8 +57,8 @@ ok(!isset($r['docs']['financeiro']) && !isset($r['docs']['auditoria']), 'secreta
 [, $r] = req('con', 'uniforme/carregar', []);
 ok(array_keys($r['docs']) === ['config', 'produtos', 'alunos', 'vendas'], 'consulta carrega só o necessário', array_keys($r['docs'] ?? []));
 ok(req('outro', 'uniforme/convidar', ['email' => 'x@teste.com', 'papel' => 'direcao'])[0] === 401, 'convite exige login');
-ok(req('sec', 'uniforme/convidar', ['email' => 'x@teste.com', 'papel' => 'direcao'])[0] === 403, 'secretaria não convida');
-ok(req('dono', 'uniforme/convidar', ['email' => 'sec@teste.com', 'papel' => 'consulta'])[0] === 400, 'convite repetido recusado');
+ok(req('dono', 'uniforme/convidar', ['email' => 'x@teste.com', 'papel' => 'direcao'])[0] === 403, 'convite só pelo Portal');
+ok(req('dono', 'portal/usuarios_convidar', ['email' => 'sec@teste.com', 'papeis' => ['uniforme' => ['consulta']]])[0] === 400, 'convite repetido recusado');
 
 // ---------- Direção: catálogo e config ----------
 [$st] = gravar('dono', ['op' => 'set', 'c' => 'produtos', 'id' => 'p1', 'dados' => ['nome' => 'Camiseta', 'precos' => ['g3' => 59.9]]],
@@ -123,13 +123,11 @@ ok(($c['docs']['alunos'][ALUNO]['matricula'] ?? '') === '2027555' && $c['docs'][
 [, $us] = req('dono', 'uniforme/usuarios', []);
 ok(count($us['usuarios'] ?? []) === 3, 'Direção lista usuários do Uniforme', $us);
 ok(req('sec', 'uniforme/usuarios', [])[0] === 403, 'secretaria não lista usuários');
-ok(req('dono', 'uniforme/definir_papel', ['user_id' => $idSec, 'papel' => 'consulta'])[0] === 200, 'Direção muda papel');
+ok(req('dono', 'portal/usuarios_salvar', ['id' => $idSec, 'papeis' => ['uniforme' => ['consulta']]])[0] === 200, 'Portal muda papel');
 [, $r] = req('sec', 'uniforme/carregar', []);
 ok($r['eu']['papel'] === 'consulta', 'papel novo vale na hora');
-ok(req('dono', 'uniforme/ativar', ['user_id' => $idSec, 'ativo' => false])[0] === 200, 'Direção desativa');
+ok(req('dono', 'portal/usuarios_ativar', ['id' => $idSec, 'ativo' => false])[0] === 200, 'Portal desativa');
 ok(req('sec', 'uniforme/carregar', [])[0] === 401, 'desativado perde a sessão');
-[, $eu] = req('dono', 'auth/eu?bu=uniforme', null, 'GET');
-ok(req('dono', 'uniforme/definir_papel', ['user_id' => $eu['usuario']['profile']['id'], 'papel' => 'secretaria'])[0] === 400, 'não tira a própria Direção');
 
 echo $falhas ? "\n$falhas falha(s)\n" : "\nUniforme: todos os testes passaram\n";
 exit($falhas ? 1 : 0);

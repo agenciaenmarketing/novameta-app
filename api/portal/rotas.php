@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/uniforme/alunos.php';
+require_once __DIR__ . '/usuarios.php';
 
 const PUBLICOS_FIN = ['sim', 'emitidos_nao_pagos', 'vencidos'];
 
@@ -13,8 +14,20 @@ function rotas_portal(string $acao, string $metodo): never
     $d = entrada();
     $pas = papeis($u, 'passeios');
     $uni = papeis($u, 'uniforme');
+    if (str_starts_with($acao, 'usuarios')) {
+        exigir_admin_portal($u);
+        responder(match ($acao) {
+            'usuarios' => usuarios_listar(),
+            'usuarios_convidar' => usuarios_convidar($u, $d),
+            'usuarios_salvar' => usuarios_salvar($u, $d),
+            'usuarios_ativar' => usuarios_ativar($u, (string) ($d['id'] ?? ''), (bool) ($d['ativo'] ?? false)),
+            'usuarios_excluir' => usuarios_excluir($u, (string) ($d['id'] ?? ''), (string) ($d['motivo'] ?? '')),
+            'usuarios_link' => usuarios_link($u, (string) ($d['id'] ?? '')),
+            default => throw new ErroApi('Rota não encontrada.', 404),
+        });
+    }
     responder(match ($acao) {
-        'hoje' => portal_hoje($pas, $uni),
+        'hoje' => portal_hoje($u, $pas, $uni),
         'buscar_aluno' => portal_buscar_aluno((string) ($d['q'] ?? ''), $pas, $uni),
         'ficha' => portal_ficha((string) ($d['id'] ?? ''), $pas, $uni),
         default => throw new ErroApi('Rota não encontrada.', 404),
@@ -39,9 +52,11 @@ function portal_perfis(array $pas, array $uni): array
     ];
 }
 
-function portal_hoje(array $pas, array $uni): array
+function portal_hoje(array $u, array $pas, array $uni): array
 {
     $p = portal_perfis($pas, $uni);
+    $man = papeis($u, 'manutencao');
+    $coz = papeis($u, 'cozinha');
     $hoje = hoje_sp();
     $itens = [];
     $add = static function (string $bu, string $nivel, string $titulo, string $detalhe, string $link) use (&$itens) {
@@ -94,6 +109,35 @@ function portal_hoje(array $pas, array $uni): array
         if ($prontas) $add('uniforme', 'atencao', "$prontas encomenda(s) pronta(s) para retirada", $paradas ? "$paradas parada(s) há mais de $prazoRet dias: avise a família" : 'Avise a família que chegou', 'uniforme/');
         if ($atrasadas) $add('uniforme', 'urgente', "$atrasadas encomenda(s) atrasada(s)", "Aguardando a confecção há mais de $prazoEnc dias", 'uniforme/');
         if ($vendasSaldo) $add('uniforme', 'info', "$vendasSaldo venda(s) com saldo a receber", 'R$ ' . number_format($receber, 2, ',', '.'), 'uniforme/');
+    }
+
+    if ($man) {
+        // Zeladoria vê as próprias tarefas (e as sem responsável); gestão vê todas e o que espera aprovação.
+        $ger = in_array('direcao', $man, true) || in_array('consulta', $man, true);
+        $filtro = $ger ? '' : ' AND (responsavel_id = ? OR responsavel_id IS NULL)';
+        $arg = $ger ? [] : [$u['id']];
+        $abertas = "status NOT IN ('feito','aprovado')";
+        $atr = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE $abertas AND prazo < ?$filtro", array_merge([$hoje], $arg))->fetchColumn();
+        if ($atr) $add('manutencao', 'urgente', "$atr tarefa(s) de manutenção atrasada(s)", 'Prazo de entrega já passou', 'manutencao/');
+        $pri = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE $abertas AND prioridade = 1 AND (prazo IS NULL OR prazo >= ?)$filtro", array_merge([$hoje], $arg))->fetchColumn();
+        if ($pri) $add('manutencao', 'atencao', "$pri tarefa(s) prioritária(s) em aberto", 'Quadro da manutenção', 'manutencao/');
+        $mat = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE status = 'falta_material'$filtro", $arg)->fetchColumn();
+        if ($mat && $ger) $add('manutencao', 'atencao', "$mat tarefa(s) esperando material", 'Comprar para a zeladoria seguir', 'manutencao/');
+        if (in_array('direcao', $man, true)) {
+            $apr = (int) q("SELECT COUNT(*) FROM man_tarefas WHERE status = 'feito'")->fetchColumn();
+            if ($apr) $add('manutencao', 'info', "$apr serviço(s) feito(s) para aprovar", 'Confira e aprove no quadro', 'manutencao/');
+        }
+    }
+
+    if ($coz) {
+        $baixo = q("SELECT i.nome FROM coz_itens i LEFT JOIN coz_lotes l ON l.item_id = i.id
+            WHERE i.ativo = 1 AND i.minimo > 0 GROUP BY i.id, i.nome, i.minimo HAVING COALESCE(SUM(l.saldo),0) < i.minimo ORDER BY i.nome")->fetchAll(PDO::FETCH_COLUMN);
+        if ($baixo) $add('cozinha', 'atencao', count($baixo) . ' item(ns) da cozinha abaixo do mínimo', implode(', ', array_slice($baixo, 0, 4)) . (count($baixo) > 4 ? '…' : ''), 'cozinha/');
+        $lim = (new DateTimeImmutable($hoje))->modify('+' . (int) cfg('cozinha_dias_validade', 7) . ' days')->format('Y-m-d');
+        $v = q("SELECT SUM(l.validade < ?) vencidos, SUM(l.validade >= ? AND l.validade <= ?) vencendo FROM coz_lotes l JOIN coz_itens i ON i.id = l.item_id
+            WHERE l.saldo > 0 AND l.validade IS NOT NULL AND i.ativo = 1", [$hoje, $hoje, $lim])->fetch();
+        if ((int) $v['vencidos']) $add('cozinha', 'urgente', "{$v['vencidos']} lote(s) vencido(s) na cozinha", 'Registre a perda ou confira a validade', 'cozinha/');
+        if ((int) $v['vencendo']) $add('cozinha', 'atencao', "{$v['vencendo']} lote(s) vencendo em até " . (int) cfg('cozinha_dias_validade', 7) . ' dias', 'Use primeiro', 'cozinha/');
     }
 
     $ordem = ['urgente' => 0, 'atencao' => 1, 'info' => 2];

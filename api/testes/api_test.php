@@ -194,26 +194,40 @@ $r = op('dir', 'upsert', ['tabela' => 'configuracoes', 'linhas' => [['chave' => 
 ok(sel('coord', 'configuracoes', ['chave' => 'semaforo'])[0]['valor'] === ['faixa_amarela' => 20], 'configuração em JSON');
 ok(op('coord', 'upsert', ['tabela' => 'configuracoes', 'linhas' => [['chave' => 'semaforo', 'valor' => []]], 'on_conflict' => 'chave'])[0] === 403, 'coordenação não altera configurações');
 
-// ---------- Usuários ----------
-$r = op('coord', 'convidar', ['email' => 'nova@teste.com', 'nome' => 'Nova', 'papel' => 'financeiro']);
-ok($r[0] === 403, 'só direção convida');
-$r = op('dir', 'convidar', ['email' => 'Nova@Teste.com', 'nome' => 'Nova', 'papel' => 'financeiro', 'retorno' => getenv('NM_URL') . '/passeios/usuarios']);
-ok($r[0] === 200 && str_contains((string) $r[1]['link'], '/passeios/usuarios?type=invite&token='), 'convite gera link');
-$novaId = $r[1]['user_id'];
+// ---------- Usuários (só no Portal, com o administrador) ----------
+function por(string $quem, string $acao, array $corpo = []): array { return req($quem, 'POST', "portal/$acao", $corpo); }
+ok(req('dono', 'GET', 'auth/eu')[1]['usuario']['admin'] === true, 'primeiro cadastro é administrador do Portal');
+ok(req('dir', 'GET', 'auth/eu')[1]['usuario']['admin'] === false, 'Direção de BU não é administradora do Portal');
+ok(op('dir', 'convidar', ['email' => 'x@teste.com', 'nome' => 'X', 'papel' => 'financeiro'])[0] === 403, 'BU não convida mais (só o Portal)');
+ok(por('dir', 'usuarios_convidar', ['email' => 'nova@teste.com', 'papeis' => ['passeios' => ['financeiro']]])[0] === 403, 'só o administrador convida');
+ok(por('dono', 'usuarios_convidar', ['email' => 'nova@teste.com', 'papeis' => []])[0] === 400, 'convite exige um sistema');
+$r = por('dono', 'usuarios_convidar', ['email' => 'Nova@Teste.com', 'nome' => 'Nova', 'papeis' => ['passeios' => ['financeiro', 'xx'], 'uniforme' => ['consulta', 'direcao'], 'zz' => ['a']]]);
+ok($r[0] === 200 && str_contains((string) $r[1]['link'], '?type=invite&token='), 'convite gera link');
+$novaId = $r[1]['id'];
+$lista = por('dono', 'usuarios')[1];
+$nova = array_values(array_filter($lista['usuarios'], fn($u) => $u['id'] === $novaId))[0];
+ok($nova['papeis'] == ['passeios' => ['financeiro'], 'uniforme' => ['consulta']] && $nova['pendente'], 'papéis filtrados (um só no Uniforme) e convite pendente');
+ok(count($lista['sistemas']) === 4, 'catálogo com os 4 sistemas');
 ok(str_contains(file_get_contents(getenv('NM_EMAILS')), 'nova@teste.com'), 'convite enviado por e-mail');
-ok(op('dir', 'convidar', ['email' => 'nova@teste.com', 'nome' => 'Nova', 'papel' => 'financeiro'])[0] === 400, 'convite duplicado recusado');
+ok(por('dono', 'usuarios_convidar', ['email' => 'nova@teste.com', 'papeis' => ['passeios' => ['financeiro']]])[0] === 400, 'convite duplicado recusado');
 parse_str((string) parse_url($r[1]['link'], PHP_URL_QUERY), $qs);
 ok(req('nova', 'POST', 'auth/token', ['token' => $qs['token']])[1]['tipo'] === 'convite', 'link do convite abre sessão');
 ok(req('nova2', 'POST', 'auth/token', ['token' => $qs['token']])[0] === 400, 'link é de uso único');
 ok(req('nova', 'POST', 'auth/senha', ['senha' => 'nova-senha-123'])[0] === 200, 'convidada cria senha');
 ok(count(sel('nova', 'cobrancas')) > 0, 'convidada usa o papel recebido');
-ok(op('dir', 'definir_papeis', ['user_id' => $novaId, 'papeis' => ['coordenacao']])[0] === 200 && count(sel('nova', 'cobrancas')) === 0, 'direção troca papéis');
+ok(por('dono', 'usuarios_salvar', ['id' => $novaId, 'papeis' => ['passeios' => ['coordenacao']]])[0] === 200 && count(sel('nova', 'cobrancas')) === 0, 'administrador troca papéis');
+$donoId = req('dono', 'GET', 'auth/eu')[1]['usuario']['profile']['id'];
 $dirId = req('dir', 'GET', 'auth/eu')[1]['usuario']['profile']['id'];
-ok(op('dir', 'definir_papeis', ['user_id' => $dirId, 'papeis' => ['coordenacao']])[0] === 400, 'não remove o próprio papel de direção');
-ok(op('dir', 'ativar', ['user_id' => $dirId, 'ativo' => false])[0] === 403, 'não desativa a si mesmo');
-ok(op('dir', 'ativar', ['user_id' => $novaId, 'ativo' => false])[0] === 200, 'direção desativa usuário');
+ok(por('dono', 'usuarios_salvar', ['id' => $donoId, 'papeis' => [], 'admin' => false])[0] === 400, 'não tira o próprio acesso de administrador');
+ok(por('dono', 'usuarios_ativar', ['id' => $donoId, 'ativo' => false])[0] === 400, 'não desativa a si mesmo');
+ok(op('dir', 'update', ['tabela' => 'profiles', 'filtro' => ['id' => $novaId], 'patch' => ['ativo' => false]])[1] === [], 'BU não desativa usuário');
+ok(por('dono', 'usuarios_ativar', ['id' => $novaId, 'ativo' => false])[0] === 200, 'administrador desativa usuário');
 ok(req('nova', 'GET', 'auth/eu')[1]['usuario'] === null, 'desativar encerra as sessões');
 ok(req('nova', 'POST', 'auth/entrar', ['email' => 'nova@teste.com', 'senha' => 'nova-senha-123'])[0] === 403, 'desativado não entra');
+ok(por('dono', 'usuarios_link', ['id' => $novaId])[0] === 400, 'sem link para conta desativada');
+por('dono', 'usuarios_ativar', ['id' => $novaId, 'ativo' => true]);
+$lk = por('dono', 'usuarios_link', ['id' => $novaId]);
+ok($lk[0] === 200 && $lk[1]['tipo'] === 'recuperacao', 'quem já tem senha recebe link de nova senha');
 ok(op('coord', 'update', ['tabela' => 'profiles', 'filtro' => ['id' => $coordId], 'patch' => ['nome' => 'Marta C.']])[1][0]['nome'] === 'Marta C.', 'usuário edita o próprio nome');
 ok(op('coord', 'update', ['tabela' => 'profiles', 'filtro' => ['id' => $dirId], 'patch' => ['nome' => 'x']])[1] === [], 'não edita nome de outro');
 // Evento gratuito
@@ -234,9 +248,10 @@ ok(op('coord', 'remove', ['tabela' => 'comunicados', 'filtro' => ['id' => $cm['i
 $of = op('coord', 'insert', ['tabela' => 'comunicados', 'linhas' => [['passeio_id' => $gp['id'], 'chave' => 'oficial', 'titulo' => 'O', 'texto' => 'o', 'publico' => 'todos']]])[1][0];
 ok(op('coord', 'remove', ['tabela' => 'comunicados', 'filtro' => ['id' => $of['id']]])[0] === 403, 'comunicado oficial não é excluído pela coordenação');
 // Apagar usuário
-ok(op('coord', 'excluir_usuario', ['user_id' => $novaId])[0] === 403, 'só a direção apaga usuário');
-ok(op('dir', 'excluir_usuario', ['user_id' => $dirId])[0] === 403, 'não apaga a si mesmo');
-ok(op('dir', 'excluir_usuario', ['user_id' => $novaId])[0] === 200 && !array_filter(sel('dir', 'profiles'), fn($u) => $u['id'] === $novaId), 'direção apaga usuário');
+ok(por('dir', 'usuarios_excluir', ['id' => $novaId, 'motivo' => 'x'])[0] === 403, 'só o administrador apaga usuário');
+ok(por('dono', 'usuarios_excluir', ['id' => $donoId, 'motivo' => 'x'])[0] === 400, 'não apaga a si mesmo');
+ok(por('dono', 'usuarios_excluir', ['id' => $novaId])[0] === 400, 'apagar exige motivo');
+ok(por('dono', 'usuarios_excluir', ['id' => $novaId, 'motivo' => 'saiu da escola'])[0] === 200 && !array_filter(sel('dir', 'profiles'), fn($u) => $u['id'] === $novaId), 'administrador apaga usuário');
 ok(req('nova', 'POST', 'auth/entrar', ['email' => 'nova@teste.com', 'senha' => 'nova-senha-123'])[0] === 401, 'usuário apagado não entra');
 req('dir', 'POST', 'auth/recuperar', ['email' => 'direcao@colegionovameta.com.br']);
 ok(str_contains(file_get_contents(getenv('NM_EMAILS')), 'type=recovery'), 'recuperação de senha por e-mail');

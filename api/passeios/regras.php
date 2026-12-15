@@ -92,7 +92,7 @@ function pode_escrever(string $t, string $op, ?array $antes): bool
         case 'comunicados':
             if (Ctx::coordOuDir()) return true;
             return $op === 'update' && Ctx::tem('financeiro') && in_array($antes['publico'] ?? '', ['sim', 'emitidos_nao_pagos', 'vencidos'], true);
-        case 'profiles': return $op === 'update' && (Ctx::dir() || ($antes['id'] ?? null) === Ctx::id());
+        case 'profiles': return $op === 'update' && ($antes['id'] ?? null) === Ctx::id(); // usuários dos outros: só pelo Portal
         default: return false; // user_roles, audit_log, historico: só pela API
     }
 }
@@ -192,8 +192,7 @@ function antes_gravar(string $t, string $op, ?array &$novo, ?array $antigo): voi
     }
 
     if ($t === 'profiles' && $op === 'update' && $novo['ativo'] !== $antigo['ativo']) {
-        if (!Ctx::dir()) negar('Só a Direção ativa ou desativa usuários.');
-        if ($antigo['id'] === Ctx::id() && !$novo['ativo']) negar('Você não pode desativar a si mesmo.');
+        negar('Ativar e desativar usuários fica no Portal (novameta.app), com o administrador.');
     }
     if ($t === 'alunos' && $op === 'update') $novo['updated_at'] = agora_iso();
 }

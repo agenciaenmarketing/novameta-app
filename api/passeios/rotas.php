@@ -35,11 +35,11 @@ function rotas_passeios(string $acao, string $metodo): never
             'status_pagamento' => status_pagamento((string) ($d['passeio_id'] ?? '')),
             'marcar_comunicado_enviado' => mudar_comunicado((string) ($d['id'] ?? ''), 'enviado'),
             'dispensar_comunicado' => mudar_comunicado((string) ($d['id'] ?? ''), 'dispensado'),
-            'convidar' => convidar((string) ($d['email'] ?? ''), (string) ($d['nome'] ?? ''), (string) ($d['papel'] ?? ''), $d['retorno'] ?? null),
-            'definir_papeis' => definir_papeis((string) ($d['user_id'] ?? ''), (array) ($d['papeis'] ?? [])),
+            'convidar' => negar('A gestão de usuários fica no Portal (novameta.app), com o administrador.'),
+            'definir_papeis' => negar('A gestão de usuários fica no Portal (novameta.app), com o administrador.'),
             'importar' => importar((array) ($d['dados'] ?? [])),
-            'ativar' => ativar((string) ($d['user_id'] ?? ''), (bool) ($d['ativo'] ?? false)),
-            'excluir_usuario' => excluir_usuario((string) ($d['user_id'] ?? '')),
+            'ativar' => negar('A gestão de usuários fica no Portal (novameta.app), com o administrador.'),
+            'excluir_usuario' => negar('A gestão de usuários fica no Portal (novameta.app), com o administrador.'),
             default => throw new ErroApi('Rota não encontrada.', 404),
         };
         pdo()->commit();
