@@ -3,6 +3,8 @@
     python3 comum/montar.py manutencao
     python3 comum/montar.py cozinha
     python3 comum/montar.py limpeza
+    python3 comum/montar.py curriculos
+    python3 comum/montar.py trabalhe    (página pública, sem login)
     python3 comum/montar.py portal      (vai para o index.html da raiz)
 
 Visual: tokens e componentes de uniforme/src/part1-style.html (fonte do design system) + comum/extra.css.
@@ -16,6 +18,9 @@ SISTEMAS = {
     'manutencao': {'titulo': 'Manutenção', 'carregando': 'Carregando o quadro…'},
     'cozinha': {'titulo': 'Cozinha', 'carregando': 'Carregando o estoque…'},
     'limpeza': {'titulo': 'Limpeza', 'carregando': 'Carregando a limpeza…'},
+    'curriculos': {'titulo': 'Currículos', 'carregando': 'Carregando os currículos…'},
+    'trabalhe': {'titulo': 'Trabalhe conosco', 'carregando': 'Carregando…', 'publica': True,
+                 'descricao': 'Trabalhe no Colégio Nova Meta: escolha a área, responda algumas perguntas e envie seu currículo.'},
 }
 
 def ler(*p):
@@ -28,11 +33,12 @@ def montar(nome):
     src = os.path.join(RAIZ, nome, 'src')
     js = '\n'.join([ler('comum', 'nucleo.js'), ler('uniforme', 'src', 'part6-logo.js')] +
                    [ler(nome, 'src', f) for f in sorted(os.listdir(src)) if f.endswith('.js')])
+    robots = ('<meta name="description" content="' + s['descricao'] + '"><meta property="og:title" content="' + s['titulo'] + ' · Colégio Nova Meta"><meta property="og:description" content="' + s['descricao'] + '">') if s.get('publica') else '<meta name="robots" content="noindex">'
     out = f'''<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{s['titulo']} · Nova Meta</title>
 <link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/icone-180.png">
-<meta name="theme-color" content="#FFF200"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFF200">{robots}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600&family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
 <style>{css}</style>

@@ -8,9 +8,10 @@ const SISTEMAS = [
   {bu:'manutencao', url:'/manutencao/', icon:'manutencao', t:'Manutenção', d:'Quadro da zeladoria: tarefas, prazos e material'},
   {bu:'cozinha', url:'/cozinha/', icon:'cozinha', t:'Cozinha', d:'Estoque, validades e lista de compras'},
   {bu:'limpeza', url:'/limpeza/', icon:'limpeza', t:'Limpeza', d:'Higienização dos banheiros: QR, checklist e fotos'},
+  {bu:'curriculos', url:'/curriculos/', icon:'curriculos', t:'Currículos', d:'Banco de talentos: candidatos por área e cargo'},
   {icon:'cursos', t:'Cursos extras', d:'Em breve'},
 ];
-const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza'};
+const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza', curriculos:'Currículos'};
 
 /** Destino pedido por um sistema (?volta=/manutencao/): só caminho do próprio site. */
 function voltaValida(){

@@ -58,6 +58,7 @@ function portal_hoje(array $u, array $pas, array $uni): array
     $man = papeis($u, 'manutencao');
     $coz = papeis($u, 'cozinha');
     $lim = papeis($u, 'limpeza');
+    $cur = papeis($u, 'curriculos');
     $hoje = hoje_sp();
     $itens = [];
     $add = static function (string $bu, string $nivel, string $titulo, string $detalhe, string $link) use (&$itens) {
@@ -145,6 +146,13 @@ function portal_hoje(array $u, array $pas, array $uni): array
             $oco = (int) q("SELECT COUNT(*) FROM lim_ocorrencias WHERE status = 'ABERTA'")->fetchColumn();
             if ($oco) $add('limpeza', 'atencao', "$oco problema(s) reportado(s) nos banheiros", 'Ocorrências abertas da limpeza', 'limpeza/');
         }
+    }
+
+    if (array_intersect(['direcao', 'selecao'], $cur)) {
+        $novos = (int) q('SELECT COUNT(*) FROM cur_candidatos WHERE lido_em IS NULL AND arquivado = 0')->fetchColumn();
+        if ($novos) $add('curriculos', 'info', "$novos currículo(s) novo(s) para ver", 'Banco de talentos', 'curriculos/');
+        $pend = (int) q("SELECT COUNT(*) FROM cur_inscricoes WHERE drive_status = 'PENDENTE'")->fetchColumn();
+        if ($pend && in_array('direcao', $cur, true)) $add('curriculos', 'atencao', "$pend currículo(s) esperando ir para o Google Drive", 'Abra Configurações e confira o Drive', 'curriculos/');
     }
 
     if ($coz) {

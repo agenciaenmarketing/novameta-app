@@ -207,7 +207,7 @@ $novaId = $r[1]['id'];
 $lista = por('dono', 'usuarios')[1];
 $nova = array_values(array_filter($lista['usuarios'], fn($u) => $u['id'] === $novaId))[0];
 ok($nova['papeis'] == ['passeios' => ['financeiro'], 'uniforme' => ['consulta']] && $nova['pendente'], 'papéis filtrados (um só no Uniforme) e convite pendente');
-ok(count($lista['sistemas']) === 5, 'catálogo com os 5 sistemas');
+ok(count($lista['sistemas']) === 6, 'catálogo com os 6 sistemas');
 ok(str_contains(file_get_contents(getenv('NM_EMAILS')), 'nova@teste.com'), 'convite enviado por e-mail');
 ok(por('dono', 'usuarios_convidar', ['email' => 'nova@teste.com', 'papeis' => ['passeios' => ['financeiro']]])[0] === 400, 'convite duplicado recusado');
 parse_str((string) parse_url($r[1]['link'], PHP_URL_QUERY), $qs);

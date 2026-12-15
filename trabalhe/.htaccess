@@ -1,0 +1,5 @@
+# Página montada por comum/montar.py: o navegador confere se mudou a cada abertura.
+Options -Indexes
+<FilesMatch "\.html$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>

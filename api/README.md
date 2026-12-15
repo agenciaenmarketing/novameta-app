@@ -18,8 +18,17 @@ return [
   'mail_api_token'   => '...',     // token da API de e-mail Hostinger (só caixa nao-responda@)
   'mail_api_mailbox' => 'AC...',   // id da caixa nao-responda@novameta.app
   'anthropic_chave' => '',         // opcional; sem ela o app usa os textos padrão
+  'google_client_id' => '...',     // Currículos: acesso ao Google Drive (ver abaixo)
+  'google_client_secret' => '...',
 ];
 ```
+
+### Google Drive dos Currículos (uma vez)
+1. console.cloud.google.com → criar projeto "Nova Meta" → APIs e serviços → ativar **Google Drive API**.
+2. Tela de consentimento OAuth: tipo Interno (Google Workspace) ou Externo; escopo `drive.file`. Em Externo, publique o app ("Em produção") para o acesso não expirar em 7 dias.
+3. Credenciais → ID do cliente OAuth → Aplicativo da Web → URI de redirecionamento: `https://novameta.app/api/curriculos/drive_retorno`.
+4. Copie ID e chave secreta para o config acima. Depois, no sistema: Currículos → Drive e configurações → Conectar Google Drive (com a conta dona da pasta).
+O sistema só enxerga o que ele mesmo criou no Drive. Sem conexão, os arquivos esperam no servidor (fora do public_html) e sobem ao conectar.
 
 ## Dependências
 

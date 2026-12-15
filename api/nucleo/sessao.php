@@ -19,6 +19,7 @@ const PAPEIS_BU = [
     'manutencao' => ['nome' => 'Manutenção', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'zelador' => 'Zeladoria', 'consulta' => 'Consulta']],
     'cozinha' => ['nome' => 'Cozinha', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'cozinha' => 'Cozinha', 'consulta' => 'Consulta']],
     'limpeza' => ['nome' => 'Limpeza', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'supervisao' => 'Supervisão', 'equipe' => 'Equipe (celular da limpeza)']],
+    'curriculos' => ['nome' => 'Currículos', 'multi' => false, 'papeis' => ['direcao' => 'Gestão', 'selecao' => 'Seleção', 'consulta' => 'Consulta']],
 ];
 
 /** Administrador do Portal: o único que convida e muda acessos (de todos os sistemas). */
