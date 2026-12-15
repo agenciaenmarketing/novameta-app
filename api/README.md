@@ -40,6 +40,12 @@ Nunca publicar o site inteiro com `hostinger up .`: a pasta `cronograma-pedagogi
 
 **Quem publica:** só uma sessão por BU. `/passeios` só pela sessão Passeios CNM; `/uniforme` só pela sessão Uniforme CNM. Nada sobe sem estar em `main`.
 
+## Backup e monitor
+
+- **Backup diário do banco:** cron do Hostinger às 03:41 (UTC) roda `php public_html/api/ferramentas/backup.php`, que grava `domains/novameta.app/backups/novameta-AAAAMMDD-HHMM.sql.gz` (fora do `public_html`, só o dono lê) e mantém 14 dias. Além disso o Hostinger faz a cópia semanal da conta (terças).
+- **Restaurar:** `zcat novameta-....sql.gz | mysql <banco>`. Testar sempre num banco de cópia antes de mexer no de produção.
+- **Monitor:** `.github/workflows/monitor.yml` confere o site de hora em hora; se falhar, o GitHub manda e-mail para quem cuida do repositório.
+
 O esquema é criado sozinho na primeira chamada.
 
 ## Testes
