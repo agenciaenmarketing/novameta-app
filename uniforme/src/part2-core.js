@@ -601,6 +601,17 @@ function msgChegada(v, ids){
   const nome=S.data.config.escola.nome||'colégio';
   return `Olá${v.aluno?.responsavel? ', '+primeiroNome(v.aluno.responsavel):''}! Aqui é da secretaria do ${nome}. A encomenda de uniforme de ${primeiroNome(v.aluno?.nome)} chegou: ${its.map(i=>`${i.nome} tam. ${tamLabel(i.tamanho)}${i.qtd>1?' ('+i.qtd+' un.)':''}`).join('; ')}. ${saldo>0? 'Valor a pagar na retirada: '+brl(saldo)+'.' : 'O pedido já está pago.'} Pode retirar na secretaria.`;
 }
+function emailChegada(v, ids){
+  const its=(v.itens||[]).filter(i=>ids? ids.includes(i.id) : i.status==='chegou'); const saldo=saldoV(v); const esc=S.data.config.escola||{};
+  const nome=esc.nome||'Colégio'; const aluno=v.aluno?.nome||'';
+  const assunto=`Uniforme de ${primeiroNome(aluno)} chegou · ${nome}`;
+  const corpo=[`Olá${v.aluno?.responsavel? ', '+primeiroNome(v.aluno.responsavel):''},`,'',
+    `A encomenda de uniforme de ${aluno} (pedido nº ${nVenda(v.numero)}) chegou e está separada na secretaria:`,'',
+    ...its.map(i=>`• ${i.nome} tam. ${tamLabel(i.tamanho)}${i.qtd>1?' ('+i.qtd+' un.)':''}`),'',
+    saldo>0? `Valor a pagar na retirada: ${brl(saldo)}.` : 'O pedido já está pago.',
+    'Pode retirar na secretaria no horário de atendimento.','','Atenciosamente,',`Secretaria · ${nome}`,[esc.telefone,esc.email].filter(Boolean).join(' · ')||null].filter(x=>x!==null).join('\n');
+  return {para:v.aluno?.email||'', assunto, corpo};
+}
 function emailPedido(po){
   const f=CTX.calc.fornMap.get(po.fornecedorId); const esc=S.data.config.escola;
   const grupos=new Map();

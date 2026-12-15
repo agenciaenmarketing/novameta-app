@@ -413,6 +413,21 @@ function EntregaModal({v, onClose}){
       <div class="fld"><label for="ent-forma">Forma</label><select id="ent-forma" value=${forma} onChange=${e=>setForma(e.target.value)}>${FORMAS.map(x=>html`<option value=${x}>${x}</option>`)}</select></div></div>` : html`<div class="note">Venda já paga. Só confirme a entrega.</div>`}
   <//>`;
 }
+function MensagemChegadaModal({v, ids, onClose}){
+  const w=msgChegada(v,ids); const e=emailChegada(v,ids); const wl=linkWhats(v.aluno?.telefone,w);
+  return html`<${Modal} title="Mensagem: encomenda chegou" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Fechar</button>`}>
+    <p class="note">Nada é enviado pelo sistema. Copie a versão que for usar e envie pelo WhatsApp ou pelo seu e-mail.</p>
+    <div class="stack gap6"><div class="row gap8 wrap"><b class="grow">WhatsApp (curta)</b><button class="btn sm" onClick=${()=>copiar(w,'Mensagem copiada')}>${I('copy','ic sm')} Copiar</button>${wl?html`<a class="btn sm" href=${wl} target="_blank" rel="noopener">${I('whats','ic sm')} Abrir WhatsApp</a>`:html`<span class="small muted">sem telefone</span>`}</div>
+      <textarea id="msg-whats" readonly rows="5" style="width:100%">${w}</textarea></div>
+    <div class="stack gap6" style="margin-top:14px"><div class="row gap8 wrap"><b class="grow">E-mail${e.para?html` <span class="small muted">· ${e.para}</span>`:null}</b><button class="btn sm" onClick=${()=>copiar(e.assunto,'Assunto copiado')}>Copiar assunto</button><button class="btn sm" onClick=${()=>copiar(e.corpo,'Texto copiado')}>${I('copy','ic sm')} Copiar texto</button></div>
+      <input id="msg-assunto" readonly value=${e.assunto}/>
+      <textarea id="msg-corpo" readonly rows="10" style="width:100%">${e.corpo}</textarea></div>
+  <//>`;
+}
+function BotaoMensagem({v, ids, label, sm=true}){
+  const [ab,setAb]=useState(false);
+  return html`<button class=${'btn'+(sm?' sm':'')} title="Mensagem para o responsável" onClick=${e=>{ e.stopPropagation(); setAb(true); }}>${I('whats','ic sm')}${label?' '+label:''}</button>${ab?html`<${MensagemChegadaModal} v=${v} ids=${ids} onClose=${()=>setAb(false)}/>`:null}`;
+}
 function ViewEncomendas(){
   const {data, calc, params}=CTX; const H=hoje(); const prz=calc.prz;
   const [filtro,setFiltro]=useState(params.filtro||'abertas'); const [q,setQ]=useState(''); const [ent,setEnt]=useState(null); const [exc,setExc]=useState(null); const [busy,setBusy]=useState(false); const [lib,setLib]=useState(null);
@@ -438,28 +453,28 @@ function ViewEncomendas(){
       <${Kpi} l=${'Atrasadas (mais de '+prz.prazo+' dias)'} v=${num(prz.atrasadas.length)} cls=${prz.atrasadas.length?'down':'up'} d=${prz.atrasadas.length?'precisam de cobrança ao fornecedor':'dentro do prazo'}/>
       <${Kpi} l="Tempo médio até entregar" v=${fDias(prz.mediaEntregar)} d=${prz.nEntregues? pct(prz.noPrazo,prz.nEntregues)+' no prazo' : 'sem entregas ainda'}/>
     </div>
-    ${lib && lib.length ? html`<div class="result sect"><b>Separadas para retirada agora</b>${lib.map(({v,ids})=>{ const l=linkWhats(v.aluno?.telefone,msgChegada(v,ids)); return html`<div class="row gap8 wrap small"><span class="grow">${v.aluno?.nome} · ${(v.itens||[]).filter(i=>ids.includes(i.id)).map(i=>i.nome+' '+tamLabel(i.tamanho)).join(', ')}</span>${l?html`<a class="btn sm" href=${l} target="_blank" rel="noopener">${I('whats','ic sm')} Avisar</a>`:html`<span class="muted">sem telefone</span>`}</div>`; })}</div>` : null}
+    ${lib && lib.length ? html`<div class="result sect"><b>Separadas para retirada agora</b>${lib.map(({v,ids})=>{ const l=linkWhats(v.aluno?.telefone,msgChegada(v,ids)); return html`<div class="row gap8 wrap small"><span class="grow">${v.aluno?.nome} · ${(v.itens||[]).filter(i=>ids.includes(i.id)).map(i=>i.nome+' '+tamLabel(i.tamanho)).join(', ')}</span><${BotaoMensagem} v=${v} ids=${ids} label="Mensagem"/></div>`; })}</div>` : null}
     <div class="sect row gap12 wrap">
       <div class="seg">${[['abertas','Em aberto'],['aguardando','Aguardando fornecedor'],['chegou','Prontas p/ retirada'],['entregue','Entregues'],['todas','Todas']].map(([k,l])=>html`<button class=${filtro===k?'on':''} onClick=${()=>setFiltro(k)}>${l}${k!=='todas'?html` <span class="muted">${cnt[k]}</span>`:null}</button>`)}</div>
       <${SearchBox} id="enc-busca" value=${q} onInput=${setQ} placeholder="Buscar aluno, produto ou nº"/>
     </div>
-    <div class="sect" style="margin-top:12px">${!vis.length ? html`<${Empty} t=${filtro==='abertas'?'Nenhuma encomenda em aberto':'Nada por aqui'}>Encomendas aparecem quando um item é vendido sem estoque.<//>` : html`<div class="tblwrap"><table class="tbl">
+    <div class="sect" style="margin-top:12px">${!vis.length ? html`<${Empty} t=${filtro==='abertas'?'Nenhuma encomenda em aberto':'Nada por aqui'}>Encomendas aparecem quando um item é vendido sem estoque.<//>` : html`<div class="tblwrap"><table class="tbl cards">
       <thead><tr><th>Pedido</th><th>Aluno</th><th>Item</th><th class="n">Espera</th><th>Pagamento</th><th>Situação</th><th></th></tr></thead>
-      <tbody>${vis.map(({v,it,dias})=>{ const k=sku(it.produtoId,it.tamanho); const o=calc.est.get(k)||ZERO; const wl=it.status==='chegou'?linkWhats(v.aluno?.telefone,msgChegada(v)):null; const atras=atrasoIds.has(it.id)||paradaIds.has(it.id);
+      <tbody>${vis.map(({v,it,dias})=>{ const k=sku(it.produtoId,it.tamanho); const o=calc.est.get(k)||ZERO; const atras=atrasoIds.has(it.id)||paradaIds.has(it.id);
         return html`<tr key=${it.id}>
-          <td><span class="tagnum">${nVenda(v.numero)}</span><span class="sub">${fData(v.data)}</span></td>
-          <td><b>${v.aluno?.nome}</b><span class="sub">${[v.aluno?.serie,v.aluno?.turma].filter(Boolean).join(' · ')}</span></td>
-          <td><div class="row gap6">${it.nome} <${Tam} t=${it.tamanho}/>${it.qtd>1?html`<span class="muted">×${it.qtd}</span>`:null}</div>
+          <td data-l="Pedido"><span class="tagnum">${nVenda(v.numero)}</span><span class="sub">${fData(v.data)}</span></td>
+          <td class="c-tit"><b>${v.aluno?.nome}</b><span class="sub">${[v.aluno?.serie,v.aluno?.turma].filter(Boolean).join(' · ')}</span></td>
+          <td data-l="Item"><div class="row gap6">${it.nome} <${Tam} t=${it.tamanho}/>${it.qtd>1?html`<span class="muted">×${it.qtd}</span>`:null}</div>
             ${it.status==='aguardando' ? html`<span class="sub">${o.livre>=it.qtd? 'Há '+o.livre+' livre(s) no estoque' : o.cam>0? o.cam+' a caminho do fornecedor' : 'Ainda sem pedido ao fornecedor'}</span>` : it.status==='chegou' ? html`<span class="sub">Separado em ${fData(it.chegouEm)}</span>` : html`<span class="sub">Entregue em ${fData(it.entregueEm)}</span>`}</td>
-          <td class="n" style=${atras?'color:var(--bad);font-weight:700':''}>${dias} d</td>
-          <td>${Pill(pagInfo(v))}</td>
-          <td>${Pill(itemInfo(it))}</td>
+          <td class="n" data-l="Espera" style=${atras?'color:var(--bad);font-weight:700':''}>${dias} d</td>
+          <td data-l="Pagamento">${Pill(pagInfo(v))}</td>
+          <td data-l="Situação">${Pill(itemInfo(it))}</td>
           <td class="acts">
             ${CTX.admin && it.status!=='entregue' ? html`<button class="icon-btn" title="Excluir (direção)" aria-label="Excluir item" onClick=${()=>setExc({v,it})}>${I('trash','ic sm')}</button>` : null}
             ${it.status==='aguardando' && o.livre>=it.qtd ? html`<button class="btn sm" onClick=${()=>reservar(v,it)}>Separar do estoque</button>` : null}
             ${it.status==='aguardando' && o.livre<it.qtd && o.cam<=0 ? html`<button class="btn sm ghost" onClick=${()=>CTX.go('compras',{aba:'sugestao'})}>Pedir ao fornecedor</button>` : null}
             ${it.status==='chegou' ? html`<div class="row gap4" style="justify-content:flex-end">
-              ${wl ? html`<a class="btn sm" href=${wl} target="_blank" rel="noopener" title="Avisar no WhatsApp">${I('whats','ic sm')}</a>` : null}
+              <${BotaoMensagem} v=${v} ids=${[it.id]}/>
               <button class="btn sm" title="Etiqueta de reserva (PDF)" onClick=${()=>etiquetaPDF(v,[it])}>${I('tag','ic sm')}</button>
               <button class="btn sm ghost" title="Voltar para aguardando" onClick=${()=>desfazer(v,it)}>Desfazer</button>
               <button class="btn sm pri" onClick=${()=>setEnt(v.id)}>Entregar</button></div>` : null}
@@ -494,7 +509,7 @@ function ViewRecebimento(){
     ${res ? html`<div class="result" style="margin-bottom:18px">
       <b>${num(res.tot)} peças registradas no pedido ${nPedido(res.num)}.</b>
       <span class="small">${res.falta>0 ? `O pedido continua pendente: faltam ${num(res.falta)} peças.` : 'Pedido recebido por completo.'}</span>
-      ${res.lib.length ? html`<div class="stack gap6"><span class="small b">Encomendas separadas para retirada (${soma(res.lib,x=>x.ids.length)}):</span>${res.lib.map(({v,ids})=>{ const l=linkWhats(v.aluno?.telefone,msgChegada(v,ids)); return html`<div class="row gap8 wrap small"><span class="grow">${v.aluno?.nome} · ${(v.itens||[]).filter(i=>ids.includes(i.id)).map(i=>i.nome+' '+tamLabel(i.tamanho)).join(', ')}</span>${l?html`<a class="btn sm" href=${l} target="_blank" rel="noopener">${I('whats','ic sm')} Avisar responsável</a>`:html`<span class="muted">sem telefone</span>`}</div>`; })}</div>` : html`<span class="small">Nenhuma encomenda de aluno esperava por essas peças. Tudo entrou como estoque livre.</span>`}
+      ${res.lib.length ? html`<div class="stack gap6"><span class="small b">Encomendas separadas para retirada (${soma(res.lib,x=>x.ids.length)}):</span>${res.lib.map(({v,ids})=>{ const l=linkWhats(v.aluno?.telefone,msgChegada(v,ids)); return html`<div class="row gap8 wrap small"><span class="grow">${v.aluno?.nome} · ${(v.itens||[]).filter(i=>ids.includes(i.id)).map(i=>i.nome+' '+tamLabel(i.tamanho)).join(', ')}</span><${BotaoMensagem} v=${v} ids=${ids} label="Mensagem ao responsável"/></div>`; })}</div>` : html`<span class="small">Nenhuma encomenda de aluno esperava por essas peças. Tudo entrou como estoque livre.</span>`}
     </div>` : null}
     ${!abertos.length && !po ? html`<${Empty} t="Nenhum pedido aguardando entrega">Pedidos ao fornecedor marcados como enviados aparecem aqui. Monte um em Compras.<//>` : html`<div class="mdsplit">
       <div class="stack gap8">
