@@ -266,8 +266,31 @@ function Pergunta({p, v, set}){
     <div class="tb-ops">${p.opcoes.map(o=>html`<label class=${'tb-op'+(a.includes(o)?' on':'')}><input type="checkbox" checked=${a.includes(o)} onChange=${()=>set(a.includes(o)?a.filter(x=>x!==o):[...a,o])}/>${o}</label>`)}</div></fieldset>`; }
   if (p.tipo==='sim_nao') return html`<fieldset class="fld tb-perg"><legend>${p.rotulo}${p.obrigatoria?html`<span class="obr"> *</span>`:html`<span class="opc"> (opcional)</span>`}</legend>${aj}
     <div class="tb-ops">${['Sim','Não'].map(o=>html`<label class=${'tb-op'+(v===o?' on':'')}><input type="radio" name=${id} checked=${v===o} onChange=${()=>set(o)}/>${o}</label>`)}</div></fieldset>`;
+  if (p.tipo==='upload') return html`<${Anexo} p=${p} id=${id} rot=${rot} aj=${aj} v=${v} set=${set}/>`;
   if (p.tipo==='paragrafo') return html`<div class="fld tb-perg">${rot}${aj}<textarea id=${id} rows="4" maxlength="3000" value=${v||''} onInput=${e=>set(e.target.value)}></textarea></div>`;
   return html`<div class="fld tb-perg">${rot}${aj}<input id=${id} type=${p.tipo==='numero'?'number':p.tipo==='data'?'date':'text'} maxlength="300" value=${v||''} onInput=${e=>set(e.target.value)}/></div>`;
+}
+
+/** Pergunta com arquivo (ex.: certificado). Vai junto no envio; não fica no rascunho. */
+function Anexo({p, id, rot, aj, v, set}){
+  const [erro,setErro]=useState('');
+  async function pegar(file){
+    setErro(''); if (!file) return;
+    let tipo=file.type; const nome=file.name||'anexo';
+    if (!TIPOS_OK.includes(tipo) && !/\.(pdf|docx?|jpe?g|png)$/i.test(nome)){ setErro('Envie PDF, Word, JPG ou PNG.'); return; }
+    try{
+      let dados;
+      if (/^image\//.test(tipo) && file.size>1.5e6){ dados=await comprimirFoto(file, 2000, 0.82); tipo='image/jpeg'; }
+      else dados=await lerArquivo(file);
+      const bytes=Math.round((dados.length-dados.indexOf(',')-1)*3/4);
+      if (bytes>5*1024*1024){ setErro('Arquivo grande demais (máximo 5 MB).'); return; }
+      set({nome, dados, bytes});
+    }catch(e){ setErro(e.message); }
+  }
+  return html`<div class="fld tb-perg">${rot}${aj||html`<span class="hint">PDF, Word ou foto · até 5 MB</span>`}
+    ${v&&v.dados?html`<div class="tb-arq">${I('file','ic sm')}<span class="grow">${v.nome} <span class="muted">${fmtBytes(v.bytes||0)}</span></span><button type="button" class="btn sm ghost" onClick=${()=>set('')}>Trocar</button></div>`
+      :html`<input id=${id} type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/*" onChange=${e=>pegar(e.target.files[0])}/>`}
+    ${erro?html`<span class="erro small" role="alert">${erro}</span>`:null}</div>`;
 }
 
 function Formulario({d, area, voltar, pronto}){
@@ -278,7 +301,7 @@ function Formulario({d, area, voltar, pronto}){
   const [arq,setArq]=useState(null); const [aceite,setAceite]=useState(false); const [site,setSite]=useState('');
   const [busy,setBusy]=useState(false); const [erro,setErro]=useState(''); const [arrasta,setArrasta]=useState(false);
   const fileRef=useRef(null);
-  useEffect(()=>{ lsSet(RASC, JSON.stringify({dados:{...f}, area:area.id, resp})); },[f,resp]);
+  useEffect(()=>{ lsSet(RASC, JSON.stringify({dados:{...f}, area:area.id, resp:Object.fromEntries(Object.entries(resp).filter(([,x])=>!(x&&x.dados)))})); },[f,resp]);
   const up=(k,v)=>setF(x=>({...x,[k]:v}));
   const pergs=area.perguntas.filter(p=>!p.cargo_id||p.cargo_id===cargo);
   async function pegar(file){
@@ -303,7 +326,7 @@ function Formulario({d, area, voltar, pronto}){
     if (!aceite){ setErro('Marque a autorização para guardarmos seus dados.'); return; }
     setBusy(true);
     try{
-      await api('curriculos/candidatar',{...f, area_id:area.id, cargo_id:cargo, respostas:resp, arquivo:{nome:arq.nome, dados:arq.dados}, aceite, site});
+      await api('curriculos/candidatar',{...f, area_id:area.id, cargo_id:cargo, respostas:Object.fromEntries(Object.entries(resp).map(([k,x])=>[k, x&&x.dados?{nome:x.nome, dados:x.dados}:x])), arquivo:{nome:arq.nome, dados:arq.dados}, aceite, site});
       lsSet(RASC,null); pronto({nome:f.nome, area:area.nome, cargo:(area.cargos.find(c=>c.id===cargo)||{}).nome});
     }catch(er){ setErro(er.message); }
     setBusy(false);

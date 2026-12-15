@@ -230,16 +230,16 @@ const Logo = ({neg, h=40}) => html`<span class="logo" style=${{height:h+'px',wid
    Seleção: busca e filtros, ficha do candidato (dados, inscrições, respostas, currículo no Drive), estrelas, favoritos, etiquetas, anotações.
    Gestão: editor do formulário (áreas, cargos, perguntas), Google Drive, prazo de guarda (LGPD) e configurações. */
 const PAPEL = {direcao:'Gestão', selecao:'Seleção', consulta:'Consulta'};
-const TIPO_N = {texto:'Resposta curta', paragrafo:'Texto longo', opcoes:'Uma opção', multipla:'Várias opções', sim_nao:'Sim ou não', numero:'Número', data:'Data'};
+const TIPO_N = {texto:'Resposta curta', paragrafo:'Texto longo', opcoes:'Uma opção', multipla:'Várias opções', sim_nao:'Sim ou não', numero:'Número', data:'Data', upload:'Arquivo (anexo)'};
 const C = {d:null, set:null};
 const ehGer = () => C.d.eu.papel==='direcao';
 const edita = () => ['direcao','selecao'].includes(C.d.eu.papel);
 const apiC = (rota, corpo={}) => api('curriculos/'+rota, corpo);
-const iniciais = n => (n||'').trim().split(/\s+/).filter(Boolean).map((p,i,a)=>i===0||i===a.length-1?p[0]:'').join('').toUpperCase().slice(0,2);
+const iniciais = n => (n||'').trim().split(/\s+/).filter(p=>/^\p{L}/u.test(p)).map((p,i,a)=>i===0||i===a.length-1?p[0]:'').join('').toUpperCase().slice(0,2);
 const arqUrl = (id, baixar) => '/api/curriculos/arquivo?id='+encodeURIComponent(id)+(baixar?'&baixar=1':'');
 const whats = t => { const d=(t||'').replace(/\D/g,''); return d ? 'https://wa.me/'+(d.length<=11?'55':'')+d : ''; };
 const fBytes = n => n>=1048576 ? (n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB' : Math.max(1,Math.round(n/1024))+' KB';
-const valorTxt = v => Array.isArray(v) ? v.join(', ') : (/^\d{4}-\d{2}-\d{2}$/.test(v)?fData(v):v);
+const valorTxt = v => v && typeof v==='object' && !Array.isArray(v) ? html`<a href=${'/api/curriculos/arquivo?anexo='+encodeURIComponent(v.arquivo_id)} target="_blank" rel="noopener">${I('file','ic sm')} ${v.nome||'anexo'}</a>` : Array.isArray(v) ? v.join(', ') : (/^\d{4}-\d{2}-\d{2}$/.test(v)?fData(v):v);
 
 function Estrelas({v, set, tam}){
   return html`<span class=${'estrelas'+(tam?' '+tam:'')} role=${set?'radiogroup':null} aria-label=${'Avaliação: '+v+' de 5'}>${[1,2,3,4,5].map(n=>set
@@ -248,7 +248,7 @@ function Estrelas({v, set, tam}){
 }
 
 /* ---------- banco de talentos ---------- */
-const FILTRO0 = {q:'', area_id:'', cargo_id:'', escolaridade:'', cidade:'', situacao:'ativos', ordem:'recentes', avaliacao_min:0};
+const FILTRO0 = {q:'', area_id:'', cargo_id:'', escolaridade:'', cidade:'', situacao:'ativos', ordem:'recentes', avaliacao_min:0, status:'', exp_min:'', bairro:'', tag:''};
 function Banco(){
   const d=C.d;
   const [f,setF]=useState(()=>{ try{ return {...FILTRO0, ...JSON.parse(lsGet('nm-cur-filtro')||'{}')}; }catch{ return FILTRO0; } });
@@ -258,7 +258,7 @@ function Banco(){
   useEffect(()=>{ lsSet('nm-cur-filtro', JSON.stringify(f)); clearTimeout(t.current); t.current=setTimeout(()=>buscar(f), f.q?300:0); },[f]);
   const up=(k,v)=>setF(x=>({...x,[k]:v, ...(k==='area_id'?{cargo_id:''}:{})}));
   const area=d.areas.find(a=>a.id===f.area_id);
-  const filtrosAtivos=['escolaridade','cidade','avaliacao_min'].filter(k=>f[k]).length;
+  const filtrosAtivos=['escolaridade','cidade','avaliacao_min','exp_min','bairro','tag'].filter(k=>f[k]).length;
   const fechar=async(mudou)=>{ setAberto(null); if(mudou){ buscar(); C.recarregar(); } };
   return html`<div>
     <div class="pagehead"><span class="ph-ic">${I('curriculos')}</span><div class="grow"><h1>Banco de talentos</h1><p class="sub">Candidatos que se inscreveram pelo formulário "Trabalhe conosco".</p></div>
@@ -272,6 +272,7 @@ function Banco(){
     <div class="cur-areas">${d.areas.filter(a=>a.ativo||d.por_area[a.id]).map(a=>html`<button class=${'cur-area'+(f.area_id===a.id?' on':'')} onClick=${()=>up('area_id', f.area_id===a.id?'':a.id)}>
       <span class="bola-p">${I(a.icone,'ic sm')}</span>${a.nome}<b>${d.por_area[a.id]||0}</b></button>`)}</div>
     ${area&&area.cargos.length?html`<div class="seg wrap cur-cargos"><button class=${!f.cargo_id?'on':''} onClick=${()=>up('cargo_id','')}>Todos os cargos</button>${area.cargos.map(c=>html`<button class=${f.cargo_id===c.id?'on':''} onClick=${()=>up('cargo_id',c.id)}>${c.nome} <span class="n">${d.por_cargo[c.id]||0}</span></button>`)}</div>`:null}
+    <div class="seg wrap cur-funil" role="group" aria-label="Etapa"><button class=${!f.status?'on':''} onClick=${()=>up('status','')}>Todas as etapas</button>${Object.entries(d.status).map(([k,t])=>html`<button class=${f.status===k?'on':''} onClick=${()=>up('status',f.status===k?'':k)}>${t} <span class="n">${d.por_status[k]||0}</span></button>`)}</div>
     <div class="bar-filtros">
       <${SearchBox} value=${f.q} onInput=${v=>up('q',v)} placeholder="Nome, e-mail, cidade, resposta, etiqueta…"/>
       <select class="inline-input" aria-label="Situação" value=${f.situacao} onChange=${e=>up('situacao',e.target.value)}>
@@ -283,6 +284,9 @@ function Banco(){
       <div class="frow">
         <${Fld} label="Escolaridade"><select value=${f.escolaridade} onChange=${e=>up('escolaridade',e.target.value)}><option value="">Qualquer</option>${d.escolaridade.map(x=>html`<option value=${x}>${x}</option>`)}</select><//>
         <${Fld} label="Cidade"><select value=${f.cidade} onChange=${e=>up('cidade',e.target.value)}><option value="">Qualquer</option>${d.cidades.map(x=>html`<option value=${x}>${x}</option>`)}</select><//>
+        <${Fld} label="Experiência (pela ficha)"><select value=${f.exp_min} onChange=${e=>up('exp_min',e.target.value)}><option value="">Qualquer</option>${[1,2,3,5,10].map(n=>html`<option value=${n}>${n}+ ano${n>1?'s':''}</option>`)}</select><//>
+        <${Fld} label="Bairro"><select value=${f.bairro} onChange=${e=>up('bairro',e.target.value)}><option value="">Qualquer</option>${d.bairros.map(x=>html`<option value=${x}>${x}</option>`)}</select><//>
+        <${Fld} label="Etiqueta"><select value=${f.tag} onChange=${e=>up('tag',e.target.value)}><option value="">Qualquer</option>${d.todas_tags.map(x=>html`<option value=${x}>${x}</option>`)}</select><//>
         <${Fld} label="Avaliação mínima"><div style="padding-top:6px"><${Estrelas} v=${f.avaliacao_min} set=${n=>up('avaliacao_min',n)}/></div><//>
       </div>
       <div class="row"><button class="btn ghost right" onClick=${()=>setF({...FILTRO0, q:f.q})}>Limpar filtros</button></div>
@@ -293,9 +297,9 @@ function Banco(){
         <div class="cands">${l.candidatos.map(c=>html`<button class=${'cand'+(c.novo?' novo':'')+(c.arquivado?' arq':'')} onClick=${()=>setAberto(c.id)}>
           <span class="cand-av">${iniciais(c.nome)}</span>
           <div class="cand-c">
-            <div class="cand-t"><b>${c.nome}</b>${c.favorito?html`<span class="fav" title="Favorito">${I('estrela','ic sm')}</span>`:null}${c.novo?html`<span class="pill info">Novo</span>`:null}</div>
+            <div class="cand-t"><b>${c.nome}</b>${c.favorito?html`<span class="fav" title="Favorito">${I('estrela','ic sm')}</span>`:null}${c.teste?html`<span class="pill plain">Teste</span>`:null}<span class="grow"></span><${StatusPill} s=${c.status}/></div>
             <div class="cand-v">${c.vagas.slice(0,3).join(' · ')}${c.vagas.length>3?' …':''}</div>
-            <div class="cand-m">${[c.cidade, c.idade?c.idade+' anos':null, c.escolaridade].filter(Boolean).join(' · ')}</div>
+            <div class="cand-m">${[c.bairro||c.cidade, c.idade?c.idade+' anos':null, c.escolaridade, c.exp_meses?fMeses(c.exp_meses)+' de experiência':null, c.nota_entrevista!=null?'entrevista '+String(c.nota_entrevista).replace('.',','):null].filter(Boolean).join(' · ')}${c.eliminada?html` <span class="pill bad sem-ponto">Eliminatória</span>`:null}</div>
             <div class="cand-r">${c.avaliacao?html`<${Estrelas} v=${c.avaliacao}/>`:null}${c.tags.map(t=>html`<span class="tagc">${t}</span>`)}<span class="grow"></span><span class="q">${fDataC(c.em)}</span>${c.pendente_drive?html`<span title="Arquivo ainda não foi para o Drive" class="warn-ic">${I('drive','ic sm')}</span>`:null}</div>
           </div></button>`)}</div>`}
     ${aberto?html`<${Ficha} id=${aberto} fechar=${fechar}/>`:null}
@@ -343,6 +347,9 @@ function Ficha({id, fechar}){
       <div class="ficha-tags">${I('tag','ic sm')}${c.tags.map(t=>html`<span class="tagc">${t}${pode?html`<button aria-label=${'Tirar '+t} onClick=${()=>salvar({tags:c.tags.filter(x=>x!==t)})}>${I('x','ic sm')}</button>`:null}</span>`)}
         ${pode?html`<form onSubmit=${addTag} class="tag-add"><input placeholder="+ etiqueta (ex.: entrevistar)" maxlength="30" value=${tag} onInput=${e=>setTag(e.target.value)}/></form>`:(!c.tags.length?html`<span class="muted small">Sem etiquetas</span>`:null)}</div>
 
+      <${Funil} c=${c} id=${id} setR=${x=>{ setR(x); mudou.current=true; }} pode=${pode}/>
+      <${PerfilFicha} c=${c} id=${id} setR=${x=>{ setR(x); mudou.current=true; }} pode=${pode}/>
+
       <h5>Inscrições (${r.inscricoes.length})</h5>
       ${r.inscricoes.map(i=>html`<div class="insc">
         <div class="insc-h"><span class="bola-p">${I((C.d.areas.find(a=>a.id===i.area_id)||{}).icone||'ficha','ic sm')}</span><div class="grow"><b>${i.cargo||i.area}</b><span>${i.cargo?i.area+' · ':''}${fData(i.em)} ${fHora(i.em)}${i.como_soube?' · soube por: '+i.como_soube:''}</span></div></div>
@@ -351,6 +358,7 @@ function Ficha({id, fechar}){
           <a class="btn sm ghost" href=${arqUrl(i.id,1)}>${I('baixar','ic sm')}</a>
           ${i.arquivo.link?html`<a class="btn sm ghost" href=${i.arquivo.link} target="_blank" rel="noopener">${I('drive','ic sm')} Drive</a>`
             :i.arquivo.drive==='PENDENTE'?html`<span class="pill warn" title=${i.arquivo.erro||''}>Indo para o Drive</span>`:null}</div>
+        ${i.eliminada?html`<div class="banner bad">${I('alerta')}<span><b>Eliminado por pergunta eliminatória.</b><br/><span class="small">${i.eliminacao}</span></span></div>`:null}
         ${i.respostas.length?html`<dl class="insc-r">${i.respostas.map(x=>html`<div><dt>${x.pergunta}</dt><dd>${valorTxt(x.valor)}</dd></div>`)}</dl>`:null}
       </div>`)}
 
@@ -394,12 +402,12 @@ function Formulario(){
             <input class="grow" placeholder="Novo cargo (ex.: Professor de Inglês)" maxlength="80" value=${novoCargo} onInput=${e=>setNovoCargo(e.target.value)}/><button class="btn" disabled=${!novoCargo.trim()}>${I('plus')} Incluir</button></form>
         </div>
         <div class="card pad">
-          <div class="row" style="align-items:center"><h3 class="sec-t grow">Perguntas</h3><button class="btn pri" onClick=${()=>setEd({area_id:a.id, cargo_id:'', rotulo:'', ajuda:'', tipo:'texto', opcoes:[], obrigatoria:false, ativo:true})}>${I('plus')} Nova pergunta</button></div>
+          <div class="row" style="align-items:center"><h3 class="sec-t grow">Perguntas</h3><button class="btn pri" onClick=${()=>setEd({area_id:a.id, cargo_id:'', rotulo:'', ajuda:'', tipo:'texto', opcoes:[], obrigatoria:false, eliminatoria:false, elimina_se:'', ativo:true})}>${I('plus')} Nova pergunta</button></div>
           <p class="small muted" style="margin:4px 0 12px">Nome, e-mail, telefone, nascimento, escolaridade, cidade, LinkedIn e o arquivo do currículo já vêm em todas as áreas.</p>
           ${a.perguntas.length?html`<div class="pergs">${a.perguntas.map((p,i)=>html`<div class=${'perg'+(p.ativo?'':' off')}>
             <span class="perg-n">${i+1}</span>
             <div class="grow"><b>${p.rotulo}</b>
-              <div class="perg-m"><span class="pill sem-ponto">${TIPO_N[p.tipo]||p.tipo}</span>${p.obrigatoria?html`<span class="pill warn sem-ponto">Obrigatória</span>`:null}
+              <div class="perg-m"><span class="pill sem-ponto">${TIPO_N[p.tipo]||p.tipo}</span>${p.obrigatoria?html`<span class="pill warn sem-ponto">Obrigatória</span>`:null}${p.eliminatoria?html`<span class="pill bad sem-ponto" title=${'Elimina se: '+p.elimina_se}>Eliminatória: ${p.elimina_se}</span>`:null}
                 ${p.cargo_id?html`<span class="pill info sem-ponto">Só: ${(a.cargos.find(c=>c.id===p.cargo_id)||{nome:'?'}).nome}</span>`:null}${p.ativo?null:html`<span class="pill sem-ponto">Oculta</span>`}</div>
               ${p.opcoes.length?html`<div class="small muted">${p.opcoes.join(' · ')}</div>`:null}</div>
             <span class="perg-a"><button class="icon-btn" aria-label="Subir" disabled=${i===0} onClick=${()=>mover('pergunta',p.id,-1)}>${I('left','ic sm rot90')}</button><button class="icon-btn" aria-label="Descer" disabled=${i===a.perguntas.length-1} onClick=${()=>mover('pergunta',p.id,1)}>${I('right','ic sm rot90')}</button>
@@ -451,6 +459,13 @@ function PerguntaEd({p, area, fechar, chamar}){
       ${comOp?html`<${Fld} label="Opções" hint="Uma por linha."><textarea rows="5" value=${f.opTxt} onInput=${e=>setF({...f,opTxt:e.target.value})}></textarea><//>`:null}
       <${Fld} label="Explicação (opcional)" hint="Texto pequeno embaixo da pergunta."><input maxlength="200" value=${f.ajuda||''} onInput=${e=>setF({...f,ajuda:e.target.value})}/><//>
       ${area.cargos.length?html`<${Fld} label="Vale para"><select value=${f.cargo_id||''} onChange=${e=>setF({...f,cargo_id:e.target.value})}><option value="">Todos os cargos de ${area.nome}</option>${area.cargos.map(c=>html`<option value=${c.id}>Só ${c.nome}</option>`)}</select><//>`:null}
+      ${['opcoes','multipla','sim_nao','numero'].includes(f.tipo)?html`<div class="card pad stack gap8 elim-box">
+        <label class="chk"><input type="checkbox" checked=${!!f.eliminatoria} onChange=${e=>setF({...f,eliminatoria:e.target.checked})}/> <b>Eliminatória</b> <span class="small muted">a resposta abaixo reprova o candidato sozinho (a seleção pode mudar depois)</span></label>
+        ${f.eliminatoria?(f.tipo==='numero'
+          ?html`<${Fld} label="Elimina quando o número for" hint='Ex.: "<2" elimina abaixo de 2; ">=60" elimina a partir de 60.'><input required maxlength="20" value=${f.elimina_se||''} onInput=${e=>setF({...f,elimina_se:e.target.value})} placeholder="<2"/><//>`
+          :html`<${Fld} label="Elimina quando responder"><div class="seg wrap">${(f.tipo==='sim_nao'?['Sim','Não']:f.opTxt.split('\n').map(x=>x.trim()).filter(Boolean)).map(o=>{ const at=(f.elimina_se||'').split('|').filter(Boolean); const on=at.includes(o);
+              return html`<button type="button" class=${on?'on':''} aria-pressed=${on} onClick=${()=>setF({...f,elimina_se:(on?at.filter(x=>x!==o):[...at,o]).join('|')})}>${o}</button>`; })}</div><//>`):null}
+      </div>`:null}
       <div class="row gap16 wrap"><label class="chk"><input type="checkbox" checked=${f.obrigatoria} onChange=${e=>setF({...f,obrigatoria:e.target.checked})}/> Obrigatória</label>
         ${f.id?html`<label class="chk"><input type="checkbox" checked=${f.ativo} onChange=${e=>setF({...f,ativo:e.target.checked})}/> Aparece no formulário</label>`:null}</div>
       <div class="row gap8 wrap">${f.id?(del?html`<span class="small">Excluir esta pergunta? As respostas já enviadas ficam guardadas.</span><button type="button" class="btn ghost" onClick=${()=>setDel(false)}>Não</button><button type="button" class="btn danger" disabled=${busy} onClick=${excluir}>Excluir</button>`
@@ -475,18 +490,22 @@ function Config(){
   async function salvar(e){ e.preventDefault(); setBusy('cfg'); try{ C.set(await apiC('config_salvar',{config:f})); toast('Configurações salvas.'); }catch(er){ toast(er.message,'erro'); } setBusy(''); }
   async function conectar(){ setBusy('drive'); try{ location.href=(await apiC('drive_conectar')).url; }catch(e){ toast(e.message,'erro'); setBusy(''); } }
   async function desconectar(){ setBusy('drive'); try{ C.set(await apiC('drive_desconectar')); toast('Drive desconectado.'); setDesc(false); }catch(e){ toast(e.message,'erro'); } setBusy(''); }
+  async function testar(){ setBusy('testar'); try{ const r=await apiC('drive_testar'); C.set(r); toast(r.drive.status==='conectado'?'Drive respondendo normalmente.':'O Drive deu erro: '+r.drive.mensagem, r.drive.status==='conectado'?'ok':'erro'); }catch(e){ toast(e.message,'erro'); } setBusy(''); }
   async function sinc(){ setBusy('sinc'); try{ const r=await apiC('drive_sincronizar'); toast(r.falhas?`Enviados ${r.enviados}; ${r.falhas} falharam: ${r.erro||''}`:`Enviados ${r.enviados} para o Drive.`, r.falhas?'erro':'ok'); await C.recarregar(); }catch(e){ toast(e.message,'erro'); } setBusy(''); }
   async function excluirVenc(){ setBusy('venc'); try{ const r=await apiC('excluir_vencidos'); toast(r.excluidos+' ficha(s) excluída(s).'); setVenc(false); await C.recarregar(); }catch(e){ toast(e.message,'erro'); } setBusy(''); }
   return html`<div>
     <div class="pagehead"><span class="ph-ic">${I('config')}</span><div><h1>Configurações</h1><p class="sub">Google Drive, link do formulário e proteção de dados.</p></div></div>
     <div class="cfg-grid">
       <section class="card pad stack gap12">
-        <div class="row gap12" style="align-items:center"><span class=${'bola'+(dr.conectado?' ok':'')}>${I('drive')}</span><div class="grow"><h3 class="sec-t" style="margin:0">Google Drive</h3>
-          <p class="small muted" style="margin:2px 0 0">${dr.conectado?html`Conectado${dr.conta?html` como <b>${dr.conta}</b>`:''}. Os currículos vão para <b>${d.config.pasta_raiz_nome}</b> › Área › Cargo.`:'Não conectado: os currículos ficam guardados aqui até conectar.'}</p></div></div>
+        <div class="row gap12" style="align-items:center"><span class=${'bola'+(dr.status==='conectado'?' ok':'')}>${I('drive')}</span><div class="grow"><h3 class="sec-t" style="margin:0">Google Drive <span class=${'pill sem-ponto '+({conectado:'ok',erro:'bad',desconectado:'warn',nao_configurado:'warn'}[dr.status]||'')}>${{conectado:'Conectado',erro:'Com erro',desconectado:'Desconectado',nao_configurado:'Sem configuração'}[dr.status]||dr.status}</span></h3>
+          <p class="small muted" style="margin:2px 0 0">${dr.status==='conectado'?html`Conectado${dr.conta?html` como <b>${dr.conta}</b>`:''}. Os currículos vão para <b>${d.config.pasta_raiz_nome}</b> › Área › Cargo.`:dr.mensagem}</p></div></div>
+        ${dr.status==='erro'?html`<div class="banner bad">${I('alerta')}<span><b>O Drive respondeu com erro.</b> Clique em Reconectar e entre de novo com a conta do Google. Os currículos continuam guardados aqui até dar certo.<br/><span class="small">${dr.mensagem}</span></span></div>`:null}
         ${dr.pendentes?html`<div class="banner warn">${I('alerta')}<span><b>${dr.pendentes}</b> currículo(s) esperando ir para o Drive.${dr.erro?html`<br/><span class="small">Último erro: ${dr.erro}</span>`:null}</span></div>`:null}
         <div class="row gap8 wrap">
           ${dr.conectado?html`${dr.pasta?html`<a class="btn" href=${dr.pasta} target="_blank" rel="noopener">${I('externo')} Abrir pasta</a>`:null}
             ${dr.pendentes?html`<button class="btn pri" disabled=${!!busy} onClick=${sinc}>${busy==='sinc'?html`<span class="spin"></span> Enviando…`:html`${I('upload')} Enviar pendentes`}</button>`:null}
+            <button class="btn" disabled=${!!busy} onClick=${testar}>${busy==='testar'?html`<span class="spin"></span> Testando…`:html`${I('check')} Testar conexão`}</button>
+            ${dr.status==='erro'?html`<button class="btn pri" disabled=${!!busy} onClick=${conectar}>${I('drive')} Reconectar</button>`:null}
             ${desc?html`<span class="small">Desconectar? Novos currículos ficam aqui até conectar de novo.</span><button class="btn ghost" onClick=${()=>setDesc(false)}>Não</button><button class="btn danger" disabled=${!!busy} onClick=${desconectar}>Desconectar</button>`
               :html`<button class="btn ghost" onClick=${()=>setDesc(true)}>Desconectar</button>`}`
           :html`<button class="btn pri" disabled=${!!busy||!dr.configurado} onClick=${conectar}>${I('drive')} Conectar Google Drive</button>
@@ -509,6 +528,8 @@ function Config(){
         <${Fld} label="Texto da autorização (LGPD)" hint="O candidato marca esta caixa antes de enviar."><textarea rows="4" maxlength="1000" value=${f.aviso_lgpd} onInput=${e=>setF({...f,aviso_lgpd:e.target.value})}></textarea><//>
         <div class="row"><button class="btn pri right" disabled=${!!busy}>${busy==='cfg'?'Salvando…':'Salvar'}</button></div>
       </form>
+
+      <${CfgTestes}/>
 
       <section class="card pad stack gap12">
         <h3 class="sec-t" style="margin:0">Prazo de guarda (LGPD)</h3>
@@ -543,5 +564,130 @@ function App(){
   return html`<${Shell} sistema="Currículos" nav=${nav} atual=${view} ir=${ir} quem=${d.eu.nome} papel=${PAPEL[d.eu.papel]}><${V} key=${view}/><//>`;
 }
 render(html`<${App}/>`, document.getElementById('app'));
+
+/* ---------- funil, ficha estruturada (extraída do currículo) e candidatos de teste ----------
+   Só declarações de função: este arquivo entra depois do app.js no index.html. */
+function fMeses(m){
+  if (!m) return '0 mês';
+  const a=Math.floor(m/12), r=m%12;
+  return [a?a+(a>1?' anos':' ano'):'', r?r+(r>1?' meses':' mês'):''].filter(Boolean).join(' e ');
+}
+function fMes(s){ if(!s) return 'atual'; const [a,m]=s.split('-'); return m+'/'+a; }
+
+function StatusPill({s}){
+  const k={novo:'info', triado:'plain', entrevista:'warn', aprovado:'ok', reprovado:'bad', banco:'plain'}[s]||'plain';
+  return html`<span class=${'pill sem-ponto st-'+s+' '+k}>${(C.d.status||{})[s]||s}</span>`;
+}
+
+function Funil({c, id, setR, pode}){
+  const [nota,setNota]=useState(c.nota_entrevista==null?'':String(c.nota_entrevista).replace('.',','));
+  const [busy,setBusy]=useState(false);
+  async function salvar(dados, msg){ setBusy(true); try{ setR(await apiC('status_salvar',{id, ...dados})); if(msg) toast(msg); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  const etapas=Object.entries(C.d.status);
+  return html`<div class="funil card pad">
+    <div class="row gap8 wrap" style="align-items:center"><b class="grow">Etapa da seleção</b>${c.teste?html`<span class="pill plain sem-ponto">Candidato de teste</span>`:null}</div>
+    ${pode?html`<div class="seg wrap funil-seg" role="group" aria-label="Etapa da seleção">${etapas.map(([k,t])=>html`<button type="button" class=${c.status===k?'on st-'+k:''} aria-pressed=${c.status===k} disabled=${busy} onClick=${()=>c.status!==k&&salvar({status:k},'Etapa: '+t+'.')}>${t}</button>`)}</div>`
+      :html`<div><${StatusPill} s=${c.status}/></div>`}
+    <div class="row gap8 wrap" style="align-items:center">
+      <label class="small" for="nota-ent">Nota da entrevista (0 a 10)</label>
+      ${pode?html`<input id="nota-ent" class="inline-input" style="width:80px" inputmode="decimal" value=${nota} onInput=${e=>setNota(e.target.value)}/>
+        <button class="btn sm" disabled=${busy||nota===(c.nota_entrevista==null?'':String(c.nota_entrevista).replace('.',','))} onClick=${()=>salvar({nota_entrevista:nota.trim()},'Nota salva.')}>Salvar nota</button>`
+        :html`<b>${c.nota_entrevista==null?'—':String(c.nota_entrevista).replace('.',',')}</b>`}
+    </div>
+  </div>`;
+}
+
+function perfilVazio(){ return {experiencias:[], formacao:[], cursos:[], idiomas:[], habilidades:[], disponibilidade:'', pretensao:'', referencias:[], resumo:''}; }
+function PerfilFicha({c, id, setR, pode}){
+  const [ed,setEd]=useState(false); const [busy,setBusy]=useState(false);
+  const p=c.perfil; const auto=new Set(c.perfil_auto||[]);
+  const A=k=>auto.has(k)?html`<span class="pill info sem-ponto auto" title="Preenchido automaticamente a partir do currículo. Confira.">automático</span>`:null;
+  async function extrair(){ setBusy(true); try{ setR(await apiC('extrair',{id})); toast('Ficha preenchida a partir do currículo. Confira os campos.'); }catch(e){ toast(e.message,'erro'); } setBusy(false); }
+  const lista=v=>v&&v.length?v.join(' · '):'—';
+  return html`<div class="perfil">
+    <div class="row gap8 wrap" style="align-items:center;margin-top:16px"><h5 class="grow" style="margin:0">Ficha do candidato</h5>
+      ${pode&&C.d.ia?html`<button class="btn sm" disabled=${busy} onClick=${extrair}>${busy?html`<span class="spin"></span> Lendo o currículo…`:html`${I('brilho','ic sm')} ${p?'Ler de novo do currículo':'Extrair do currículo'}`}</button>`:null}
+      ${pode?html`<button class="btn sm" onClick=${()=>setEd(true)}>${I('edit','ic sm')} ${p?'Editar':'Preencher'}</button>`:null}</div>
+    ${c.perfil_erro?html`<div class="banner warn">${I('alerta')}<span class="small">Leitura automática: ${c.perfil_erro}</span></div>`:null}
+    ${!p?html`<p class="small muted">${C.d.ia?'Ainda não preenchida. Use "Extrair do currículo" ou preencha à mão.':'Ainda não preenchida. A leitura automática do currículo está desligada (falta a chave da IA no servidor); preencha à mão.'}</p>`
+    :html`
+      ${p.resumo?html`<div class="perfil-res">${A('resumo')}<p>${p.resumo}</p></div>`:null}
+      <div class="kpis perfil-k">
+        <${Kpi} l="Experiência total" v=${fMeses(c.exp_meses||0)}/>
+        <${Kpi} l="Na área pretendida" v=${fMeses(c.exp_area_meses||0)}/>
+      </div>
+      <div class="perfil-sec"><b>Experiências</b> ${A('experiencias')}
+        ${p.experiencias.length?html`<div class="tl">${p.experiencias.map(e=>html`<div class="tl-it"><span>${I('pasta','ic sm')}</span><div>
+          <div><b>${e.cargo||'—'}</b>${e.empresa?' · '+e.empresa:''} ${e.na_area?html`<span class="pill ok sem-ponto">na área</span>`:null}</div>
+          <div class="q">${e.inicio?fMes(e.inicio)+' – '+fMes(e.fim):'período não informado'}</div>
+          ${e.atividades?html`<div class="small">${e.atividades}</div>`:null}</div></div>`)}</div>`:html`<span class="muted small"> nenhuma</span>`}</div>
+      <dl class="ficha-dl perfil-dl">
+        <div><dt>Formação ${A('formacao')}</dt><dd>${p.formacao.length?p.formacao.map(f=>html`<div>${f.curso}${f.instituicao?' · '+f.instituicao:''}${f.conclusao?' ('+f.conclusao+')':''}</div>`):'—'}</dd></div>
+        <div><dt>Cursos e certificações ${A('cursos')}</dt><dd>${lista(p.cursos)}</dd></div>
+        <div><dt>Idiomas ${A('idiomas')}</dt><dd>${lista(p.idiomas)}</dd></div>
+        <div><dt>Habilidades ${A('habilidades')}</dt><dd>${lista(p.habilidades)}</dd></div>
+        <div><dt>Disponibilidade ${A('disponibilidade')}</dt><dd>${p.disponibilidade||'—'}</dd></div>
+        <div><dt>Pretensão salarial ${A('pretensao')}</dt><dd>${p.pretensao||'—'}</dd></div>
+        <div><dt>Referências ${A('referencias')}</dt><dd>${p.referencias.length?p.referencias.map(x=>html`<div>${x}</div>`):'—'}</dd></div>
+      </dl>
+      ${c.perfil_em?html`<p class="q small">Atualizada em ${fData(c.perfil_em)} ${fHora(c.perfil_em)}.</p>`:null}`}
+    ${ed?html`<${PerfilEd} p=${{...perfilVazio(), ...(p||{})}} id=${id} fechar=${()=>setEd(false)} setR=${setR}/>`:null}
+  </div>`;
+}
+
+function PerfilEd({p, id, fechar, setR}){
+  const lin=v=>(v||[]).join('\n');
+  const [f,setF]=useState({...p, experiencias:p.experiencias.map(e=>({...e})), formacao:p.formacao.map(x=>({...x})), cursosT:lin(p.cursos), idiomasT:lin(p.idiomas), habilidadesT:lin(p.habilidades), referenciasT:lin(p.referencias)});
+  const [busy,setBusy]=useState(false);
+  const sp=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
+  const upE=(i,k,v)=>setF(x=>({...x, experiencias:x.experiencias.map((e,j)=>j===i?{...e,[k]:v}:e)}));
+  const upF=(i,k,v)=>setF(x=>({...x, formacao:x.formacao.map((e,j)=>j===i?{...e,[k]:v}:e)}));
+  async function ok(e){ e.preventDefault(); setBusy(true);
+    const perfil={experiencias:f.experiencias.filter(x=>x.empresa||x.cargo), formacao:f.formacao.filter(x=>x.curso), cursos:sp(f.cursosT), idiomas:sp(f.idiomasT), habilidades:sp(f.habilidadesT),
+      referencias:sp(f.referenciasT), disponibilidade:f.disponibilidade, pretensao:f.pretensao, resumo:f.resumo};
+    try{ setR(await apiC('perfil_salvar',{id, perfil})); toast('Ficha salva.'); fechar(); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  return html`<${Modal} wide title="Ficha do candidato" onClose=${fechar}>
+    <form class="stack gap12" onSubmit=${ok}>
+      <${Fld} label="Resumo (até 3 linhas)"><textarea rows="3" maxlength="600" value=${f.resumo} onInput=${e=>setF({...f,resumo:e.target.value})}></textarea><//>
+      <div><div class="row" style="align-items:center"><b class="grow">Experiências</b><button type="button" class="btn sm" onClick=${()=>setF({...f, experiencias:[...f.experiencias,{empresa:'',cargo:'',inicio:'',fim:'',atividades:'',na_area:false}]})}>${I('plus','ic sm')} Incluir</button></div>
+        ${f.experiencias.map((e,i)=>html`<div class="card pad stack gap8 exp-ed">
+          <div class="frow"><${Fld} label="Empresa"><input maxlength="120" value=${e.empresa} onInput=${x=>upE(i,'empresa',x.target.value)}/><//><${Fld} label="Cargo"><input maxlength="120" value=${e.cargo} onInput=${x=>upE(i,'cargo',x.target.value)}/><//></div>
+          <div class="frow"><${Fld} label="Início"><input type="month" value=${e.inicio||''} onInput=${x=>upE(i,'inicio',x.target.value)}/><//><${Fld} label="Fim" hint="Vazio = emprego atual."><input type="month" value=${e.fim||''} onInput=${x=>upE(i,'fim',x.target.value)}/><//></div>
+          <${Fld} label="Atividades"><textarea rows="2" maxlength="600" value=${e.atividades} onInput=${x=>upE(i,'atividades',x.target.value)}></textarea><//>
+          <div class="row gap8"><label class="chk grow"><input type="checkbox" checked=${e.na_area} onChange=${x=>upE(i,'na_area',x.target.checked)}/> Experiência na área pretendida</label>
+            <button type="button" class="btn sm ghost danger-t" onClick=${()=>setF(x=>({...x, experiencias:x.experiencias.filter((_,j)=>j!==i)}))}>${I('trash','ic sm')} Tirar</button></div>
+        </div>`)}</div>
+      <div><div class="row" style="align-items:center"><b class="grow">Formação</b><button type="button" class="btn sm" onClick=${()=>setF({...f, formacao:[...f.formacao,{curso:'',instituicao:'',conclusao:''}]})}>${I('plus','ic sm')} Incluir</button></div>
+        ${f.formacao.map((x,i)=>html`<div class="frow form-ed-l"><${Fld} label="Curso"><input maxlength="120" value=${x.curso} onInput=${e=>upF(i,'curso',e.target.value)}/><//><${Fld} label="Instituição"><input maxlength="120" value=${x.instituicao} onInput=${e=>upF(i,'instituicao',e.target.value)}/><//>
+          <${Fld} label="Conclusão"><input maxlength="20" value=${x.conclusao} onInput=${e=>upF(i,'conclusao',e.target.value)} placeholder="2020 ou cursando"/><//></div>`)}</div>
+      <div class="frow"><${Fld} label="Cursos e certificações" hint="Um por linha."><textarea rows="3" value=${f.cursosT} onInput=${e=>setF({...f,cursosT:e.target.value})}></textarea><//>
+        <${Fld} label="Idiomas" hint="Um por linha, com o nível."><textarea rows="3" value=${f.idiomasT} onInput=${e=>setF({...f,idiomasT:e.target.value})}></textarea><//></div>
+      <div class="frow"><${Fld} label="Habilidades" hint="Uma por linha."><textarea rows="3" value=${f.habilidadesT} onInput=${e=>setF({...f,habilidadesT:e.target.value})}></textarea><//>
+        <${Fld} label="Referências" hint="Nome - contato - relação, uma por linha."><textarea rows="3" value=${f.referenciasT} onInput=${e=>setF({...f,referenciasT:e.target.value})}></textarea><//></div>
+      <div class="frow"><${Fld} label="Disponibilidade"><input maxlength="200" value=${f.disponibilidade} onInput=${e=>setF({...f,disponibilidade:e.target.value})}/><//>
+        <${Fld} label="Pretensão salarial"><input maxlength="80" value=${f.pretensao} onInput=${e=>setF({...f,pretensao:e.target.value})}/><//></div>
+      <p class="small muted">O campo que você mudar perde a marca "automático".</p>
+      <div class="row gap8"><button type="button" class="btn ghost right" onClick=${fechar}>Cancelar</button><button class="btn pri" disabled=${busy}>${busy?'Salvando…':'Salvar ficha'}</button></div>
+    </form>
+  <//>`;
+}
+
+function CfgTestes(){
+  const d=C.d; const [busy,setBusy]=useState(''); const [conf,setConf]=useState(false);
+  async function criar(){ setBusy('c'); try{ const r=await apiC('teste_criar'); C.set(r); toast(r.criados?r.criados+' candidato(s) de teste criados. Veja no Banco de talentos (etiqueta "teste").':'Os candidatos de teste já existem.'); }catch(e){ toast(e.message,'erro'); } setBusy(''); }
+  async function excluir(){ setBusy('e'); try{ const r=await apiC('teste_excluir'); C.set(r); setConf(false); toast(r.excluidos+' candidato(s) de teste excluídos.'); }catch(e){ toast(e.message,'erro'); } setBusy(''); }
+  return html`<section class="card pad stack gap12">
+    <h3 class="sec-t" style="margin:0">Candidatos de teste</h3>
+    <p class="small">Cria um candidato fictício por área (currículo de exemplo, respostas e ficha preenchida) para treinar a equipe. Ficam marcados como <b>teste</b> e saem todos de uma vez.</p>
+    <div class="row gap8 wrap">
+      <button class="btn" disabled=${!!busy} onClick=${criar}>${busy==='c'?html`<span class="spin"></span> Criando…`:html`${I('plus')} Criar candidatos de teste`}</button>
+      ${d.testes?(conf?html`<span class="small">Excluir ${d.testes} de teste?</span><button class="btn ghost" onClick=${()=>setConf(false)}>Não</button><button class="btn danger" disabled=${!!busy} onClick=${excluir}>${I('trash')} Excluir</button>`
+        :html`<button class="btn ghost danger-t" onClick=${()=>setConf(true)}>${I('trash')} Excluir os ${d.testes} de teste</button>`):null}
+    </div>
+    <h3 class="sec-t" style="margin:8px 0 0">Leitura automática do currículo</h3>
+    <p class="small">${d.ia?html`<span class="pill ok sem-ponto">Ligada</span> Na ficha do candidato, o botão "Extrair do currículo" preenche experiências, formação, cursos e resumo. Sempre confira: os campos ficam marcados como "automático".`
+      :html`<span class="pill warn sem-ponto">Desligada</span> Para ligar, o técnico coloca a chave da IA (anthropic_chave) no arquivo de configuração do servidor, fora do repositório. Sem ela, a ficha é preenchida à mão.`}</p>
+  </section>`;
+}
 
 }

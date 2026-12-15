@@ -5,8 +5,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/drive.php';
+require_once __DIR__ . '/perfil.php';
 
-const CUR_TIPOS = ['texto', 'paragrafo', 'opcoes', 'multipla', 'sim_nao', 'numero', 'data'];
+const CUR_TIPOS = ['texto', 'paragrafo', 'opcoes', 'multipla', 'sim_nao', 'numero', 'data', 'upload'];
 const CUR_ESCOLARIDADE = ['Fundamental incompleto', 'Fundamental completo', 'Médio incompleto', 'Médio completo', 'Técnico',
     'Superior incompleto', 'Superior completo', 'Pós-graduação', 'Mestrado', 'Doutorado'];
 const CUR_COMO_SOUBE = ['Site do colégio', 'Instagram', 'Indicação', 'Faixa ou placa', 'Já trabalhei aqui', 'Outro'];
@@ -33,12 +34,13 @@ function rotas_curriculos(string $acao, string $metodo): never
     CtxCur::$u = $u;
     CtxCur::$papel = in_array('direcao', $p, true) ? 'direcao' : (in_array('selecao', $p, true) ? 'selecao' : (in_array('consulta', $p, true) ? 'consulta' : ''));
     if (!CtxCur::$papel) throw new ErroApi('Você não tem acesso aos Currículos. Peça ao administrador do Portal.', 403);
+    if ($acao === 'arquivo' && isset($_GET['anexo'])) cur_anexo((string) $_GET['anexo']);
     if ($acao === 'arquivo') cur_arquivo((string) ($_GET['id'] ?? ''));
     if ($metodo !== 'POST') throw new ErroApi('Use POST.', 405);
     $d = entrada();
-    $edita = ['candidato_salvar', 'nota'];
+    $edita = ['candidato_salvar', 'nota', 'status_salvar', 'perfil_salvar', 'extrair'];
     $ger = ['candidato_excluir', 'area_salvar', 'cargo_salvar', 'pergunta_salvar', 'pergunta_excluir', 'mover', 'config_salvar',
-        'drive_conectar', 'drive_desconectar', 'drive_sincronizar', 'excluir_vencidos'];
+        'drive_conectar', 'drive_desconectar', 'drive_sincronizar', 'excluir_vencidos', 'drive_testar', 'teste_criar', 'teste_excluir'];
     if (in_array($acao, $edita, true) && !CtxCur::edita()) throw new ErroApi('Seu acesso é só de consulta.', 403);
     if (in_array($acao, $ger, true) && !CtxCur::ger()) throw new ErroApi('Só a gestão faz isso.', 403);
     responder(match ($acao) {
@@ -58,6 +60,12 @@ function rotas_curriculos(string $acao, string $metodo): never
         'drive_desconectar' => (function () { drive_desconectar(); return cur_carregar(); })(),
         'drive_sincronizar' => cur_sincronizar(50),
         'excluir_vencidos' => cur_excluir_vencidos(),
+        'drive_testar' => cur_drive_testar(),
+        'status_salvar' => cur_status_salvar((string) ($d['id'] ?? ''), $d),
+        'perfil_salvar' => cur_perfil_salvar((string) ($d['id'] ?? ''), (array) ($d['perfil'] ?? [])),
+        'extrair' => cur_extrair((string) ($d['id'] ?? '')),
+        'teste_criar' => cur_teste_criar(),
+        'teste_excluir' => cur_teste_excluir(),
         default => throw new ErroApi('Rota não encontrada.', 404),
     });
 }
@@ -129,10 +137,11 @@ function cur_semear(): void
 function cur_estrutura(bool $todas): array
 {
     cur_semear();
+    cur_semear_cantina();
     $w = $todas ? '' : ' WHERE ativo = 1';
     $areas = q('SELECT id, nome, descricao, icone, ordem, ativo FROM cur_areas' . $w . ' ORDER BY ordem, nome')->fetchAll();
     $cargos = q('SELECT id, area_id, nome, ordem, ativo FROM cur_cargos' . $w . ' ORDER BY ordem, nome')->fetchAll();
-    $pergs = q('SELECT id, area_id, cargo_id, rotulo, ajuda, tipo, opcoes, obrigatoria, ordem, ativo FROM cur_perguntas' . $w . ' ORDER BY ordem')->fetchAll();
+    $pergs = q('SELECT id, area_id, cargo_id, rotulo, ajuda, tipo, opcoes, obrigatoria, eliminatoria, elimina_se, ordem, ativo FROM cur_perguntas' . $w . ' ORDER BY ordem')->fetchAll();
     $porArea = [];
     foreach ($cargos as $c) $porArea[$c['area_id']]['cargos'][] = ['id' => $c['id'], 'nome' => $c['nome'], 'ativo' => (bool) $c['ativo']];
     foreach ($pergs as $p) $porArea[$p['area_id']]['perguntas'][] = cur_perg_json($p);
@@ -142,12 +151,13 @@ function cur_estrutura(bool $todas): array
 function cur_perg_json(array $p): array
 {
     return ['id' => $p['id'], 'cargo_id' => $p['cargo_id'], 'rotulo' => $p['rotulo'], 'ajuda' => $p['ajuda'], 'tipo' => $p['tipo'],
-        'opcoes' => $p['opcoes'] ? json_decode($p['opcoes'], true) : [], 'obrigatoria' => (bool) $p['obrigatoria'], 'ativo' => (bool) $p['ativo']];
+        'opcoes' => $p['opcoes'] ? json_decode($p['opcoes'], true) : [], 'obrigatoria' => (bool) $p['obrigatoria'], 'eliminatoria' => (bool) $p['eliminatoria'], 'elimina_se' => $p['elimina_se'], 'ativo' => (bool) $p['ativo']];
 }
 
 function cur_publico(): array
 {
-    return ['areas' => array_values(array_filter(cur_estrutura(false), fn ($a) => $a['cargos'] || $a['perguntas'])),
+    $areas = array_map(function ($a) { $a['perguntas'] = array_map(fn ($p) => array_diff_key($p, ['eliminatoria' => 1, 'elimina_se' => 1]), $a['perguntas']); return $a; }, cur_estrutura(false));
+    return ['areas' => array_values(array_filter($areas, fn ($a) => $a['cargos'] || $a['perguntas'])),
         'escolaridade' => CUR_ESCOLARIDADE, 'como_soube' => CUR_COMO_SOUBE, 'aviso_lgpd' => cur_cfg('aviso_lgpd'), 'arquivo_max' => CUR_ARQ_MAX];
 }
 
@@ -190,9 +200,17 @@ function cur_candidatar(array $d): array
     // Respostas: guarda a pergunta junto (se a gestão mudar o texto depois, a ficha continua legível).
     $pergs = q('SELECT * FROM cur_perguntas WHERE area_id = ? AND ativo = 1 AND (cargo_id IS NULL OR cargo_id = ?) ORDER BY ordem', [$area['id'], $cargo['id'] ?? ''])->fetchAll();
     $resp = (array) ($d['respostas'] ?? []);
-    $out = [];
+    $out = []; $anexos = []; $elim = [];
     foreach ($pergs as $p) {
         $v = $resp[$p['id']] ?? null;
+        if ($p['tipo'] === 'upload') {
+            $ab = is_array($v) ? base64_decode((string) preg_replace('#^data:[^,]*,#', '', (string) ($v['dados'] ?? '')), true) : false;
+            if (!$ab) { if ($p['obrigatoria']) throw new ErroApi('Anexe: ' . $p['rotulo']); continue; }
+            if (strlen($ab) > CUR_ARQ_MAX) throw new ErroApi('Arquivo grande demais em "' . $p['rotulo'] . '" (máximo 5 MB).');
+            $tp = cur_tipo_arquivo($ab) ?? throw new ErroApi('Em "' . $p['rotulo'] . '", envie PDF, Word, JPG ou PNG.');
+            $anexos[] = [$p, $ab, $tp, cur_txt($v['nome'] ?? '', 120) ?: 'anexo.' . $tp[1]];
+            continue;
+        }
         $op = $p['opcoes'] ? json_decode($p['opcoes'], true) : [];
         $v = match ($p['tipo']) {
             'multipla' => array_values(array_intersect($op, array_map('strval', (array) $v))),
@@ -205,6 +223,7 @@ function cur_candidatar(array $d): array
         };
         if ($p['obrigatoria'] && ($v === '' || $v === [])) throw new ErroApi('Responda: ' . $p['rotulo']);
         if ($v !== '' && $v !== []) $out[] = ['id' => $p['id'], 'pergunta' => $p['rotulo'], 'tipo' => $p['tipo'], 'valor' => $v];
+        if (cur_elimina($p, $v)) $elim[] = $p['rotulo'] . ': ' . (is_array($v) ? implode(', ', $v) : $v);
     }
 
     // Arquivo do currículo (obrigatório): PDF, Word ou foto, até 5 MB.
@@ -227,8 +246,18 @@ function cur_candidatar(array $d): array
         $iid = uuid();
         $arqNome = drive_nome_seguro($nome . ' - ' . ($cargo['nome'] ?? $area['nome']) . ' - ' . (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d')) . '.' . $ext;
         $local = cur_guardar_local($bin, $mime, $ext, $iid);
-        q('INSERT INTO cur_inscricoes (id, candidato_id, area_id, cargo_id, area_nome, cargo_nome, respostas, como_soube, arquivo_nome, arquivo_mime, arquivo_bytes, arquivo_local_id, drive_status, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$iid, $cid, $area['id'], $cargo['id'] ?? null, $area['nome'], $cargo['nome'] ?? null, json_encode($out, JSON_UNESCAPED_UNICODE), $como, $arqNome, $mime, strlen($bin), $local, 'PENDENTE', $agora]);
+        foreach ($anexos as [$p, $ab, $tp, $an]) {
+            $aid = cur_guardar_local($ab, $tp[0], $tp[1], $iid);
+            q("UPDATE arquivos SET tipo = 'anexo', nome = ? WHERE id = ?", [$an, $aid]);
+            $out[] = ['id' => $p['id'], 'pergunta' => $p['rotulo'], 'tipo' => 'upload', 'valor' => ['arquivo_id' => $aid, 'nome' => $an]];
+        }
+        q('INSERT INTO cur_inscricoes (id, candidato_id, area_id, cargo_id, area_nome, cargo_nome, respostas, como_soube, arquivo_nome, arquivo_mime, arquivo_bytes, arquivo_local_id, drive_status, eliminada, eliminacao, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$iid, $cid, $area['id'], $cargo['id'] ?? null, $area['nome'], $cargo['nome'] ?? null, json_encode($out, JSON_UNESCAPED_UNICODE), $como, $arqNome, $mime, strlen($bin), $local, 'PENDENTE', $elim ? 1 : 0, $elim ? mb_substr(implode('; ', $elim), 0, 400) : null, $agora]);
+        if ($elim) {
+            // Eliminatória: reprova sozinho (a gestão pode mudar a etapa) e deixa anotado o motivo.
+            q("UPDATE cur_candidatos SET status = 'reprovado' WHERE id = ? AND status IN ('novo', 'reprovado')", [$cid]);
+            q('INSERT INTO cur_notas (id, candidato_id, texto, usuario_id, criado_em) VALUES (?,?,?,?,?)', [uuid(), $cid, 'Reprovado automaticamente (pergunta eliminatória): ' . implode('; ', $elim), null, $agora]);
+        } elseif ($c) q("UPDATE cur_candidatos SET status = 'novo' WHERE id = ? AND status = 'reprovado'", [$cid]);
         q('INSERT INTO cur_envios (ip_hash, em) VALUES (?, ?)', [$ip, $agora]);
         pdo()->commit();
     } catch (Throwable $e) { pdo()->rollBack(); throw $e; }
@@ -281,8 +310,10 @@ function cur_subir(string $iid): bool
     } catch (Throwable $e) {
         error_log('[novameta] curriculos drive: ' . $e->getMessage());
         q('UPDATE cur_inscricoes SET drive_erro = ? WHERE id = ?', [mb_substr($e->getMessage(), 0, 300), $iid]);
+        cur_cfg_set('drive_ultimo_erro', mb_substr($e->getMessage(), 0, 300));
         return false;
     }
+    cur_cfg_set('drive_ultimo_erro', '');
     q("UPDATE cur_inscricoes SET drive_id = ?, drive_link = ?, drive_status = 'OK', drive_erro = NULL, arquivo_local_id = NULL WHERE id = ?", [$id, $link, $iid]);
     apagar_foto($i['arquivo_local_id']); // remove a cópia local: o currículo fica só no Drive
     return true;
@@ -300,6 +331,22 @@ function cur_sincronizar(int $max): array
 }
 
 /** GET /api/curriculos/arquivo?id=<inscrição>: abre o currículo (do Drive, ou daqui se ainda não subiu). */
+/** Anexo de uma pergunta do tipo upload (fica guardado aqui, não vai para o Drive). */
+function cur_anexo(string $id): never
+{
+    $a = e_uuid($id) ? q("SELECT * FROM arquivos WHERE id = ? AND bu = 'curriculos' AND tipo = 'anexo'", [$id])->fetch() : null;
+    $bin = $a ? @file_get_contents(arquivos_dir() . '/' . $a['caminho']) : false;
+    if (!$bin) throw new ErroApi('Anexo não encontrado.', 404);
+    header('Content-Type: ' . $a['mime']);
+    header('Content-Length: ' . strlen($bin));
+    header('Content-Disposition: ' . (empty($_GET['baixar']) ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode((string) ($a['nome'] ?: 'anexo')));
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; plugin-types application/pdf; sandbox");
+    echo $bin;
+    exit;
+}
+
 function cur_arquivo(string $iid): never
 {
     $i = e_uuid($iid) ? q('SELECT * FROM cur_inscricoes WHERE id = ?', [$iid])->fetch() : null;
@@ -335,7 +382,12 @@ function cur_carregar(): array
         'escolaridade' => CUR_ESCOLARIDADE, 'como_soube' => CUR_COMO_SOUBE, 'tipos' => CUR_TIPOS, 'icones' => CUR_ICONES,
         'cidades' => q("SELECT DISTINCT cidade FROM cur_candidatos WHERE cidade IS NOT NULL AND cidade <> '' ORDER BY cidade LIMIT 200")->fetchAll(PDO::FETCH_COLUMN),
         'link_publico' => rtrim((string) cfg('url_base', ''), '/') . '/trabalhe/',
-        'drive' => ['configurado' => drive_configurado(), 'conectado' => drive_conectado(), 'conta' => drive_fake() ? 'teste (pasta local)' : cur_cfg('drive_conta'),
+        'status' => CUR_STATUS, 'ia' => cur_ia_ativa(),
+        'por_status' => q('SELECT status, COUNT(*) FROM cur_candidatos WHERE arquivado = 0 GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR),
+        'testes' => (int) q('SELECT COUNT(*) FROM cur_candidatos WHERE teste = 1')->fetchColumn(),
+        'bairros' => q("SELECT DISTINCT bairro FROM cur_candidatos WHERE bairro IS NOT NULL AND bairro <> '' ORDER BY bairro LIMIT 300")->fetchAll(PDO::FETCH_COLUMN),
+        'todas_tags' => array_values(array_unique(array_filter(explode(',', (string) q("SELECT GROUP_CONCAT(tags) FROM cur_candidatos WHERE tags IS NOT NULL")->fetchColumn())))),
+        'drive' => cur_drive_status() + ['configurado' => drive_configurado(), 'conectado' => drive_conectado(), 'conta' => drive_fake() ? 'teste (pasta local)' : cur_cfg('drive_conta'),
             'pendentes' => (int) q("SELECT COUNT(*) FROM cur_inscricoes WHERE drive_status = 'PENDENTE'")->fetchColumn(),
             'erro' => q("SELECT drive_erro FROM cur_inscricoes WHERE drive_status = 'PENDENTE' AND drive_erro IS NOT NULL ORDER BY criado_em DESC LIMIT 1")->fetchColumn() ?: null,
             'pasta' => ($p = q("SELECT pasta_id FROM cur_drive_pastas WHERE chave = 'raiz'")->fetchColumn()) ? 'https://drive.google.com/drive/folders/' . $p : null],
@@ -365,12 +417,17 @@ function cur_candidatos(array $f): array
     if (e_uuid($f['cargo_id'] ?? null)) { $w[] = 'EXISTS (SELECT 1 FROM cur_inscricoes i4 WHERE i4.candidato_id = c.id AND i4.cargo_id = ?)'; $p[] = $f['cargo_id']; }
     if (in_array($f['escolaridade'] ?? '', CUR_ESCOLARIDADE, true)) { $w[] = 'c.escolaridade = ?'; $p[] = $f['escolaridade']; }
     if ($v = trim((string) ($f['cidade'] ?? ''))) { $w[] = 'c.cidade = ?'; $p[] = $v; }
+    if (isset(CUR_STATUS[$f['status'] ?? ''])) { $w[] = 'c.status = ?'; $p[] = $f['status']; }
+    if ((float) ($f['exp_min'] ?? 0) > 0) { $w[] = 'c.exp_meses >= ?'; $p[] = (int) round((float) $f['exp_min'] * 12); }
+    if ($v = trim((string) ($f['bairro'] ?? ''))) { $w[] = 'c.bairro = ?'; $p[] = $v; }
+    if ($v = trim((string) ($f['tag'] ?? ''))) { $w[] = 'FIND_IN_SET(?, c.tags)'; $p[] = mb_strtolower($v); }
     if ((int) ($f['avaliacao_min'] ?? 0) > 0) { $w[] = 'c.avaliacao >= ?'; $p[] = (int) $f['avaliacao_min']; }
     $ordem = match ($f['ordem'] ?? '') { 'nome' => 'c.nome', 'avaliacao' => 'c.avaliacao DESC, c.atualizado_em DESC', default => 'c.atualizado_em DESC' };
     $rows = q('SELECT c.*, (SELECT COUNT(*) FROM cur_inscricoes i WHERE i.candidato_id = c.id) n_insc,
         (SELECT CONCAT(i.area_nome, IFNULL(CONCAT(" · ", i.cargo_nome), "")) FROM cur_inscricoes i WHERE i.candidato_id = c.id ORDER BY i.criado_em DESC LIMIT 1) ultima,
         (SELECT GROUP_CONCAT(DISTINCT IFNULL(i.cargo_nome, i.area_nome) SEPARATOR "|") FROM cur_inscricoes i WHERE i.candidato_id = c.id) vagas,
-        (SELECT COUNT(*) FROM cur_inscricoes i WHERE i.candidato_id = c.id AND i.drive_status = "PENDENTE") pend
+        (SELECT COUNT(*) FROM cur_inscricoes i WHERE i.candidato_id = c.id AND i.drive_status = "PENDENTE") pend,
+        (SELECT MAX(i.eliminada) FROM cur_inscricoes i WHERE i.candidato_id = c.id) elim
         FROM cur_candidatos c' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY ' . $ordem . ' LIMIT 500', $p)->fetchAll();
     $imin = (int) ($f['idade_min'] ?? 0); $imax = (int) ($f['idade_max'] ?? 0);
     $out = [];
@@ -380,7 +437,9 @@ function cur_candidatos(array $f): array
         $out[] = ['id' => $c['id'], 'nome' => $c['nome'], 'email' => $c['email'], 'telefone' => $c['telefone'], 'cidade' => $c['cidade'], 'bairro' => $c['bairro'],
             'idade' => $id, 'escolaridade' => $c['escolaridade'], 'avaliacao' => (int) $c['avaliacao'], 'favorito' => (bool) $c['favorito'], 'arquivado' => (bool) $c['arquivado'],
             'tags' => $c['tags'] ? explode(',', $c['tags']) : [], 'novo' => $c['lido_em'] === null, 'inscricoes' => (int) $c['n_insc'], 'ultima' => $c['ultima'],
-            'vagas' => $c['vagas'] ? explode('|', $c['vagas']) : [], 'em' => iso_ts($c['atualizado_em']), 'pendente_drive' => (int) $c['pend'] > 0];
+            'vagas' => $c['vagas'] ? explode('|', $c['vagas']) : [], 'em' => iso_ts($c['atualizado_em']), 'pendente_drive' => (int) $c['pend'] > 0,
+            'status' => $c['status'], 'nota_entrevista' => $c['nota_entrevista'] === null ? null : (float) $c['nota_entrevista'], 'exp_meses' => $c['exp_meses'] === null ? null : (int) $c['exp_meses'],
+            'eliminada' => (bool) $c['elim'], 'teste' => (bool) $c['teste']];
     }
     return ['candidatos' => $out, 'limite' => count($rows) >= 500];
 }
@@ -401,9 +460,14 @@ function cur_ficha(string $id): array
     return ['candidato' => ['id' => $c['id'], 'nome' => $c['nome'], 'email' => $c['email'], 'telefone' => $c['telefone'], 'cidade' => $c['cidade'], 'bairro' => $c['bairro'],
         'nascimento' => $c['nascimento'], 'idade' => cur_idade($c['nascimento']), 'escolaridade' => $c['escolaridade'], 'linkedin' => $c['linkedin'],
         'avaliacao' => (int) $c['avaliacao'], 'favorito' => (bool) $c['favorito'], 'arquivado' => (bool) $c['arquivado'], 'tags' => $c['tags'] ? explode(',', $c['tags']) : [],
-        'criado_em' => iso_ts($c['criado_em']), 'atualizado_em' => iso_ts($c['atualizado_em']), 'consentimento_em' => iso_ts($c['consentimento_em'])],
+        'criado_em' => iso_ts($c['criado_em']), 'atualizado_em' => iso_ts($c['atualizado_em']), 'consentimento_em' => iso_ts($c['consentimento_em']),
+        'status' => $c['status'], 'nota_entrevista' => $c['nota_entrevista'] === null ? null : (float) $c['nota_entrevista'], 'teste' => (bool) $c['teste'],
+        'perfil' => $c['perfil'] ? json_decode($c['perfil'], true) : null, 'perfil_auto' => $c['perfil_auto'] ? json_decode($c['perfil_auto'], true) : [],
+        'perfil_em' => $c['perfil_em'] ? iso_ts($c['perfil_em']) : null, 'perfil_erro' => $c['perfil_erro'],
+        'exp_meses' => $c['exp_meses'] === null ? null : (int) $c['exp_meses'], 'exp_area_meses' => $c['exp_area_meses'] === null ? null : (int) $c['exp_area_meses']],
         'inscricoes' => array_map(fn ($i) => ['id' => $i['id'], 'area' => $i['area_nome'], 'cargo' => $i['cargo_nome'], 'area_id' => $i['area_id'], 'cargo_id' => $i['cargo_id'],
             'respostas' => json_decode($i['respostas'], true) ?: [], 'como_soube' => $i['como_soube'], 'em' => iso_ts($i['criado_em']),
+            'eliminada' => (bool) $i['eliminada'], 'eliminacao' => $i['eliminacao'],
             'arquivo' => ['nome' => $i['arquivo_nome'], 'mime' => $i['arquivo_mime'], 'bytes' => (int) $i['arquivo_bytes'], 'drive' => $i['drive_status'], 'link' => $i['drive_link'], 'erro' => $i['drive_erro']]], $ins),
         'notas' => array_map(fn ($n) => ['id' => $n['id'], 'texto' => $n['texto'], 'autor' => $n['autor'], 'em' => iso_ts($n['criado_em'])], $notas)];
 }
@@ -441,6 +505,7 @@ function cur_apagar(string $id, string $motivo): void
     foreach (q('SELECT id, drive_id, arquivo_local_id FROM cur_inscricoes WHERE candidato_id = ?', [$id])->fetchAll() as $i) {
         if ($i['drive_id']) { try { drive_apagar($i['drive_id']); } catch (Throwable $e) { error_log('[novameta] curriculos apagar drive: ' . $e->getMessage()); } }
         if ($i['arquivo_local_id']) apagar_foto($i['arquivo_local_id']);
+        apagar_fotos_de('curriculos', $i['id']); // anexos das perguntas
     }
     q('DELETE FROM cur_inscricoes WHERE candidato_id = ?', [$id]);
     q('DELETE FROM cur_notas WHERE candidato_id = ?', [$id]);
@@ -498,14 +563,18 @@ function cur_pergunta_salvar(array $p): array
     $ajuda = cur_txt($p['ajuda'] ?? '', 200) ?: null;
     $cargo = e_uuid($p['cargo_id'] ?? null) ? $p['cargo_id'] : null;
     $obr = !empty($p['obrigatoria']) ? 1 : 0;
+    $el = !empty($p['eliminatoria']) && in_array($tipo, ['opcoes', 'multipla', 'sim_nao', 'numero'], true) ? 1 : 0;
+    $es = $el ? cur_txt($p['elimina_se'] ?? '', 200) : '';
+    if ($el && $es === '') throw new ErroApi('Diga qual resposta elimina o candidato.');
+    if ($el && $tipo === 'numero' && !preg_match('/^[<>]=?\s*-?\d+([.,]\d+)?$/', $es)) throw new ErroApi('Para número, use por exemplo "<2" (elimina abaixo de 2).');
     if (e_uuid($p['id'] ?? null) && q('SELECT 1 FROM cur_perguntas WHERE id = ?', [$p['id']])->fetchColumn())
-        q('UPDATE cur_perguntas SET rotulo = ?, ajuda = ?, tipo = ?, opcoes = ?, obrigatoria = ?, cargo_id = ?, ativo = ? WHERE id = ?', [$rot, $ajuda, $tipo, $op, $obr, $cargo, !empty($p['ativo']) ? 1 : 0, $p['id']]);
+        q('UPDATE cur_perguntas SET rotulo = ?, ajuda = ?, tipo = ?, opcoes = ?, obrigatoria = ?, eliminatoria = ?, elimina_se = ?, cargo_id = ?, ativo = ? WHERE id = ?', [$rot, $ajuda, $tipo, $op, $obr, $el, $es ?: null, $cargo, !empty($p['ativo']) ? 1 : 0, $p['id']]);
     else {
         $aid = (string) ($p['area_id'] ?? '');
         if (!q('SELECT 1 FROM cur_areas WHERE id = ?', [$aid])->fetchColumn()) throw new ErroApi('Área não encontrada.');
         if ($cargo && !q('SELECT 1 FROM cur_cargos WHERE id = ? AND area_id = ?', [$cargo, $aid])->fetchColumn()) throw new ErroApi('Cargo não é desta área.');
-        q('INSERT INTO cur_perguntas (id, area_id, cargo_id, rotulo, ajuda, tipo, opcoes, obrigatoria, ordem) VALUES (?,?,?,?,?,?,?,?,?)',
-            [uuid(), $aid, $cargo, $rot, $ajuda, $tipo, $op, $obr, 1 + (int) q('SELECT COALESCE(MAX(ordem),0) FROM cur_perguntas WHERE area_id = ?', [$aid])->fetchColumn()]);
+        q('INSERT INTO cur_perguntas (id, area_id, cargo_id, rotulo, ajuda, tipo, opcoes, obrigatoria, eliminatoria, elimina_se, ordem) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+            [uuid(), $aid, $cargo, $rot, $ajuda, $tipo, $op, $obr, $el, $es ?: null, 1 + (int) q('SELECT COALESCE(MAX(ordem),0) FROM cur_perguntas WHERE area_id = ?', [$aid])->fetchColumn()]);
     }
     return ['areas' => cur_estrutura(true)];
 }

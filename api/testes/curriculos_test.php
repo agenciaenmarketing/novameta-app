@@ -46,7 +46,7 @@ ok(req('anon', 'curriculos/carregar', [])[0] === 401, 'painel exige login');
 
 // formulário público (sem login)
 [$s, $pub] = req('anon', 'curriculos/publico', null, 'GET');
-ok($s === 200 && count($pub['areas']) === 4 && count($pub['areas'][0]['cargos']) >= 1 && count($pub['areas'][0]['perguntas']) >= 3, 'formulário público com 4 áreas, cargos e perguntas', $pub);
+ok($s === 200 && count($pub['areas']) === 5 && count($pub['areas'][0]['cargos']) >= 1 && count($pub['areas'][0]['perguntas']) >= 3, 'formulário público com 5 áreas (inclui Cantina), cargos e perguntas', $pub);
 $area = $pub['areas'][0]; $cargo = $area['cargos'][0]['id'];
 $resp = [];
 foreach ($area['perguntas'] as $p) if ($p['obrigatoria']) $resp[$p['id']] = match ($p['tipo']) { 'multipla' => [$p['opcoes'][1]], 'opcoes' => $p['opcoes'][0], 'sim_nao' => 'Sim', default => 'Licenciatura em Letras' };
@@ -109,9 +109,9 @@ $ar = req('ger', 'curriculos/mover', ['tipo' => 'pergunta', 'id' => $esp['pergun
 $esp2 = array_values(array_filter($ar, fn ($a) => $a['nome'] === 'Esportes'))[0];
 ok($esp2['perguntas'][0]['rotulo'] === 'Modalidades', 'muda a ordem das perguntas');
 $pub2 = req('anon', 'curriculos/publico', null, 'GET')[1];
-ok(count($pub2['areas']) === 5, 'área nova aparece no formulário público');
+ok(count($pub2['areas']) === 6, 'área nova aparece no formulário público');
 req('ger', 'curriculos/area_salvar', ['area' => ['ativo' => false] + $esp2]);
-ok(count(req('anon', 'curriculos/publico', null, 'GET')[1]['areas']) === 4, 'área oculta some do formulário');
+ok(count(req('anon', 'curriculos/publico', null, 'GET')[1]['areas']) === 5, 'área oculta some do formulário');
 
 // Drive desconectado no meio: fica PENDENTE (não perde o currículo) - simulado pelo envio sem drive no config? (pasta falsa sempre conectada)
 // LGPD: exclusão apaga a ficha e os arquivos do Drive
@@ -123,6 +123,82 @@ ok(count(glob(getenv('NM_DRIVE') . '/P*/F' . str_repeat('?', 16), GLOB_NOSORT)) 
 // limite por aparelho
 for ($i = 0; $i < 5; $i++) $ult = req('anon', 'curriculos/candidatar', ['email' => "x$i@exemplo.com"] + $base)[0];
 ok($ult === 429, 'limite de envios por hora', $ult);
+
+// ---------- pacote dez/2026: Cantina, eliminatória, upload, funil, ficha, filtros, teste, Drive ----------
+$db = new PDO('mysql:host=127.0.0.1;port=' . (getenv('NM_DB_PORTA') ?: '3306') . ';dbname=nm_teste;charset=utf8mb4', 'nm', 'nm');
+$db->exec('DELETE FROM cur_envios');
+$pub = req('anon', 'curriculos/publico', null, 'GET')[1];
+$cant = array_values(array_filter($pub['areas'], fn ($a) => $a['nome'] === 'Cantina'))[0] ?? null;
+$coz = array_values(array_filter($pub['areas'], fn ($a) => $a['nome'] === 'Cozinha'))[0] ?? null;
+ok($cant && $coz && !in_array('Atendente de cantina', array_column($coz['cargos'], 'nome'), true), 'Cantina separada da Cozinha');
+ok(!array_key_exists('elimina_se', $cant['perguntas'][0]), 'público não vê a regra eliminatória');
+$rc = [];
+foreach ($cant['perguntas'] as $p) if ($p['obrigatoria']) $rc[$p['id']] = match ($p['tipo']) { 'multipla' => ['Manhã'], 'opcoes' => $p['opcoes'][0], 'sim_nao' => str_contains($p['rotulo'], 'intervalo') ? 'Não' : 'Sim', default => 'x' };
+$bc = ['area_id' => $cant['id'], 'cargo_id' => $cant['cargos'][0]['id'], 'nome' => 'João Recreio', 'email' => 'joao@exemplo.com', 'telefone' => '(11) 97777-6666',
+    'nascimento' => '1998-01-01', 'cidade' => 'São Paulo', 'bairro' => 'Vila Teste', 'escolaridade' => 'Médio completo', 'respostas' => $rc, 'arquivo' => ['nome' => 'cv.pdf', 'dados' => PDF], 'aceite' => true];
+ok(req('anon', 'curriculos/candidatar', $bc)[0] === 200, 'candidato da Cantina envia');
+$jo = req('sel', 'curriculos/candidatos', ['q' => 'João Recreio'])[1]['candidatos'][0] ?? null;
+ok($jo && $jo['status'] === 'reprovado' && $jo['eliminada'], 'eliminatória reprova sozinho', $jo);
+$fj = req('sel', 'curriculos/candidato', ['id' => $jo['id']])[1];
+ok(str_contains((string) $fj['inscricoes'][0]['eliminacao'], 'intervalo') && str_contains($fj['notas'][0]['texto'] ?? '', 'eliminatória'), 'motivo da eliminação na ficha', $fj['inscricoes'][0]);
+
+// gestão: eliminatória e upload no editor
+convidar('con', 'con-cur@teste.com', ['curriculos' => ['consulta']]);
+ok(req('ger', 'curriculos/pergunta_salvar', ['pergunta' => ['area_id' => $cant['id'], 'rotulo' => 'Anos de experiência', 'tipo' => 'numero', 'eliminatoria' => true, 'elimina_se' => 'abc']])[0] === 400, 'regra numérica inválida recusada');
+ok(req('ger', 'curriculos/pergunta_salvar', ['pergunta' => ['area_id' => $cant['id'], 'rotulo' => 'Certificado de boas práticas', 'tipo' => 'upload']])[0] === 200, 'pergunta de upload');
+$cant2 = array_values(array_filter(req('anon', 'curriculos/publico', null, 'GET')[1]['areas'], fn ($a) => $a['nome'] === 'Cantina'))[0];
+$up = array_values(array_filter($cant2['perguntas'], fn ($p) => $p['tipo'] === 'upload'))[0];
+$rc2 = $rc; foreach ($cant2['perguntas'] as $p) if (str_contains($p['rotulo'], 'intervalo')) $rc2[$p['id']] = 'Sim';
+$rc2[$up['id']] = ['nome' => 'certificado.png', 'dados' => FOTO];
+ok(req('anon', 'curriculos/candidatar', ['respostas' => $rc2, 'email' => 'lia@exemplo.com', 'nome' => 'Lia Anexo'] + $bc)[0] === 200, 'envia com anexo');
+$li = req('sel', 'curriculos/candidatos', ['q' => 'Lia Anexo'])[1]['candidatos'][0];
+ok($li['status'] === 'novo' && !$li['eliminada'], 'sem eliminação fica Novo', $li);
+$fl = req('sel', 'curriculos/candidato', ['id' => $li['id']])[1];
+$ax = array_values(array_filter($fl['inscricoes'][0]['respostas'], fn ($r) => $r['tipo'] === 'upload'))[0]['valor'] ?? null;
+$c3 = curl_init(getenv('NM_URL') . '/api/curriculos/arquivo?anexo=' . ($ax['arquivo_id'] ?? ''));
+curl_setopt_array($c3, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEFILE => $jarras['sel']]);
+$bin = curl_exec($c3);
+ok(str_starts_with((string) $bin, "\x89PNG") && curl_getinfo($c3, CURLINFO_CONTENT_TYPE) === 'image/png', 'abre o anexo', $ax);
+
+// funil e nota da entrevista
+ok(req('sel', 'curriculos/status_salvar', ['id' => $li['id'], 'status' => 'xyz'])[0] === 400, 'etapa inválida');
+ok(req('sel', 'curriculos/status_salvar', ['id' => $li['id'], 'nota_entrevista' => 11])[0] === 400, 'nota de 0 a 10');
+$f = req('sel', 'curriculos/status_salvar', ['id' => $li['id'], 'status' => 'entrevista', 'nota_entrevista' => '8,5'])[1];
+ok($f['candidato']['status'] === 'entrevista' && $f['candidato']['nota_entrevista'] === 8.5 && str_contains($f['notas'][0]['texto'], 'Entrevista'), 'muda etapa e nota da entrevista', $f['candidato']);
+ok(req('con', 'curriculos/status_salvar', ['id' => $li['id'], 'status' => 'aprovado'])[0] === 403, 'consulta não muda etapa');
+
+// ficha: extração (IA de teste) e edição
+$f = req('sel', 'curriculos/extrair', ['id' => $li['id']])[1];
+ok(($f['candidato']['perfil']['experiencias'][0]['empresa'] ?? '') === 'Escola Exemplo' && in_array('experiencias', $f['candidato']['perfil_auto'], true) && in_array('teste ia', $f['candidato']['tags'], true), 'extrai a ficha do currículo', $f['candidato']);
+ok($f['candidato']['exp_area_meses'] === 36 && $f['candidato']['exp_meses'] > 36, 'tempo total e na área', [$f['candidato']['exp_meses'], $f['candidato']['exp_area_meses']]);
+$pf = $f['candidato']['perfil']; $pf['pretensao'] = 'R$ 2.000'; $pf['resumo'] = 'Editado à mão.';
+$f = req('sel', 'curriculos/perfil_salvar', ['id' => $li['id'], 'perfil' => $pf])[1];
+ok($f['candidato']['perfil']['resumo'] === 'Editado à mão.' && !in_array('resumo', $f['candidato']['perfil_auto'], true) && in_array('experiencias', $f['candidato']['perfil_auto'], true), 'campo editado deixa de ser automático', $f['candidato']['perfil_auto']);
+
+// filtros
+ok(count(req('sel', 'curriculos/candidatos', ['status' => 'entrevista'])[1]['candidatos']) === 1, 'filtro por etapa');
+ok(count(req('sel', 'curriculos/candidatos', ['exp_min' => 4])[1]['candidatos']) === 1 && count(req('sel', 'curriculos/candidatos', ['exp_min' => 30])[1]['candidatos']) === 0, 'filtro por tempo de experiência');
+ok(count(req('sel', 'curriculos/candidatos', ['bairro' => 'Vila Teste'])[1]['candidatos']) === 2, 'filtro por bairro');
+ok(count(req('sel', 'curriculos/candidatos', ['tag' => 'teste ia'])[1]['candidatos']) === 1, 'filtro por etiqueta');
+$cg = req('sel', 'curriculos/carregar', [])[1];
+ok(($cg['por_status']['reprovado'] ?? 0) >= 1 && in_array('Vila Teste', $cg['bairros'], true) && $cg['ia'] === true && isset($cg['status']['banco']), 'carga traz etapas, bairros e IA', array_diff_key($cg, ['areas' => 1]));
+ok(in_array($cg['drive']['status'], ['conectado', 'erro', 'desconectado', 'nao_configurado'], true), 'status do Drive na carga', $cg['drive']);
+$cg = req('ger', 'curriculos/drive_testar', [])[1];
+ok($cg['drive']['status'] === 'conectado', 'testar conexão do Drive', $cg['drive']);
+
+// candidatos de teste
+ok(req('sel', 'curriculos/teste_criar', [])[0] === 403, 'seleção não cria teste');
+$r = req('ger', 'curriculos/teste_criar', [])[1];
+ok($r['criados'] === 5 && $r['testes'] === 5, 'um candidato de teste por área', ['criados' => $r['criados'] ?? null, 'testes' => $r['testes'] ?? null]);
+ok(req('ger', 'curriculos/teste_criar', [])[1]['criados'] === 0, 'não duplica os de teste');
+$t = req('ger', 'curriculos/candidatos', ['tag' => 'teste'])[1]['candidatos'];
+$ft = req('ger', 'curriculos/candidato', ['id' => $t[0]['id']])[1];
+ok($t[0]['teste'] && $ft['candidato']['perfil']['resumo'] !== '' && count($ft['inscricoes'][0]['respostas']) >= 3, 'teste com ficha, respostas e currículo', $ft['candidato']);
+$c4 = curl_init(getenv('NM_URL') . '/api/curriculos/arquivo?id=' . $ft['inscricoes'][0]['id']);
+curl_setopt_array($c4, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEFILE => $jarras['ger']]);
+ok(str_starts_with((string) curl_exec($c4), '%PDF'), 'currículo de exemplo abre');
+$r = req('ger', 'curriculos/teste_excluir', [])[1];
+ok($r['excluidos'] === 5 && $r['testes'] === 0 && count(req('ger', 'curriculos/candidatos', ['q' => 'Lia Anexo'])[1]['candidatos']) === 1, 'exclui só os de teste');
 
 $hj = req('ger', 'portal/hoje', [])[1];
 ok((bool) array_filter($hj['itens'] ?? [], fn ($i) => $i['bu'] === 'curriculos'), 'portal mostra currículos novos', $hj);
