@@ -446,4 +446,17 @@ tr.mud td{background:var(--accent-soft)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.pri{background:#FFF200;border-color:#FFF200;color:#242021}:root:not([data-theme="light"]) .btn.pri:hover{background:#FFF64D;border-color:#FFF64D}}
 .tbl th{font-size:12px;letter-spacing:.05em;padding:10px 12px;background:color-mix(in srgb,var(--sunk) 60%,transparent)}
 .pagehead h1{font-size:clamp(26px,2.6vw,30px)}
+/* tabelas que viram cartões no celular */
+@media (max-width:639px){
+  .tblwrap:has(.tbl.cards){border:0;background:none;overflow:visible}
+  .tbl.cards,.tbl.cards tbody{display:block}
+  .tbl.cards thead{display:none}
+  .tbl.cards tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+  .tbl.cards td{display:block;padding:0;border:0;background:none!important;max-width:none!important;text-align:left;white-space:normal}
+  .tbl.cards td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;margin-bottom:2px}
+  .tbl.cards td.c-tit{grid-column:1/-1;order:-1;font-size:15px}
+  .tbl.cards td.acts{grid-column:1/-1}
+  .tbl.cards td.acts:empty{display:none}
+  .tbl.cards td.acts .row{justify-content:flex-start!important;flex-wrap:wrap}
+}
 </style>

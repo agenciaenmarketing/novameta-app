@@ -112,13 +112,13 @@ function ViewHistorico(){
     ${(()=>{ const H=hoje(); const pg=[]; data.vendas.forEach(v=>{ if(!v.cancelada) (v.pagamentos||[]).forEach(p=>{ if(dayKey(p.data)===H) pg.push(p); }); }); const fm=new Map(); pg.forEach(p=>fm.set(p.forma,(fm.get(p.forma)||0)+(+p.valor||0)));
       return html`<div class="card pad row gap16 wrap sect" style="margin-bottom:6px"><b>Caixa de hoje: ${brl(soma(pg,p=>p.valor))}</b>${[...fm.entries()].map(([k,v])=>html`<span class="small ink2">${k}: <b>${brl(v)}</b></span>`)}${!pg.length?html`<span class="small muted">Nenhum recebimento hoje.</span>`:null}</div>`; })()}
     <p class="small muted" style="margin:10px 0">${num(vs.length)} venda(s) · ${brl(soma(vs.filter(v=>!v.cancelada),v=>totV(v)))} · a receber ${brl(soma(vs,v=>saldoV(v)))}</p>
-    ${!vs.length ? html`<${Empty} t="Nenhuma venda encontrada">Ajuste o período ou a busca.<//>` : html`<div class="tblwrap"><table class="tbl">
+    ${!vs.length ? html`<${Empty} t="Nenhuma venda encontrada">Ajuste o período ou a busca.<//>` : html`<div class="tblwrap"><table class="tbl cards">
       <thead><tr><th>Nº</th><th>Data</th><th>Aluno</th><th>Itens</th><th class="n">Total</th><th>Pagamento</th><th>Situação</th><th>Atendimento</th></tr></thead>
       <tbody>${vs.slice(0,lim).map(v=>html`<tr class=${'click'+(v.cancelada?' dim':'')} key=${v.id} onClick=${()=>setEd(v.id)} tabindex="0" onKeyDown=${e=>e.key==='Enter'&&setEd(v.id)}>
-        <td class="tagnum">${nVenda(v.numero)}</td><td class="nowrap">${fData(v.data)}<span class="sub">${fHora(v.data)}</span></td>
-        <td><b>${v.aluno?.nome}</b><span class="sub">${[v.aluno?.serie,v.aluno?.turma].filter(Boolean).join(' · ')}</span></td>
-        <td class="small" style="max-width:280px">${resumoItens(v,2)}</td>
-        <td class="n b">${brl(totV(v))}</td><td>${Pill(pagInfo(v))}</td><td>${Pill(situacaoVenda(v))}</td><td class="small ink2">${nomeUsuario(v.vendedorId)}</td></tr>`)}</tbody></table></div>
+        <td class="tagnum" data-l="Nº">${nVenda(v.numero)}</td><td class="nowrap" data-l="Data">${fData(v.data)}<span class="sub">${fHora(v.data)}</span></td>
+        <td class="c-tit"><b>${v.aluno?.nome}</b><span class="sub">${[v.aluno?.serie,v.aluno?.turma].filter(Boolean).join(' · ')}</span></td>
+        <td class="small" data-l="Itens" style="max-width:280px">${resumoItens(v,2)}</td>
+        <td class="n b" data-l="Total">${brl(totV(v))}</td><td data-l="Pagamento">${Pill(pagInfo(v))}</td><td data-l="Situação">${Pill(situacaoVenda(v))}</td><td class="small ink2" data-l="Atendimento">${nomeUsuario(v.vendedorId)}</td></tr>`)}</tbody></table></div>
       ${vs.length>lim ? html`<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" onClick=${()=>setLim(l=>l+200)}>Mostrar mais</button></div>` : null}`}
   </div>`;
 }
