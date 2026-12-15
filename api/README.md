@@ -25,11 +25,20 @@ return [
 
 ## Publicação no Hostinger
 
-Nunca publicar o site inteiro com `hostinger up .`: a pasta `cronograma-pedagogico/` do servidor não está no repositório. Subir só:
-- `index.html`, `favicon.png` e `icone-180.png` do portal na raiz (login único: entra uma vez e vê todos os sistemas);
-- `passeios/dist-hostinger/*` em `public_html/passeios/` (`npm run build:hostinger`);
-- `uniforme/index.html`, `uniforme/manifest.webmanifest` e `uniforme/assets/` em `public_html/uniforme/` (`python3 uniforme/build.py` antes; sem `src/` e `tests/`);
-- `api/` (com `vendor/`, sem `testes/` e `config.local.php`) em `public_html/api/`.
+Sempre pelo script, a partir de `main` limpo e igual a `origin/main`:
+
+```
+NM_UP_URL=... NM_UP_AUTH=... NM_UP_REST=... scripts/publicar.sh passeios|uniforme|api|portal
+scripts/publicar.sh voltar passeios      # desfaz a última publicação
+```
+
+As três variáveis vêm de `hosting_files_generate-upload-url` (conector Hostinger) e expiram: gere de novo a cada publicação.
+
+O script monta o pacote (build, `vendor/` sem `.git`/`tests`/`examples`, `VERSAO.txt` com commit e data), sobe um zip e um instalador de uso único (`scripts/instalador.php`, com token, que se apaga). O instalador guarda a versão anterior em `versoes/<alvo>-<data>` (fora de `public_html`, mantém as 5 últimas) e troca a pasta inteira. No fim o script confere `/passeios/`, `/uniforme/`, `/api/saude`, `/` e `/cronograma-pedagogico/`.
+
+Nunca publicar o site inteiro com `hostinger up .`: a pasta `cronograma-pedagogico/` do servidor não está no repositório.
+
+**Quem publica:** só uma sessão por BU. `/passeios` só pela sessão Passeios CNM; `/uniforme` só pela sessão Uniforme CNM. Nada sobe sem estar em `main`.
 
 O esquema é criado sozinho na primeira chamada.
 

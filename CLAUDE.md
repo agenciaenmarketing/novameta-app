@@ -65,7 +65,7 @@ SophiA (ERP escolar), Layers (app dos pais; comunicados via copiar e colar), Cre
 - Uma sessão por BU ou tarefa. Mexa só na pasta da BU.
 - Mudança em parte comum (este arquivo, portal, usuários, alunos, schema comum, design system): diga no commit e atualize este arquivo.
 - Ao fechar uma etapa, atualize `docs/historico/<bu>.md` (decisões e pendências, não o passo a passo).
-- Deploy: ver `api/README.md`. Não usar `hostinger up .` no site inteiro: ele sobrescreve tudo, e a pasta `cronograma-pedagogico/` do servidor não está no repositório. Confirme com o usuário antes de qualquer publicação.
+- Deploy: só com `scripts/publicar.sh` a partir de `main` (ver `api/README.md`); uma sessão publica cada BU. Não usar `hostinger up .` no site inteiro: ele sobrescreve tudo, e a pasta `cronograma-pedagogico/` do servidor não está no repositório. Confirme com o usuário antes de qualquer publicação.
 
 ## Ordem de trabalho combinada
 
