@@ -258,6 +258,16 @@ ok(str_contains(file_get_contents(getenv('NM_EMAILS')), 'type=recovery'), 'recup
 ok(req('dir', 'POST', 'auth/recuperar', ['email' => 'ninguem@teste.com'])[0] === 200, 'recuperação não revela quem tem conta');
 ok(op('coord', 'ia', ['tarefa' => 'lembrete', 'contexto' => []])[1] === ['texto' => null], 'IA sem chave: texto nulo (app usa padrão)');
 ok(op('coord', 'ia', ['tarefa' => 'insights_direcao', 'contexto' => []])[0] === 403, 'IA da direção só para direção');
+// Configurações da Direção e auditoria
+ok(por('dir', 'config')[0] === 403, 'só a Direção abre Configurações');
+$cf = por('dono', 'config')[1];
+ok(count($cf['prioridades']) === 4 && $cf['prioridades'][0]['cor'] === '#E53935', 'quatro prioridades com Urgente vermelho primeiro');
+ok(por('dono', 'config_salvar', ['prioridades' => [['nivel' => 2, 'nome' => 'Alta', 'cor' => 'laranja', 'sla_horas' => 24]]])[0] === 400, 'cor inválida recusada');
+ok(por('dono', 'config_salvar', ['prioridades' => [['nivel' => 2, 'nome' => 'Importante', 'cor' => '#faa300', 'sla_horas' => 12]], 'alertas' => ['estoque_minimo' => 'compras@teste.com']])[0] === 200, 'Direção edita prioridade e alerta');
+ok(req('coord', 'GET', 'portal/prioridades')[1]['prioridades'][1]['nome'] === 'Importante', 'todos leem as prioridades');
+$au = por('dono', 'auditoria', ['bu' => 'portal', 'q' => 'prioridades'])[1];
+ok(($au['linhas'][0]['origem'] ?? '') === 'tela' && $au['total'] >= 1, 'mudança fica na auditoria com origem');
+ok(por('dir', 'auditoria')[0] === 403, 'auditoria só para a Direção');
 req('coord', 'POST', 'auth/sair');
 ok(req('coord', 'GET', 'auth/eu')[1]['usuario'] === null, 'sair encerra a sessão');
 for ($i = 0; $i < 8; $i++) req('w', 'POST', 'auth/entrar', ['email' => 'financeiro@colegionovameta.com.br', 'senha' => 'errada000']);

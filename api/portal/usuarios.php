@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function exigir_admin_portal(array $u): void
 {
-    if (!admin_portal($u)) throw new ErroApi('Só o administrador do Portal gerencia usuários.', 403);
+    if (!admin_portal($u)) throw new ErroApi('Só a Direção (administrador do Portal) faz isso.', 403);
 }
 
 function usuarios_listar(): array

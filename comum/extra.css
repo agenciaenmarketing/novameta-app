@@ -359,3 +359,13 @@ a.lin:hover,button.lin:hover{transform:translateX(3px);border-color:var(--ink-3)
 .lin>input.grow{min-width:0}
 @media (max-width:640px){.pagehead{flex-wrap:wrap}.form-area .lin{flex-wrap:wrap}.form-area .lin>input.grow{flex:1 1 100%}}
 .cfg-grid>*{min-width:0}.cfg-grid .row>input.grow{min-width:0}
+/* Portal: configurações e auditoria */
+.prio-ed{display:flex;flex-direction:column;gap:8px}
+.prio-l{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+.prio-l>input{flex:1;min-width:120px}
+.prio-l label{display:inline-flex;align-items:center;gap:6px}
+.prio-l input[type=color]{width:42px;height:34px;padding:2px;border-radius:8px;min-height:0}
+.prio-l input[type=number]{width:80px}
+.prio-amostra{width:18px;height:40px;border-radius:6px;flex:none}
+.lin.aud{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;align-items:flex-start}
+.aud-d{margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;word-break:break-word}

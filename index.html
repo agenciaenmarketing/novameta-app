@@ -817,6 +817,16 @@ a.lin:hover,button.lin:hover{transform:translateX(3px);border-color:var(--ink-3)
 .lin>input.grow{min-width:0}
 @media (max-width:640px){.pagehead{flex-wrap:wrap}.form-area .lin{flex-wrap:wrap}.form-area .lin>input.grow{flex:1 1 100%}}
 .cfg-grid>*{min-width:0}.cfg-grid .row>input.grow{min-width:0}
+/* Portal: configurações e auditoria */
+.prio-ed{display:flex;flex-direction:column;gap:8px}
+.prio-l{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+.prio-l>input{flex:1;min-width:120px}
+.prio-l label{display:inline-flex;align-items:center;gap:6px}
+.prio-l input[type=color]{width:42px;height:34px;padding:2px;border-radius:8px;min-height:0}
+.prio-l input[type=number]{width:80px}
+.prio-amostra{width:18px;height:40px;border-radius:6px;flex:none}
+.lin.aud{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;align-items:flex-start}
+.aud-d{margin-top:8px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;word-break:break-word}
 </style>
 </head><body>
 <div id="app"><div class="gate"><div class="loading"><span class="spin"></span>Carregando…</div></div></div>
@@ -1044,6 +1054,75 @@ async function copiar(t){ try{ await navigator.clipboard.writeText(t); toast('Co
 const LOGO_COR='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"><path d="M171.3784 53.9311 C213.2484 42.224 213.2484 42.224 255.1184 42.224 C296.9884 42.224 296.9881 42.224 338.8581 53.9311 L344.8397 140.2398 C344.8395 170.9997 296.9881 211.9737 255.1184 241.2408 C213.2484 211.9737 165.3968 170.9997 165.3968 140.2398 L171.3784 53.9311 Z" fill="#242021" fill-rule="evenodd"></path><path d="M177.0619 58.4269 L171.379 140.4278 C171.576 166.3339 212.413 201.1686 231.2161 216.1185 C239.0031 222.3096 246.9923 228.2683 255.1184 234.0303 C263.2445 228.2683 271.2336 222.3096 279.0207 216.1182 C297.824 201.1683 338.6605 166.3336 338.8575 140.4278 L333.1746 58.4269 C326.1841 56.4653 319.1757 54.5009 312.1393 52.7394 C306.6636 51.3686 301.1732 50.1568 295.5699 49.4036 C290.2133 48.6836 284.8377 48.3922 279.4365 48.2479 C271.3436 48.0319 263.2147 48.0776 255.1184 48.0776 C247.0221 48.0776 238.8932 48.0319 230.8003 48.2479 C225.3988 48.3922 220.0235 48.6836 214.6666 49.4036 C209.0631 50.1568 203.5729 51.3686 198.0972 52.7394 C191.0608 54.5009 184.0524 56.4653 177.0619 58.4269 Z" fill="#FFFFFF" fill-rule="evenodd"></path><path d="M182.7482 62.8886 L177.3629 140.5916 C177.7686 163.8522 218.16 198.1962 234.9882 211.5754 C241.5657 216.805 248.2894 221.8671 255.1184 226.7833 C261.9476 221.8671 268.6714 216.805 275.2489 211.5754 C292.0771 198.1962 332.4677 163.8522 332.8736 140.5916 L327.4889 62.8886 C316.7535 59.8184 305.4115 56.6348 294.7558 55.2027 C282.0813 53.4991 267.9097 53.9308 255.1184 53.9308 C242.3273 53.9308 228.155 53.4991 215.4807 55.2027 C204.8255 56.6348 193.4827 59.8184 182.7482 62.8886 Z" fill="#242021" fill-rule="evenodd"></path><path d="M185.0219 64.6773 L179.7571 140.6483 C180.0607 154.0128 195.0163 171.1755 203.8898 180.4405 C213.9231 190.9165 225.1083 200.704 236.4968 209.7581 C242.5907 214.6037 248.8073 219.3015 255.1184 223.8735 C261.4297 219.3015 267.6461 214.6037 273.7406 209.7581 C285.1288 200.7034 296.3137 190.9159 306.3472 180.4399 C315.2203 171.1755 330.1758 154.0128 330.4794 140.6483 L325.2146 64.6773 C315.1519 61.8029 304.7961 58.9156 294.4304 57.522 C281.5554 55.7915 268.0971 56.2723 255.1184 56.2723 C242.1391 56.2723 228.6816 55.7915 215.8061 57.522 C205.4404 58.9156 195.0843 61.8029 185.0219 64.6773 Z" fill="#FFF200" fill-rule="evenodd"></path><path d="M230.0304 110.6923 L230.0304 79.1178 L223.4166 79.1178 L223.4166 63.8819 L246.1802 63.8819 L263.2929 92.6008 L263.2929 79.1178 L256.6791 79.1178 L256.6791 63.8819 L286.8197 63.8819 L286.8197 79.1178 L280.2061 79.1178 L280.2061 125.9283 L264.0566 125.9283 L246.9436 97.2094 L246.9436 110.6923 L253.5571 110.6923 L253.5571 125.9283 L223.4166 125.9283 L223.4166 110.6923 L230.0304 110.6923 L230.0304 110.6923 Z M229.4603 175.7143 L229.4603 144.3926 L223.4166 144.3926 L223.4166 129.1476 L244.6064 129.1476 L255.619 154.7254 L266.5913 129.1476 L286.8197 129.1476 L286.8197 144.3926 L280.7762 144.3926 L280.7762 175.7143 L286.8197 175.7143 L286.8197 190.9593 L259.8562 190.9593 L259.8562 184.405 L255.7953 194.1208 L251.0912 183.2043 L251.0912 190.9593 L223.4166 190.9593 L223.4166 175.7143 L229.4603 175.7143 L229.4603 175.7143 Z M263.4888 175.7143 L265.9045 175.7143 L265.9201 169.8976 L263.4888 175.7143 L263.4888 175.7143 Z M247.8634 175.7143 L245.2252 169.592 L245.2252 175.7143 L247.8634 175.7143 Z " fill="#242021" fill-rule="evenodd"></path><path d="M225.2112 124.1722 L225.2112 112.4481 L231.8247 112.4481 L231.8247 77.3617 L225.2112 77.3617 L225.2112 65.6379 L245.1492 65.6379 L265.0873 99.0981 L265.0873 77.3617 L258.4738 77.3617 L258.4738 65.6379 L285.0253 65.6379 L285.0253 77.3617 L278.4118 77.3617 L278.4118 124.1722 L265.0873 124.1722 L245.1492 90.7118 L245.1492 112.4481 L251.7627 112.4481 L251.7627 124.1722 L225.2112 124.1722 L225.2112 124.1722 Z M225.2112 189.2001 L225.2112 177.4732 L231.2546 177.4732 L231.2546 142.6337 L225.2112 142.6337 L225.2112 130.9065 L243.4161 130.9065 L255.6218 159.2563 L267.7833 130.9065 L285.0253 130.9065 L285.0253 142.6337 L278.9819 142.6337 L278.9819 177.4732 L285.0253 177.4732 L285.0253 189.2001 L261.6506 189.2001 L261.6506 177.4732 L267.6943 177.4732 L267.7388 160.9072 L255.7701 189.5417 L243.4309 160.9072 L243.4309 177.4732 L249.2969 177.4732 L249.2969 189.2001 L225.2112 189.2001 Z " fill="#FFFFFF" fill-rule="evenodd"></path><path d="M227.0055 122.4162 L249.9684 122.4162 L249.9684 114.2042 L243.3549 114.2042 L243.3549 84.2145 L266.1182 122.4162 L276.6175 122.4162 L276.6175 75.6057 L283.231 75.6057 L283.231 67.394 L260.2681 67.394 L260.2681 75.6057 L266.8819 75.6057 L266.8819 105.5957 L244.1183 67.394 L227.0055 67.394 L227.0055 75.6057 L233.619 75.6057 L233.619 114.2042 L227.0055 114.2042 L227.0055 122.4162 L227.0055 122.4162 Z M227.0055 187.4412 L247.5023 187.4412 L247.5023 179.2321 L241.6365 179.2321 L241.6365 152.2225 L255.7449 184.9626 L269.5575 151.9169 L269.4841 179.2321 L263.4452 179.2321 L263.4452 187.4412 L283.231 187.4412 L283.231 179.2321 L277.1875 179.2321 L277.1875 140.8745 L283.231 140.8745 L283.231 132.6657 L268.9753 132.6657 L255.6249 163.7872 L242.2259 132.6657 L227.0055 132.6657 L227.0055 140.8745 L233.0493 140.8745 L233.0493 179.2321 L227.0055 179.2321 L227.0055 187.4412 Z " fill="#242021" fill-rule="evenodd"></path></svg>';
 const LOGO_NEG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"><path d="M171.3784 53.9311 C213.2484 42.224 213.2484 42.224 255.1184 42.224 C296.9884 42.224 296.9881 42.224 338.8581 53.9311 L344.8397 140.2398 C344.8395 170.9997 296.9881 211.9737 255.1184 241.2408 C213.2484 211.9737 165.3968 170.9997 165.3968 140.2398 L171.3784 53.9311 Z M177.0619 58.4269 L171.379 140.4278 C171.576 166.3339 212.413 201.1686 231.2161 216.1185 C239.0031 222.3096 246.9923 228.2683 255.1184 234.0303 C263.2445 228.2683 271.2336 222.3096 279.0207 216.1182 C297.824 201.1683 338.6605 166.3336 338.8575 140.4278 L333.1746 58.4269 C326.1841 56.4653 319.1757 54.5009 312.1393 52.7394 C306.6636 51.3686 301.1732 50.1568 295.5699 49.4036 C290.2133 48.6836 284.8377 48.3922 279.4365 48.2479 C271.3436 48.0319 263.2147 48.0776 255.1184 48.0776 C247.0221 48.0776 238.8932 48.0319 230.8003 48.2479 C225.3988 48.3922 220.0235 48.6836 214.6666 49.4036 C209.0631 50.1568 203.5729 51.3686 198.0972 52.7394 C191.0608 54.5009 184.0524 56.4653 177.0619 58.4269 Z M182.7482 62.8886 L177.3629 140.5916 C177.7686 163.8522 218.16 198.1962 234.9882 211.5754 C241.5657 216.805 248.2894 221.8671 255.1184 226.7833 C261.9476 221.8671 268.6714 216.805 275.2489 211.5754 C292.0771 198.1962 332.4677 163.8522 332.8736 140.5916 L327.4889 62.8886 C316.7535 59.8184 305.4115 56.6348 294.7558 55.2027 C282.0813 53.4991 267.9097 53.9308 255.1184 53.9308 C242.3273 53.9308 228.155 53.4991 215.4807 55.2027 C204.8255 56.6348 193.4827 59.8184 182.7482 62.8886 Z M185.0219 64.6773 L179.7571 140.6483 C180.0607 154.0128 195.0163 171.1755 203.8898 180.4405 C213.9231 190.9165 225.1083 200.704 236.4968 209.7581 C242.5907 214.6037 248.8073 219.3015 255.1184 223.8735 C261.4297 219.3015 267.6461 214.6037 273.7406 209.7581 C285.1288 200.7034 296.3137 190.9159 306.3472 180.4399 C315.2203 171.1755 330.1758 154.0128 330.4794 140.6483 L325.2146 64.6773 C315.1519 61.8029 304.7961 58.9156 294.4304 57.522 C281.5554 55.7915 268.0971 56.2723 255.1184 56.2723 C242.1391 56.2723 228.6816 55.7915 215.8061 57.522 C205.4404 58.9156 195.0843 61.8029 185.0219 64.6773 Z M230.0304 110.6923 L230.0304 79.1178 L223.4166 79.1178 L223.4166 63.8819 L246.1802 63.8819 L263.2929 92.6008 L263.2929 79.1178 L256.6791 79.1178 L256.6791 63.8819 L286.8197 63.8819 L286.8197 79.1178 L280.2061 79.1178 L280.2061 125.9283 L264.0566 125.9283 L246.9436 97.2094 L246.9436 110.6923 L253.5571 110.6923 L253.5571 125.9283 L223.4166 125.9283 L223.4166 110.6923 L230.0304 110.6923 L230.0304 110.6923 Z M229.4603 175.7143 L229.4603 144.3926 L223.4166 144.3926 L223.4166 129.1476 L244.6064 129.1476 L255.619 154.7254 L266.5913 129.1476 L286.8197 129.1476 L286.8197 144.3926 L280.7762 144.3926 L280.7762 175.7143 L286.8197 175.7143 L286.8197 190.9593 L259.8562 190.9593 L259.8562 184.405 L255.7953 194.1208 L251.0912 183.2043 L251.0912 190.9593 L223.4166 190.9593 L223.4166 175.7143 L229.4603 175.7143 L229.4603 175.7143 Z M263.4888 175.7143 L265.9045 175.7143 L265.9201 169.8976 L263.4888 175.7143 L263.4888 175.7143 Z M247.8634 175.7143 L245.2252 169.592 L245.2252 175.7143 L247.8634 175.7143 Z  M225.2112 124.1722 L225.2112 112.4481 L231.8247 112.4481 L231.8247 77.3617 L225.2112 77.3617 L225.2112 65.6379 L245.1492 65.6379 L265.0873 99.0981 L265.0873 77.3617 L258.4738 77.3617 L258.4738 65.6379 L285.0253 65.6379 L285.0253 77.3617 L278.4118 77.3617 L278.4118 124.1722 L265.0873 124.1722 L245.1492 90.7118 L245.1492 112.4481 L251.7627 112.4481 L251.7627 124.1722 L225.2112 124.1722 L225.2112 124.1722 Z M225.2112 189.2001 L225.2112 177.4732 L231.2546 177.4732 L231.2546 142.6337 L225.2112 142.6337 L225.2112 130.9065 L243.4161 130.9065 L255.6218 159.2563 L267.7833 130.9065 L285.0253 130.9065 L285.0253 142.6337 L278.9819 142.6337 L278.9819 177.4732 L285.0253 177.4732 L285.0253 189.2001 L261.6506 189.2001 L261.6506 177.4732 L267.6943 177.4732 L267.7388 160.9072 L255.7701 189.5417 L243.4309 160.9072 L243.4309 177.4732 L249.2969 177.4732 L249.2969 189.2001 L225.2112 189.2001 Z  M227.0055 122.4162 L249.9684 122.4162 L249.9684 114.2042 L243.3549 114.2042 L243.3549 84.2145 L266.1182 122.4162 L276.6175 122.4162 L276.6175 75.6057 L283.231 75.6057 L283.231 67.394 L260.2681 67.394 L260.2681 75.6057 L266.8819 75.6057 L266.8819 105.5957 L244.1183 67.394 L227.0055 67.394 L227.0055 75.6057 L233.619 75.6057 L233.619 114.2042 L227.0055 114.2042 L227.0055 122.4162 L227.0055 122.4162 Z M227.0055 187.4412 L247.5023 187.4412 L247.5023 179.2321 L241.6365 179.2321 L241.6365 152.2225 L255.7449 184.9626 L269.5575 151.9169 L269.4841 179.2321 L263.4452 179.2321 L263.4452 187.4412 L283.231 187.4412 L283.231 179.2321 L277.1875 179.2321 L277.1875 140.8745 L283.231 140.8745 L283.231 132.6657 L268.9753 132.6657 L255.6249 163.7872 L242.2259 132.6657 L227.0055 132.6657 L227.0055 140.8745 L233.0493 140.8745 L233.0493 179.2321 L227.0055 179.2321 L227.0055 187.4412 Z " fill="#FFFFFF" fill-rule="evenodd"></path></svg>';
 const Logo = ({neg, h=40}) => html`<span class="logo" style=${{height:h+'px',width:(h*0.9)+'px'}} role="img" aria-label="Colégio Nova Meta" dangerouslySetInnerHTML=${{__html: neg? LOGO_NEG : LOGO_COR}}></span>`;
+
+/* ================= Portal: Configurações da Direção e Auditoria =================
+   Prioridades (nome, cor, SLA) usadas em todos os sistemas, destinatários de alertas, atalhos para os cadastros de cada sistema
+   e a auditoria (quem, quando, o quê: antes → depois) com filtros e CSV. */
+const CADASTROS = [
+  {url:'/limpeza/', icon:'limpeza', t:'Limpeza', d:'Checklist, banheiros e QR, equipe e PINs, produtos e estoque, tipos de problema'},
+  {url:'/manutencao/', icon:'manutencao', t:'Manutenção', d:'Locais, equipe e regras do quadro'},
+  {url:'/cozinha/', icon:'cozinha', t:'Cozinha', d:'Itens, unidades, mínimos, check-in e manual'},
+  {url:'/curriculos/', icon:'curriculos', t:'Currículos', d:'Áreas, cargos, perguntas e Google Drive'},
+];
+function ConfigDirecao(){
+  const [c,setC]=useState(null); const [f,setF]=useState(null); const [busy,setBusy]=useState(false);
+  useEffect(()=>{ api('portal/config',{}).then(r=>{ setC(r); setF({prioridades:r.prioridades.map(p=>({...p})), alertas:Object.fromEntries(r.alertas.map(a=>[a.tipo,a.emails]))}); }, e=>toast(e.message,'erro')); },[]);
+  if (!c) return html`<div class="loading"><span class="spin"></span>Carregando…</div>`;
+  const upP=(i,k,v)=>setF(x=>({...x, prioridades:x.prioridades.map((p,j)=>j===i?{...p,[k]:v}:p)}));
+  async function salvar(e){ e.preventDefault(); setBusy(true); try{ const r=await api('portal/config_salvar',f); setC(r); toast('Configurações salvas. Valem para todos os sistemas.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('config')}</span><div><h1>Configurações</h1><p class="sub">Regras que valem para todos os sistemas. Os cadastros de cada área ficam dentro do próprio sistema.</p></div></div>
+    <h3 class="grupo-h">Cadastros de cada sistema</h3>
+    <div class="sis">${CADASTROS.map(s=>html`<a href=${s.url}><span class="bola">${I(s.icon)}</span>${I('right','ic seta')}<b>${s.t}</b><span>${s.d}</span></a>`)}</div>
+    <form class="stack gap16" onSubmit=${salvar}>
+      <section class="card pad">
+        <h3 class="sec-t">Prioridades</h3><p class="small muted" style="margin:0 0 12px">Nome, cor e prazo (SLA) de cada nível. Usados nos cartões da Manutenção, nos problemas da Limpeza e nos avisos.</p>
+        <div class="prio-ed">${f.prioridades.map((p,i)=>html`<div class="prio-l">
+          <span class="prio-amostra" style=${'background:'+p.cor}></span>
+          <input aria-label="Nome" maxlength="30" value=${p.nome} onInput=${e=>upP(i,'nome',e.target.value)}/>
+          <label class="small">Cor <input type="color" value=${p.cor} onInput=${e=>upP(i,'cor',e.target.value.toUpperCase())}/></label>
+          <label class="small">Prazo <input type="number" min="1" max="8760" value=${p.sla_horas} onInput=${e=>upP(i,'sla_horas',+e.target.value)}/> h</label>
+        </div>`)}</div>
+      </section>
+      <section class="card pad">
+        <h3 class="sec-t">Quem recebe cada alerta</h3><p class="small muted" style="margin:0 0 12px">E-mails separados por vírgula. Os alertas também aparecem em "O que fazer hoje" de quem tem acesso.</p>
+        <div class="stack gap12">${c.alertas.map(a=>html`<${Fld} label=${a.nome}><input type="text" inputmode="email" placeholder="ex.: direcao@colegionovameta.com.br" value=${f.alertas[a.tipo]||''} onInput=${e=>setF(x=>({...x, alertas:{...x.alertas,[a.tipo]:e.target.value}}))}/><//>`)}</div>
+      </section>
+      <div class="row"><button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Salvar configurações'}</button></div>
+    </form>
+  </div>`;
+}
+
+const ACAO_N = {criar:'Criou', editar:'Editou', excluir:'Excluiu', mover:'Moveu', aprovar:'Aprovou', baixa:'Baixa', entrada:'Entrada'};
+function Auditoria(){
+  const [c,setC]=useState(null); const [f,setF]=useState({bu:'', usuario_id:'', de:addDias(hoje(),-30), ate:hoje(), q:'', pagina:0});
+  const [r,setR]=useState(null); const [abre,setAbre]=useState(null); const t=useRef(0);
+  useEffect(()=>{ api('portal/config',{}).then(setC).catch(()=>{}); },[]);
+  useEffect(()=>{ clearTimeout(t.current); t.current=setTimeout(()=>api('portal/auditoria',f).then(setR, e=>toast(e.message,'erro')), f.q?300:0); },[f]);
+  const up=(k,v)=>setF(x=>({...x,[k]:v, pagina:k==='pagina'?v:0}));
+  const csv='/api/portal/auditoria_csv?'+new URLSearchParams(Object.fromEntries(Object.entries(f).filter(([k,v])=>v&&k!=='pagina'))).toString();
+  const curto=s=>{ if(!s) return ''; try{ const j=JSON.parse(s); return typeof j==='object'&&j?Object.entries(j).slice(0,6).map(([k,v])=>k+': '+(typeof v==='object'?JSON.stringify(v):v)).join(' · '):String(j); }catch{ return s; } };
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('escudo')}</span><div class="grow"><h1>Auditoria</h1><p class="sub">Tudo que foi criado, mudado, aprovado ou excluído nos sistemas.</p></div>
+      <a class="btn" href=${csv}>${I('baixar')} Exportar CSV</a></div>
+    <div class="bar-filtros">
+      <${SearchBox} value=${f.q} onInput=${v=>up('q',v)} placeholder="Buscar no conteúdo…"/>
+      <select class="inline-input" aria-label="Sistema" value=${f.bu} onChange=${e=>up('bu',e.target.value)}><option value="">Todos os sistemas</option>${c&&Object.entries(c.bus).map(([k,v])=>html`<option value=${k}>${v}</option>`)}</select>
+      <select class="inline-input" aria-label="Pessoa" value=${f.usuario_id} onChange=${e=>up('usuario_id',e.target.value)}><option value="">Todas as pessoas</option>${c&&c.usuarios.map(u=>html`<option value=${u.id}>${u.nome}</option>`)}</select>
+      <input class="inline-input" type="date" aria-label="De" value=${f.de} onInput=${e=>up('de',e.target.value)}/>
+      <input class="inline-input" type="date" aria-label="Até" value=${f.ate} onInput=${e=>up('ate',e.target.value)}/>
+    </div>
+    ${!r?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:!r.linhas.length?html`<${Empty} t="Nada registrado com esses filtros."/>`:html`
+      <p class="small muted" style="margin:0 0 8px">${r.total} registro(s)</p>
+      <div class="lst">${r.linhas.map(l=>html`<button class="lin aud" onClick=${()=>setAbre(abre===l.id?null:l.id)} aria-expanded=${abre===l.id}>
+        <span class="bola-p">${I(((typeof SISTEMAS!=='undefined'&&SISTEMAS.find(s=>s.bu===l.bu))||{}).icon||'escudo','ic sm')}</span>
+        <div class="grow"><b>${l.usuario||'Sistema'} · ${ACAO_N[l.acao]||l.acao} ${l.tabela.replace(/^[a-z]+_/,'')}</b>
+          <div class="sub">${(c&&c.bus[l.bu])||l.bu} · ${fData(l.em)} ${fHora(l.em)}${l.origem!=='tela'?' · '+l.origem:''}${l.motivo?' · '+l.motivo:''}</div>
+          ${abre===l.id?html`<div class="aud-d">${l.antes?html`<div><b>Antes:</b> ${curto(l.antes)}</div>`:null}${l.depois?html`<div><b>Depois:</b> ${curto(l.depois)}</div>`:null}${l.registro?html`<div class="muted">Registro: ${l.registro}</div>`:null}</div>`:null}
+        </div></button>`)}</div>
+      ${r.total>100?html`<div class="row gap8" style="margin-top:12px;justify-content:center"><button class="btn" disabled=${!f.pagina} onClick=${()=>up('pagina',f.pagina-1)}>${I('left')} Anteriores</button><span class="small">Página ${f.pagina+1} de ${Math.ceil(r.total/100)}</span><button class="btn" disabled=${(f.pagina+1)*100>=r.total} onClick=${()=>up('pagina',f.pagina+1)}>Próximos ${I('right')}</button></div>`:null}`}
+  </div>`;
+}
 
 /* ================= PORTAL Nova Meta (novameta.app) =================
    Login único, atalhos para os sistemas, "O que fazer hoje", ficha do aluno e gestão de usuários
@@ -1286,12 +1365,15 @@ function Painel({eu}){
   const nav=[{items:[
     {id:'inicio', label:'Início', icon:'home', bdg:hj&&hj.itens&&hj.itens.length||null, bk:'warn'},
     ...(hj&&hj.ficha?[{id:'ficha', label:'Ficha do aluno', icon:'alunos'}]:[]),
-    ...(eu.admin?[{id:'usuarios', label:'Usuários', icon:'usuarios'}]:[]),
-  ]}];
+  ]}, ...(eu.admin?[{t:'Direção', items:[
+    {id:'usuarios', label:'Usuários e acessos', icon:'usuarios'},
+    {id:'config', label:'Configurações', icon:'config'},
+    {id:'auditoria', label:'Auditoria', icon:'escudo'},
+  ]}]:[])];
   const ir=v=>{ setView(v); lsSet('nm-portal-view',v); };
-  let v=view; if (v==='usuarios'&&!eu.admin) v='inicio'; if (v==='ficha'&&hj&&!hj.ficha) v='inicio';
+  let v=view; if (['usuarios','config','auditoria'].includes(v)&&!eu.admin) v='inicio'; if (v==='ficha'&&hj&&!hj.ficha) v='inicio';
   return html`<${Shell} portal nav=${nav} atual=${v} ir=${ir} quem=${eu.profile.nome} papel=${eu.admin?'Administrador':''}>
-    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='ficha'?html`<${Ficha}/>`:html`<${Inicio} eu=${eu} hoje=${hj}/>`}
+    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='config'?html`<${ConfigDirecao}/>`:v==='auditoria'?html`<${Auditoria}/>`:v==='ficha'?html`<${Ficha}/>`:html`<${Inicio} eu=${eu} hoje=${hj}/>`}
   <//>`;
 }
 

@@ -102,12 +102,42 @@ function ip_cliente(): string
 
 function auditar(string $bu, string $tabela, ?string $registro, string $acao, ?string $usuario, mixed $antes, mixed $depois, ?string $motivo = null): void
 {
-    q('INSERT INTO auditoria (bu, tabela, registro_id, acao, usuario_id, antes, depois, motivo, em) VALUES (?,?,?,?,?,?,?,?,?)', [
+    q('INSERT INTO auditoria (bu, tabela, registro_id, acao, usuario_id, antes, depois, motivo, origem, em) VALUES (?,?,?,?,?,?,?,?,?,?)', [
         $bu, $tabela, $registro === null ? null : substr($registro, 0, 80), $acao, $usuario,
         $antes === null ? null : json_encode($antes, JSON_UNESCAPED_UNICODE),
         $depois === null ? null : json_encode($depois, JSON_UNESCAPED_UNICODE),
-        $motivo, agora_sql(),
+        $motivo, auditar_origem(), agora_sql(),
     ]);
+}
+
+/** Origem das próximas gravações na auditoria: tela (padrão), importacao, integracao, automatico. */
+function auditar_origem(?string $nova = null): string
+{
+    static $o = 'tela';
+    if ($nova !== null) $o = $nova;
+    return $o;
+}
+
+/* ---------- prioridades (Direção edita nome, cor e SLA) e configurações gerais ---------- */
+function prioridades(): array
+{
+    static $l = null;
+    if ($l === null) $l = array_map(fn ($p) => ['nivel' => (int) $p['nivel'], 'nome' => $p['nome'], 'cor' => $p['cor'], 'sla_horas' => (int) $p['sla_horas']],
+        q('SELECT * FROM prioridades ORDER BY ordem, nivel DESC')->fetchAll());
+    return $l;
+}
+function config_geral(string $k, string $padrao = ''): string
+{
+    $v = q('SELECT valor FROM config_geral WHERE chave = ?', [$k])->fetchColumn();
+    return $v === false ? $padrao : (string) $v;
+}
+function config_geral_set(string $k, string $v): void { q('REPLACE INTO config_geral (chave, valor) VALUES (?, ?)', [$k, $v]); }
+
+/** Avisa por e-mail os destinatários configurados para um tipo de alerta (lista separada por vírgula). */
+function alertar(string $tipo, string $assunto, string $texto): void
+{
+    foreach (array_filter(array_map('trim', explode(',', config_geral('alerta_' . $tipo)))) as $e)
+        if (filter_var($e, FILTER_VALIDATE_EMAIL)) { try { enviar_email($e, $assunto, $texto); } catch (Throwable $x) { error_log('[novameta] alerta: ' . $x->getMessage()); } }
 }
 
 function enviar_email(string $para, string $assunto, string $texto): bool

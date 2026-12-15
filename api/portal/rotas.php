@@ -4,14 +4,25 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/uniforme/alunos.php';
 require_once __DIR__ . '/usuarios.php';
+require_once __DIR__ . '/config.php';
 
 const PUBLICOS_FIN = ['sim', 'emitidos_nao_pagos', 'vencidos'];
 
 function rotas_portal(string $acao, string $metodo): never
 {
-    if ($metodo !== 'POST') throw new ErroApi('Use POST.', 405);
     $u = exigir_login();
+    if ($acao === 'auditoria_csv') { exigir_admin_portal($u); portal_auditoria_csv($_GET); }
+    if ($acao === 'prioridades') responder(['prioridades' => prioridades()]);
+    if ($metodo !== 'POST') throw new ErroApi('Use POST.', 405);
     $d = entrada();
+    if (in_array($acao, ['config', 'config_salvar', 'auditoria'], true)) {
+        exigir_admin_portal($u);
+        responder(match ($acao) {
+            'config' => portal_config(),
+            'config_salvar' => portal_config_salvar($u, $d),
+            'auditoria' => portal_auditoria($d),
+        });
+    }
     $pas = papeis($u, 'passeios');
     $uni = papeis($u, 'uniforme');
     if (str_starts_with($acao, 'usuarios')) {

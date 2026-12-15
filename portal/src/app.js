@@ -239,12 +239,15 @@ function Painel({eu}){
   const nav=[{items:[
     {id:'inicio', label:'Início', icon:'home', bdg:hj&&hj.itens&&hj.itens.length||null, bk:'warn'},
     ...(hj&&hj.ficha?[{id:'ficha', label:'Ficha do aluno', icon:'alunos'}]:[]),
-    ...(eu.admin?[{id:'usuarios', label:'Usuários', icon:'usuarios'}]:[]),
-  ]}];
+  ]}, ...(eu.admin?[{t:'Direção', items:[
+    {id:'usuarios', label:'Usuários e acessos', icon:'usuarios'},
+    {id:'config', label:'Configurações', icon:'config'},
+    {id:'auditoria', label:'Auditoria', icon:'escudo'},
+  ]}]:[])];
   const ir=v=>{ setView(v); lsSet('nm-portal-view',v); };
-  let v=view; if (v==='usuarios'&&!eu.admin) v='inicio'; if (v==='ficha'&&hj&&!hj.ficha) v='inicio';
+  let v=view; if (['usuarios','config','auditoria'].includes(v)&&!eu.admin) v='inicio'; if (v==='ficha'&&hj&&!hj.ficha) v='inicio';
   return html`<${Shell} portal nav=${nav} atual=${v} ir=${ir} quem=${eu.profile.nome} papel=${eu.admin?'Administrador':''}>
-    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='ficha'?html`<${Ficha}/>`:html`<${Inicio} eu=${eu} hoje=${hj}/>`}
+    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='config'?html`<${ConfigDirecao}/>`:v==='auditoria'?html`<${Auditoria}/>`:v==='ficha'?html`<${Ficha}/>`:html`<${Inicio} eu=${eu} hoje=${hj}/>`}
   <//>`;
 }
 
