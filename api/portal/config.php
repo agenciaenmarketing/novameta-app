@@ -16,7 +16,7 @@ function portal_config(): array
 {
     $al = [];
     foreach (ALERTAS as $k => $t) $al[] = ['tipo' => $k, 'nome' => $t, 'emails' => config_geral('alerta_' . $k)];
-    return ['prioridades' => prioridades(), 'alertas' => $al, 'bus' => BUS_AUDIT,
+    return ['prioridades' => prioridades(), 'alertas' => $al, 'bus' => BUS_AUDIT, 'avisos_categorias' => aviso_categorias(), 'alunos_situacoes' => aluno_situacoes(),
         'usuarios' => q('SELECT id, nome FROM usuarios ORDER BY nome')->fetchAll()];
 }
 
@@ -33,6 +33,8 @@ function portal_config_salvar(array $u, array $d): array
         if ($ant && ($ant['nome'] !== $nome || $ant['cor'] !== $cor || (int) $ant['sla_horas'] !== $sla))
             auditar('portal', 'prioridades', (string) $n, 'editar', $u['id'], $ant, compact('nome', 'cor', 'sla'));
     }
+    if (isset($d['avisos_categorias'])) avisos_config_salvar($u, (array) $d['avisos_categorias']);
+    if (isset($d['alunos_situacoes'])) alunos_config_salvar($u, (array) $d['alunos_situacoes']);
     foreach ((array) ($d['alertas'] ?? []) as $tipo => $emails) {
         if (!isset(ALERTAS[$tipo])) continue;
         $l = array_values(array_unique(array_filter(array_map(fn ($e) => strtolower(trim($e)), preg_split('/[,;\s]+/', (string) $emails)))));

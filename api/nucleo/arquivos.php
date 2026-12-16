@@ -55,7 +55,7 @@ function salvar_documento(string $b64, string $nome, string $bu, ?string $ref, s
     $dest = arquivos_dir() . '/' . $rel;
     if (!is_dir(dirname($dest)) && !mkdir(dirname($dest), 0750, true) && !is_dir(dirname($dest))) throw new RuntimeException('Sem pasta para arquivos: ' . dirname($dest));
     if (file_put_contents($dest, $bin) === false) throw new RuntimeException('Não gravou o arquivo em ' . $dest);
-    $nome = mb_substr(preg_replace('/[\x00-\x1f"\\\/]/u', '', $nome) ?: 'arquivo.' . $t[1], 0, 160);
+    $nome = mb_substr(preg_replace('#[\x00-\x1f"\\\\/]#u', '', $nome) ?: 'arquivo.' . $t[1], 0, 160);
     q('INSERT INTO arquivos (id, bu, ref, tipo, caminho, mime, bytes, nome, criado_por, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?)',
         [$id, $bu, $ref, $tipo, $rel, $t[0], strlen($bin), $nome, $usuario, agora_sql()]);
     return [$id, $bin, $t[1]];
@@ -88,7 +88,8 @@ function arquivo_servir(): never
     $id = (string) ($_GET['id'] ?? '');
     $a = e_uuid($id) ? q('SELECT * FROM arquivos WHERE id = ?', [$id])->fetch() : null;
     if (!$a) throw new ErroApi('Foto não encontrada.', 404);
-    if (!papeis($u, $a['bu']) && !admin_portal($u)) throw new ErroApi('Sem acesso a esta foto.', 403);
+    if ($a['bu'] === 'avisos') { require_once dirname(__DIR__) . '/portal/avisos.php'; if (!aviso_pode_ver_anexo($u, $a['ref'])) throw new ErroApi('Sem acesso a este anexo.', 403); }
+    elseif (!papeis($u, $a['bu']) && !admin_portal($u)) throw new ErroApi('Sem acesso a esta foto.', 403);
     $f = arquivos_dir() . '/' . $a['caminho'];
     if (!is_file($f)) throw new ErroApi('Foto não encontrada.', 404);
     header('Content-Type: ' . $a['mime']);

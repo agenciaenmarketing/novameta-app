@@ -910,6 +910,34 @@ input[type=time]{border:1px solid var(--line-2);background:var(--surface);border
 .mdl-h h2,.mdl-h h3{min-width:0;overflow-wrap:anywhere}
 .bar-filtros .searchbox{min-width:200px}
 @media (max-width:640px){.bar-filtros .searchbox{flex:1 1 100%;max-width:none}}
+/* Portal: avisos, linha do tempo do aluno, compras e painel da Direção */
+.btn.bad{color:var(--bad);border-color:var(--bad)}
+.av{padding:0;border-left:4px solid var(--pc,var(--line));overflow:hidden}
+.av.novo{box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 25%,transparent)}
+.av-h{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;width:100%;padding:14px 16px;cursor:pointer}
+.av-h:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.av-h .grow{min-width:200px}
+.av-h b{display:flex;gap:6px;align-items:center;font-weight:600;overflow-wrap:anywhere}
+.av-h .sub{font-size:12.5px;color:var(--ink-3)}
+.av-pills{justify-content:flex-end}
+.av-b{padding:0 16px 16px;border-top:1px solid var(--line)}
+.av-t{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px;line-height:1.55}
+.av-anx{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.av-anx img{max-width:220px;max-height:160px;border-radius:10px;border:1px solid var(--line);display:block;object-fit:cover}
+.av-anx .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av-alvos{max-height:220px;overflow:auto;padding:4px 0}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line)}
+.tl li{position:relative;display:flex;gap:12px;padding:6px 0 10px}
+.tl li::before{content:'';position:absolute;left:-20px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--ink-3)}
+.tl li.tl-ocorrencia::before{background:var(--bad)} .tl li.tl-saida::before,.tl li.tl-situacao::before{background:var(--warn)} .tl li.tl-matricula::before,.tl li.tl-rematricula::before{background:var(--ok)}
+.tl .tl-d{font-size:12.5px;color:var(--ink-3);min-width:78px;padding-top:2px}
+.tl li>div{min-width:0;overflow-wrap:anywhere} .tl .sub{font-size:12px;color:var(--ink-3)}
+.lin.cp{flex-wrap:wrap} .lin.cp>.grow{min-width:220px} .cp-acts{justify-content:flex-end}
+.pd{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:8px}
+.pd-c{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:12px 14px;color:inherit;text-decoration:none;cursor:pointer}
+.pd-c:hover{border-color:var(--ink-3)} .pd-c.warn{border-left-color:var(--warn)} .pd-c.bad{border-left-color:var(--bad)}
+.pd-c .grow{min-width:0} .pd-t{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3)} .pd-v{font-weight:600;font-size:15px}
+.pd-c .sub{font-size:12.5px;color:var(--ink-3)}
 </style>
 </head><body>
 <div id="app"><div class="gate"><div class="loading"><span class="spin"></span>Carregando…</div></div></div>
@@ -977,6 +1005,7 @@ const ICON = {
   home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   estoque:'<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11"/><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z"/><path d="M6 13h12"/><path d="M6 17h12"/>',
   historico:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  aviso:'<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
   compras:'<path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"/><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"/><circle cx="18" cy="20" r="2"/><circle cx="8" cy="20" r="2"/>',
   prazos:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
   painel:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
@@ -1144,6 +1173,298 @@ const LOGO_COR='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"
 const LOGO_NEG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 40 184 204"><path d="M171.3784 53.9311 C213.2484 42.224 213.2484 42.224 255.1184 42.224 C296.9884 42.224 296.9881 42.224 338.8581 53.9311 L344.8397 140.2398 C344.8395 170.9997 296.9881 211.9737 255.1184 241.2408 C213.2484 211.9737 165.3968 170.9997 165.3968 140.2398 L171.3784 53.9311 Z M177.0619 58.4269 L171.379 140.4278 C171.576 166.3339 212.413 201.1686 231.2161 216.1185 C239.0031 222.3096 246.9923 228.2683 255.1184 234.0303 C263.2445 228.2683 271.2336 222.3096 279.0207 216.1182 C297.824 201.1683 338.6605 166.3336 338.8575 140.4278 L333.1746 58.4269 C326.1841 56.4653 319.1757 54.5009 312.1393 52.7394 C306.6636 51.3686 301.1732 50.1568 295.5699 49.4036 C290.2133 48.6836 284.8377 48.3922 279.4365 48.2479 C271.3436 48.0319 263.2147 48.0776 255.1184 48.0776 C247.0221 48.0776 238.8932 48.0319 230.8003 48.2479 C225.3988 48.3922 220.0235 48.6836 214.6666 49.4036 C209.0631 50.1568 203.5729 51.3686 198.0972 52.7394 C191.0608 54.5009 184.0524 56.4653 177.0619 58.4269 Z M182.7482 62.8886 L177.3629 140.5916 C177.7686 163.8522 218.16 198.1962 234.9882 211.5754 C241.5657 216.805 248.2894 221.8671 255.1184 226.7833 C261.9476 221.8671 268.6714 216.805 275.2489 211.5754 C292.0771 198.1962 332.4677 163.8522 332.8736 140.5916 L327.4889 62.8886 C316.7535 59.8184 305.4115 56.6348 294.7558 55.2027 C282.0813 53.4991 267.9097 53.9308 255.1184 53.9308 C242.3273 53.9308 228.155 53.4991 215.4807 55.2027 C204.8255 56.6348 193.4827 59.8184 182.7482 62.8886 Z M185.0219 64.6773 L179.7571 140.6483 C180.0607 154.0128 195.0163 171.1755 203.8898 180.4405 C213.9231 190.9165 225.1083 200.704 236.4968 209.7581 C242.5907 214.6037 248.8073 219.3015 255.1184 223.8735 C261.4297 219.3015 267.6461 214.6037 273.7406 209.7581 C285.1288 200.7034 296.3137 190.9159 306.3472 180.4399 C315.2203 171.1755 330.1758 154.0128 330.4794 140.6483 L325.2146 64.6773 C315.1519 61.8029 304.7961 58.9156 294.4304 57.522 C281.5554 55.7915 268.0971 56.2723 255.1184 56.2723 C242.1391 56.2723 228.6816 55.7915 215.8061 57.522 C205.4404 58.9156 195.0843 61.8029 185.0219 64.6773 Z M230.0304 110.6923 L230.0304 79.1178 L223.4166 79.1178 L223.4166 63.8819 L246.1802 63.8819 L263.2929 92.6008 L263.2929 79.1178 L256.6791 79.1178 L256.6791 63.8819 L286.8197 63.8819 L286.8197 79.1178 L280.2061 79.1178 L280.2061 125.9283 L264.0566 125.9283 L246.9436 97.2094 L246.9436 110.6923 L253.5571 110.6923 L253.5571 125.9283 L223.4166 125.9283 L223.4166 110.6923 L230.0304 110.6923 L230.0304 110.6923 Z M229.4603 175.7143 L229.4603 144.3926 L223.4166 144.3926 L223.4166 129.1476 L244.6064 129.1476 L255.619 154.7254 L266.5913 129.1476 L286.8197 129.1476 L286.8197 144.3926 L280.7762 144.3926 L280.7762 175.7143 L286.8197 175.7143 L286.8197 190.9593 L259.8562 190.9593 L259.8562 184.405 L255.7953 194.1208 L251.0912 183.2043 L251.0912 190.9593 L223.4166 190.9593 L223.4166 175.7143 L229.4603 175.7143 L229.4603 175.7143 Z M263.4888 175.7143 L265.9045 175.7143 L265.9201 169.8976 L263.4888 175.7143 L263.4888 175.7143 Z M247.8634 175.7143 L245.2252 169.592 L245.2252 175.7143 L247.8634 175.7143 Z  M225.2112 124.1722 L225.2112 112.4481 L231.8247 112.4481 L231.8247 77.3617 L225.2112 77.3617 L225.2112 65.6379 L245.1492 65.6379 L265.0873 99.0981 L265.0873 77.3617 L258.4738 77.3617 L258.4738 65.6379 L285.0253 65.6379 L285.0253 77.3617 L278.4118 77.3617 L278.4118 124.1722 L265.0873 124.1722 L245.1492 90.7118 L245.1492 112.4481 L251.7627 112.4481 L251.7627 124.1722 L225.2112 124.1722 L225.2112 124.1722 Z M225.2112 189.2001 L225.2112 177.4732 L231.2546 177.4732 L231.2546 142.6337 L225.2112 142.6337 L225.2112 130.9065 L243.4161 130.9065 L255.6218 159.2563 L267.7833 130.9065 L285.0253 130.9065 L285.0253 142.6337 L278.9819 142.6337 L278.9819 177.4732 L285.0253 177.4732 L285.0253 189.2001 L261.6506 189.2001 L261.6506 177.4732 L267.6943 177.4732 L267.7388 160.9072 L255.7701 189.5417 L243.4309 160.9072 L243.4309 177.4732 L249.2969 177.4732 L249.2969 189.2001 L225.2112 189.2001 Z  M227.0055 122.4162 L249.9684 122.4162 L249.9684 114.2042 L243.3549 114.2042 L243.3549 84.2145 L266.1182 122.4162 L276.6175 122.4162 L276.6175 75.6057 L283.231 75.6057 L283.231 67.394 L260.2681 67.394 L260.2681 75.6057 L266.8819 75.6057 L266.8819 105.5957 L244.1183 67.394 L227.0055 67.394 L227.0055 75.6057 L233.619 75.6057 L233.619 114.2042 L227.0055 114.2042 L227.0055 122.4162 L227.0055 122.4162 Z M227.0055 187.4412 L247.5023 187.4412 L247.5023 179.2321 L241.6365 179.2321 L241.6365 152.2225 L255.7449 184.9626 L269.5575 151.9169 L269.4841 179.2321 L263.4452 179.2321 L263.4452 187.4412 L283.231 187.4412 L283.231 179.2321 L277.1875 179.2321 L277.1875 140.8745 L283.231 140.8745 L283.231 132.6657 L268.9753 132.6657 L255.6249 163.7872 L242.2259 132.6657 L227.0055 132.6657 L227.0055 140.8745 L233.0493 140.8745 L233.0493 179.2321 L227.0055 179.2321 L227.0055 187.4412 Z " fill="#FFFFFF" fill-rule="evenodd"></path></svg>';
 const Logo = ({neg, h=40}) => html`<span class="logo" style=${{height:h+'px',width:(h*0.9)+'px'}} role="img" aria-label="Colégio Nova Meta" dangerouslySetInnerHTML=${{__html: neg? LOGO_NEG : LOGO_COR}}></span>`;
 
+/* ================= Portal: Alunos (lista com situação e filtros) e ficha do aluno =================
+   Situação (Ativo, Ex-aluno, Transferido, Trancado, Pré-matrícula; lista editável em Configurações), filtros por situação,
+   turma, segmento e anos de entrada/saída, CSV, e a ficha com linha do tempo (matrícula, rematrícula, saída, ocorrências, observações). */
+const RESP={sim:['Vai','ok'],nao:['Não vai','bad'],pendente:['Sem resposta','warn']};
+const COB={pago:['Pago','ok'],emitido:['A vencer',''],nao_emitido:['A emitir',''],isento:['Isento',''],cancelado:['Cancelado',''],reembolsado:['Reembolsado','']};
+const ITEM={chegou:'pronto p/ retirada',aguardando:'aguardando confecção',cancelado:'cancelado',trocado:'trocado',devolvido:'devolvido'};
+const SIT_COR={ativo:'ok', ex_aluno:'', transferido:'warn', trancado:'bad', pre_matricula:'warn'};
+const sitNome=(l,k)=>((l||[]).find(s=>s.k===k)||{}).nome||k||'—';
+
+function Alunos(){
+  const [f,setF]=useState({q:'', situacao:lsGet('nm-al-sit')??'ativo', turma_id:'', segmento:'', ano_entrada:'', ano_saida:''});
+  const [d,setD]=useState(null); const [abre,setAbre]=useState(null); const t=useRef(0);
+  async function carregar(){ try{ setD(await api('portal/alunos',f)); }catch(e){ toast(e.message,'erro'); } }
+  useEffect(()=>{ clearTimeout(t.current); t.current=setTimeout(carregar, f.q?300:0); },[f]);
+  const up=(k,v)=>{ setF(x=>({...x,[k]:v})); if(k==='situacao') lsSet('nm-al-sit',v); };
+  const csv='/api/portal/alunos_csv?'+new URLSearchParams(Object.fromEntries(Object.entries(f).filter(([,v])=>v))).toString();
+  const segs=d?[...new Set(d.turmas.map(t=>t.segmento).filter(Boolean))]:[];
+  if (abre) return html`<${FichaAluno} id=${abre} voltar=${()=>{ setAbre(null); carregar(); }}/>`;
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('alunos')}</span><div class="grow"><h1>Alunos</h1><p class="sub">Situação, histórico e o que cada aluno tem em eventos e uniformes.</p></div>
+      <a class="btn" href=${csv}>${I('baixar')} Exportar CSV</a></div>
+    ${d?html`<div class="seg wrap cur-funil" role="group" aria-label="Situação"><button class=${!f.situacao?'on':''} onClick=${()=>up('situacao','')}>Todas <span class="n">${Object.values(d.por_situacao).reduce((a,b)=>a+(+b),0)}</span></button>${d.situacoes.map(s=>html`<button class=${f.situacao===s.k?'on':''} onClick=${()=>up('situacao',f.situacao===s.k?'':s.k)}>${s.nome} <span class="n">${d.por_situacao[s.k]||0}</span></button>`)}</div>`:null}
+    <div class="bar-filtros">
+      <${SearchBox} value=${f.q} onInput=${v=>up('q',v)} placeholder="Nome do aluno, do responsável ou matrícula"/>
+      ${d?html`<select class="inline-input" aria-label="Segmento" value=${f.segmento} onChange=${e=>up('segmento',e.target.value)}><option value="">Todos os segmentos</option>${segs.map(s=>html`<option>${s}</option>`)}</select>
+      <select class="inline-input" aria-label="Turma" value=${f.turma_id} onChange=${e=>up('turma_id',e.target.value)}><option value="">Todas as turmas</option>${d.turmas.filter(t=>!f.segmento||t.segmento===f.segmento).map(t=>html`<option value=${t.id}>${t.nome}${t.ano_letivo?' ('+t.ano_letivo+')':''}</option>`)}</select>
+      <select class="inline-input" aria-label="Ano de entrada" value=${f.ano_entrada} onChange=${e=>up('ano_entrada',e.target.value)}><option value="">Entrada: todos</option>${d.anos.map(a=>html`<option>${a}</option>`)}</select>
+      <select class="inline-input" aria-label="Ano de saída" value=${f.ano_saida} onChange=${e=>up('ano_saida',e.target.value)}><option value="">Saída: todos</option>${d.anos.map(a=>html`<option>${a}</option>`)}</select>`:null}
+    </div>
+    ${!d?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:!d.alunos.length?html`<${Empty} t="Nenhum aluno com esses filtros."/>`:html`
+      <p class="small muted" style="margin:0 0 8px">${d.alunos.length}${d.limite?'+ (mostrando os 500 primeiros; refine a busca)':''} aluno(s)</p>
+      <div class="lst">${d.alunos.map(a=>html`<button class="lin aud" onClick=${()=>setAbre(a.id)}>
+        <div class="grow"><b>${a.nome}</b><div class="sub">${a.turma||'sem turma'}${a.responsavel?' · '+a.responsavel:''}${a.ano_entrada?' · entrou em '+a.ano_entrada:''}${a.ano_saida?' · saiu em '+a.ano_saida:''}</div></div>
+        ${Pill(sitNome(d.situacoes,a.situacao), SIT_COR[a.situacao]||'')}${I('right')}</button>`)}</div>`}
+  </div>`;
+}
+
+function FichaAluno({id, voltar}){
+  const [f,setF]=useState(null); const [erro,setErro]=useState(''); const [mod,setMod]=useState(null);
+  async function carregar(){ try{ setF(await api('portal/ficha',{id})); }catch(e){ setErro(e.message); } }
+  useEffect(()=>{ carregar(); },[id]);
+  const h=hoje();
+  if (erro) return html`<div><button class="btn" onClick=${voltar}>${I('left')} Voltar</button><${Aviso} erro=${erro}/></div>`;
+  if (!f) return html`<div class="loading"><span class="spin"></span>Carregando…</div>`;
+  const a=f.aluno;
+  return html`<div>
+    <button class="btn" style="margin-bottom:12px" onClick=${voltar}>${I('left')} Alunos</button>
+    <div class="card pad ficha">
+      <div class="row gap8 wrap" style="align-items:flex-start"><div class="grow"><h2 style="font-family:var(--f-display);font-size:22px">${a.nome}</h2>
+        <p class="small ink2">${a.turma||'sem turma'} · matrícula ${a.matricula}${a.ano_entrada?' · entrou em '+a.ano_entrada:''}${a.ano_saida?' · saiu em '+a.ano_saida:''}</p></div>
+        ${Pill(sitNome(f.situacoes,a.situacao), SIT_COR[a.situacao]||'')}</div>
+      <p class="small ink2">Responsável: ${a.responsavel||'não informado'}${a.telefone?' · '+a.telefone:''}${a.email?' · '+a.email:''}</p>
+      ${f.pode_editar?html`<div class="row gap8 wrap" style="margin-top:10px"><button class="btn" onClick=${()=>setMod('sit')}>${I('edit')} Mudar situação</button><button class="btn" onClick=${()=>setMod('nota')}>${I('plus')} Registrar na linha do tempo</button></div>`:null}
+      <h5>Linha do tempo</h5>
+      ${f.historico.length?html`<ol class="tl">${f.historico.map(e=>html`<li class=${'tl-'+e.tipo}><span class="tl-d">${fData(e.data)}</span><div><b>${f.tipos[e.tipo]||e.tipo}${e.tipo==='situacao'||e.tipo==='saida'?': '+sitNome(f.situacoes,e.de)+' → '+sitNome(f.situacoes,e.para):''}</b>
+          ${e.texto?html`<div class="small">${e.texto}</div>`:null}<div class="sub">${e.por||'Sistema'}</div></div></li>`)}</ol>`
+        :html`<p class="small ink2">Nada registrado ainda.${a.criado_em?' Cadastrado em '+fData(a.criado_em)+'.':''}</p>`}
+      ${f.eventos?html`<h5>Eventos</h5>${f.eventos.length?html`<div class="lst">${f.eventos.map(e=>{
+          let c=e.cobranca?(COB[e.cobranca]||[e.cobranca,'']):null;
+          if (e.cobranca==='emitido'&&e.vencimento&&e.vencimento<h) c=['Vencido','bad'];
+          const val=e.cobranca==='pago'? brl(e.valor_pago??e.valor)+' em '+fData(e.pago_em) : (e.valor!=null? brl(e.valor)+(e.vencimento?' · vence '+fData(e.vencimento):'') : '');
+          const r=RESP[e.resposta]||[e.resposta,''];
+          return html`<div class="lin"><div class="grow"><a href=${'/passeios/passeios/'+e.passeio_id}><b>${e.nome}</b></a><div class="sub">${fData(e.data)}${val&&e.resposta==='sim'?' · '+val:''}</div></div>
+            <div class="row gap6 wrap">${Pill(r[0],r[1])}${c&&e.resposta==='sim'?Pill(c[0],c[1]):null}</div></div>`; })}</div>`
+        : html`<p class="small ink2">Nenhum evento.</p>`}`:null}
+      ${f.uniforme?html`<h5>Uniformes</h5>${f.uniforme.length?html`<div class="lst">${f.uniforme.map(v=>html`<div class="lin">
+          <div class="grow"><b>${v.numero?'Venda nº '+v.numero+' · ':''}${fData(v.data)}</b>
+            <div class="sub">${v.itens.map(i=>i.nome+' '+i.tamanho+(i.qtd>1?' ×'+i.qtd:'')+(ITEM[i.status]?' ('+ITEM[i.status]+')':'')).join('; ')}</div></div>
+          ${v.cancelada?Pill('Cancelada'):v.saldo>0?Pill('Falta '+brl(v.saldo),'bad'):Pill('Pago','ok')}</div>`)}</div>`
+        : html`<p class="small ink2">Nenhuma compra de uniforme.</p>`}`:null}
+    </div>
+    ${mod==='sit'?html`<${MudarSituacao} f=${f} fechar=${()=>setMod(null)} feito=${()=>{ setMod(null); toast('Situação atualizada.'); carregar(); }}/>`:null}
+    ${mod==='nota'?html`<${AnotarAluno} f=${f} fechar=${()=>setMod(null)} feito=${()=>{ setMod(null); toast('Registrado.'); carregar(); }}/>`:null}
+  </div>`;
+}
+
+function MudarSituacao({f, fechar, feito}){
+  const [x,setX]=useState({situacao:f.aluno.situacao, data:hoje(), motivo:''}); const [busy,setBusy]=useState(false); const [erro,setErro]=useState('');
+  async function ok(e){ e.preventDefault(); setBusy(true); setErro('');
+    try{ await api('portal/aluno_situacao',{id:f.aluno.id, ...x}); feito(); }catch(er){ setErro(er.message); setBusy(false); } }
+  return html`<${Modal} title=${'Situação de '+f.aluno.nome} onClose=${fechar}>
+    <form class="stack gap12" onSubmit=${ok}>
+      <${Fld} label="Nova situação"><select value=${x.situacao} onChange=${e=>setX({...x, situacao:e.target.value})}>${f.situacoes.map(s=>html`<option value=${s.k}>${s.nome}</option>`)}</select><//>
+      <${Fld} label="Data"><input type="date" required value=${x.data} onInput=${e=>setX({...x, data:e.target.value})}/><//>
+      <${Fld} label="Motivo" hint="Fica no histórico do aluno e na auditoria."><textarea required rows="3" maxlength="1000" value=${x.motivo} onInput=${e=>setX({...x, motivo:e.target.value})}></textarea><//>
+      <${Aviso} erro=${erro}/>
+      <div class="row"><button class="btn pri right" disabled=${busy||x.situacao===f.aluno.situacao||!x.motivo.trim()}>${busy?'Salvando…':'Salvar'}</button></div>
+    </form>
+  <//>`;
+}
+
+function AnotarAluno({f, fechar, feito}){
+  const tipos=Object.entries(f.tipos).filter(([k])=>k!=='saida');
+  const [x,setX]=useState({tipo:'observacao', data:hoje(), texto:''}); const [busy,setBusy]=useState(false); const [erro,setErro]=useState('');
+  async function ok(e){ e.preventDefault(); setBusy(true); setErro('');
+    try{ await api('portal/aluno_anotar',{id:f.aluno.id, ...x}); feito(); }catch(er){ setErro(er.message); setBusy(false); } }
+  return html`<${Modal} title="Registrar na linha do tempo" onClose=${fechar}>
+    <form class="stack gap12" onSubmit=${ok}>
+      <${Fld} label="Tipo"><div class="seg wrap">${tipos.map(([k,t])=>html`<button type="button" class=${x.tipo===k?'on':''} onClick=${()=>setX({...x, tipo:k})}>${t}</button>`)}</div><//>
+      <${Fld} label="Data"><input type="date" required value=${x.data} onInput=${e=>setX({...x, data:e.target.value})}/><//>
+      <${Fld} label="Descrição"><textarea rows="3" maxlength="1000" value=${x.texto} onInput=${e=>setX({...x, texto:e.target.value})}></textarea><//>
+      <${Aviso} erro=${erro}/>
+      <div class="row"><button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Registrar'}</button></div>
+    </form>
+  <//>`;
+}
+
+/* ================= Portal: Avisos internos =================
+   Lista do que está no ar para a pessoa (fixados primeiro), "Li e entendi" quando o aviso pede confirmação,
+   e a gestão (administrador): criar/editar com público-alvo, agenda, anexos, e o relatório de quem leu. */
+const AV_PUB = {todos:'Todos', perfil:'Por perfil', setor:'Por setor', pessoa:'Pessoas'};
+const AV_SIT = {agendado:['Agendado','warn'], expirado:['Expirado',''], no_ar:['No ar','ok']};
+function dtLocal(iso){ if(!iso) return ''; const d=new Date(iso); const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); }
+function lerArquivo(file){ return new Promise((ok,er)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>er(new Error('Não leu o arquivo.')); r.readAsDataURL(file); }); }
+function ehVideo(l){ return /youtu\.?be|vimeo|drive\.google/i.test(l); }
+
+function Avisos({eu, mudou}){
+  const [d,setD]=useState(null); const [gestao,setGestao]=useState(false); const [cat,setCat]=useState('');
+  const [ed,setEd]=useState(null); const [lei,setLei]=useState(null); const [abre,setAbre]=useState(null);
+  async function carregar(){ try{ const r=await api('portal/avisos',{gestao, categoria:cat}); setD(r); mudou&&mudou(r.nao_lidos); }catch(e){ toast(e.message,'erro'); } }
+  useEffect(()=>{ carregar(); },[gestao,cat]);
+  async function ler(a){ try{ const r=await api('portal/aviso_ler',{id:a.id}); setD(x=>({...x, avisos:x.avisos.map(v=>v.id===a.id?{...v, lido_em:new Date().toISOString()}:v)})); mudou&&mudou(r.nao_lidos); if(a.exige_leitura) toast('Leitura confirmada.'); }catch(e){ toast(e.message,'erro'); } }
+  function abrir(a){ setAbre(abre===a.id?null:a.id); if(!gestao&&!a.lido_em&&!a.exige_leitura) ler(a); }
+  async function excluir(a){ try{ setD(await api('portal/aviso_excluir',{id:a.id})); setEd(null); toast('Aviso excluído.'); }catch(e){ toast(e.message,'erro'); } }
+  if (!d) return html`<div class="loading"><span class="spin"></span>Carregando…</div>`;
+  const pode=d.gestao;
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('aviso')}</span><div class="grow"><h1>Avisos</h1><p class="sub">${gestao?'Gestão: todos os avisos, inclusive agendados e expirados.':'Comunicados da escola para você.'}</p></div>
+      ${pode?html`<div class="row gap8 wrap"><button class=${'btn'+(gestao?' on':'')} onClick=${()=>setGestao(!gestao)}>${I(gestao?'left':'config')} ${gestao?'Ver como leitor':'Gestão'}</button><button class="btn pri" onClick=${()=>setEd({})}>${I('plus')} Novo aviso</button></div>`:null}</div>
+    <div class="seg wrap cur-funil" role="group" aria-label="Categoria"><button class=${!cat?'on':''} onClick=${()=>setCat('')}>Todas</button>${d.categorias.map(c=>html`<button class=${cat===c?'on':''} onClick=${()=>setCat(cat===c?'':c)}>${c}</button>`)}</div>
+    ${!d.avisos.length?html`<${Empty} t=${gestao?'Nenhum aviso criado ainda.':'Nenhum aviso para você agora.'}/>`:html`<div class="stack gap10 avisos">${d.avisos.map(a=>{ const aberto=abre===a.id; const s=AV_SIT[a.situacao];
+      return html`<article class=${'card pad av'+(a.fixado?' fix':'')+(!gestao&&!a.lido_em?' novo':'')} style=${'--pc:'+prioDe(a.prioridade).cor}>
+        <button class="av-h" onClick=${()=>abrir(a)} aria-expanded=${aberto}>
+          <div class="grow"><b>${a.fixado?I('bandeira','ic sm'):null}${a.titulo}</b>
+            <div class="sub">${fData(a.publicar_em)} ${fHora(a.publicar_em)}${a.autor?' · '+a.autor:''}${a.expira_em?' · até '+fData(a.expira_em):''}</div></div>
+          <div class="row gap6 wrap av-pills">${a.categoria?Pill(a.categoria):null}${a.prioridade>0?PrioPill(a.prioridade):null}
+            ${gestao&&s?Pill(s[0],s[1]):null}${gestao&&a.leitura?Pill('Leram '+a.leitura.lidos+'/'+a.leitura.total, a.leitura.lidos<a.leitura.total?'warn':'ok'):null}
+            ${!gestao&&!a.lido_em?Pill('Novo','bad'):null}${!gestao&&a.exige_leitura&&a.lido_em?Pill('Lido','ok'):null}</div>
+        </button>
+        ${aberto?html`<div class="av-b">
+          <div class="av-t">${a.texto}</div>
+          ${a.anexos.length||a.links.length?html`<div class="av-anx">
+            ${a.anexos.filter(x=>/^image\//.test(x.mime)).map(x=>html`<a href=${fotoUrl(x.id)} target="_blank" rel="noopener"><img loading="lazy" src=${fotoUrl(x.id)} alt=${x.nome}/></a>`)}
+            ${a.anexos.filter(x=>!/^image\//.test(x.mime)).map(x=>html`<a class="btn" href=${fotoUrl(x.id)} target="_blank" rel="noopener">${I('baixar')} ${x.nome}</a>`)}
+            ${a.links.map(l=>html`<a class="btn" href=${l} target="_blank" rel="noopener noreferrer">${I('externo')} ${ehVideo(l)?'Assistir vídeo':'Abrir link'}</a>`)}
+          </div>`:null}
+          <div class="row gap8 wrap" style="margin-top:12px">
+            ${!gestao&&a.exige_leitura&&!a.lido_em?html`<button class="btn pri" onClick=${()=>ler(a)}>${I('check')} Li e entendi</button>`:null}
+            ${!gestao&&a.lido_em&&a.exige_leitura?html`<span class="small muted">Você confirmou a leitura em ${fData(a.lido_em)} ${fHora(a.lido_em)}.</span>`:null}
+            ${gestao?html`<button class="btn" onClick=${()=>setEd(a)}>${I('edit')} Editar</button>${a.exige_leitura?html`<button class="btn" onClick=${()=>setLei(a)}>${I('usuarios')} Quem leu</button>`:null}
+              <span class="small muted">Público: ${AV_PUB[a.publico_tipo]}${a.publico_valores.length?' ('+a.publico_valores.map(v=>(d.opcoes&&(d.opcoes.setores[v]||d.opcoes.perfis[v]||(d.opcoes.pessoas.find(p=>p.id===v)||{}).nome))||v).join(', ')+')':''}</span>`:null}
+          </div>
+        </div>`:null}
+      </article>`; })}</div>`}
+    ${ed?html`<${AvisoEd} a=${ed} cats=${d.categorias} op=${d.opcoes} fechar=${()=>setEd(null)} excluir=${excluir} salvo=${r=>{ setD(r); setEd(null); setGestao(true); toast('Aviso salvo.'); }}/>`:null}
+    ${lei?html`<${AvisoLeituras} a=${lei} fechar=${()=>setLei(null)}/>`:null}
+  </div>`;
+}
+
+function AvisoEd({a, cats, op, fechar, salvo, excluir}){
+  const novo=!a.id;
+  const [f,setF]=useState({titulo:a.titulo||'', texto:a.texto||'', categoria:a.categoria||cats[0]||'', prioridade:a.prioridade||0,
+    publico_tipo:a.publico_tipo||'todos', publico_valores:a.publico_valores||[], publicar_em:dtLocal(a.publicar_em), expira_em:dtLocal(a.expira_em),
+    fixado:!!a.fixado, exige_leitura:!!a.exige_leitura, links:(a.links||[]).join('\n')});
+  const [novos,setNovos]=useState([]); const [rem,setRem]=useState([]); const [busy,setBusy]=useState(false); const [erro,setErro]=useState(''); const [conf,setConf]=useState(false);
+  const up=(k,v)=>setF(x=>({...x,[k]:v}));
+  const opcoes=f.publico_tipo==='setor'?Object.entries(op.setores):f.publico_tipo==='perfil'?Object.entries(op.perfis):f.publico_tipo==='pessoa'?op.pessoas.map(p=>[p.id,p.nome]):[];
+  const marca=k=>up('publico_valores', f.publico_valores.includes(k)?f.publico_valores.filter(x=>x!==k):[...f.publico_valores,k]);
+  async function anexar(e){ const fs=[...e.target.files]; e.target.value='';
+    for (const file of fs){ try{
+      if (/^image\//.test(file.type)) setNovos(x=>[...x,{nome:file.name, dados:null, img:true, p:comprimirFoto(file,1600,0.8)}]);
+      else if (file.type==='application/pdf'||/\.pdf$/i.test(file.name)){ if(file.size>8*1024*1024) throw new Error(file.name+': máx. 8 MB.'); setNovos(x=>[...x,{nome:file.name, dados:null, p:lerArquivo(file)}]); }
+      else throw new Error(file.name+': envie PDF ou imagem.');
+    }catch(er){ toast(er.message,'erro'); } } }
+  async function salvar(e){ e.preventDefault(); setBusy(true); setErro('');
+    try{
+      const an=await Promise.all(novos.map(async n=>({nome:n.nome, dados:await n.p})));
+      const r=await api('portal/aviso_salvar',{aviso:{...f, id:a.id||'', links:f.links.split(/\s+/).filter(Boolean), anexos_novos:an, anexos_remover:rem}});
+      salvo(r);
+    }catch(er){ setErro(er.message); setBusy(false); } }
+  return html`<${Modal} title=${novo?'Novo aviso':'Editar aviso'} onClose=${fechar} wide>
+    <form class="stack gap12" onSubmit=${salvar}>
+      <${Fld} label="Título"><input required maxlength="160" value=${f.titulo} onInput=${e=>up('titulo',e.target.value)}/><//>
+      <${Fld} label="Texto"><textarea required rows="6" maxlength="10000" value=${f.texto} onInput=${e=>up('texto',e.target.value)}></textarea><//>
+      <div class="cfg-grid">
+        <${Fld} label="Categoria"><select value=${f.categoria} onChange=${e=>up('categoria',e.target.value)}>${cats.map(c=>html`<option>${c}</option>`)}</select><//>
+        <${Fld} label="Prioridade"><${PrioSeg} v=${f.prioridade} set=${v=>up('prioridade',v)}/><//>
+      </div>
+      <${Fld} label="Para quem"><div class="seg wrap">${Object.entries(AV_PUB).map(([k,t])=>html`<button type="button" class=${f.publico_tipo===k?'on':''} onClick=${()=>setF(x=>({...x, publico_tipo:k, publico_valores:[]}))}>${t}</button>`)}</div><//>
+      ${opcoes.length?html`<div class="chks av-alvos">${opcoes.map(([k,t])=>html`<label class="chk"><input type="checkbox" checked=${f.publico_valores.includes(k)} onChange=${()=>marca(k)}/> ${t}</label>`)}</div>`:null}
+      <div class="cfg-grid">
+        <${Fld} label="Publicar em" hint="Vazio: agora."><input type="datetime-local" value=${f.publicar_em} onInput=${e=>up('publicar_em',e.target.value)}/><//>
+        <${Fld} label="Expira em" hint="Vazio: não expira."><input type="datetime-local" value=${f.expira_em} onInput=${e=>up('expira_em',e.target.value)}/><//>
+      </div>
+      <div class="row gap16 wrap"><label class="chk"><input type="checkbox" checked=${f.fixado} onChange=${e=>up('fixado',e.target.checked)}/> Fixar no topo</label>
+        <label class="chk"><input type="checkbox" checked=${f.exige_leitura} onChange=${e=>up('exige_leitura',e.target.checked)}/> Pedir confirmação de leitura</label></div>
+      <${Fld} label="Links (vídeo ou página)" hint="Um por linha, começando com https://"><textarea rows="2" value=${f.links} onInput=${e=>up('links',e.target.value)} placeholder="https://youtu.be/…"></textarea><//>
+      <${Fld} label="Anexos (PDF ou imagem)">
+        <div class="stack gap6">
+          ${(a.anexos||[]).filter(x=>!rem.includes(x.id)).map(x=>html`<div class="row gap8"><span class="grow small">${I('baixar','ic sm')} ${x.nome}</span><button type="button" class="icon-btn" aria-label="Remover anexo" onClick=${()=>setRem([...rem,x.id])}>${I('trash','ic sm')}</button></div>`)}
+          ${novos.map((x,i)=>html`<div class="row gap8"><span class="grow small">${I('plus','ic sm')} ${x.nome}</span><button type="button" class="icon-btn" aria-label="Tirar anexo" onClick=${()=>setNovos(novos.filter((_,j)=>j!==i))}>${I('x','ic sm')}</button></div>`)}
+          <label class="btn" style="align-self:flex-start">${I('plus')} Anexar arquivo<input type="file" accept="application/pdf,image/*" multiple hidden onChange=${anexar}/></label>
+        </div><//>
+      <${Aviso} erro=${erro}/>
+      <div class="row gap8 wrap">
+        ${!novo?(conf?html`<span class="small">Excluir este aviso?</span><button type="button" class="btn bad" onClick=${()=>excluir(a)}>Sim, excluir</button><button type="button" class="btn" onClick=${()=>setConf(false)}>Não</button>`
+          :html`<button type="button" class="btn" onClick=${()=>setConf(true)}>${I('trash')} Excluir</button>`):null}
+        <button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Salvar aviso'}</button>
+      </div>
+    </form>
+  <//>`;
+}
+
+function AvisoLeituras({a, fechar}){
+  const [r,setR]=useState(null);
+  useEffect(()=>{ api('portal/aviso_leituras',{id:a.id}).then(setR, e=>{ toast(e.message,'erro'); fechar(); }); },[]);
+  const lidos=r?r.pessoas.filter(p=>p.lido_em):[]; const falta=r?r.pessoas.filter(p=>!p.lido_em):[];
+  return html`<${Modal} title=${'Quem leu: '+a.titulo} onClose=${fechar}>
+    ${!r?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:html`<div class="stack gap12">
+      <p class="small">${lidos.length} de ${r.pessoas.length} confirmaram a leitura.</p>
+      <h5 class="grupo-h">Ainda não leram (${falta.length})</h5>
+      ${falta.length?html`<div class="lst">${falta.map(p=>html`<div class="lin"><div class="grow"><b>${p.nome}</b><div class="sub">${p.email}</div></div>${Pill('Pendente','warn')}</div>`)}</div>`:html`<p class="small muted">Todos leram.</p>`}
+      <h5 class="grupo-h">Leram (${lidos.length})</h5>
+      ${lidos.length?html`<div class="lst">${lidos.map(p=>html`<div class="lin"><div class="grow"><b>${p.nome}</b><div class="sub">${fData(p.lido_em)} ${fHora(p.lido_em)}</div></div>${Pill('Lido','ok')}</div>`)}</div>`:html`<p class="small muted">Ninguém leu ainda.</p>`}
+    </div>`}
+  <//>`;
+}
+
+/* ================= Portal: Central de Compras e Painel da Direção =================
+   Compras: tudo abaixo do mínimo (Limpeza e outros estoques comuns, Cozinha) + material pedido pela Manutenção,
+   agrupado por módulo ou por fornecedor, com status pendente → pedido → recebido.
+   Painel: cartões do dia para a Direção (aparece no Início do administrador). */
+const CP_ST = {pendente:['Pendente','warn'], pedido:['Pedido feito',''], recebido:['Recebido','ok']};
+const qtdF2 = n => n==null?'':(+n).toLocaleString('pt-BR',{maximumFractionDigits:3});
+
+function Compras(){
+  const [d,setD]=useState(null); const [por,setPor]=useState(lsGet('nm-cp-por')||'modulo'); const [mod,setMod]=useState(''); const [rec,setRec]=useState(null);
+  useEffect(()=>{ api('portal/compras',{}).then(setD, e=>toast(e.message,'erro')); },[]);
+  async function mudar(i, status, qtd){ try{ setD(await api('portal/compra_status',{chave:i.chave, status, qtd:qtd||0})); setRec(null);
+      toast(status==='recebido'?(i.chave.startsWith('man:')?'Recebido. A tarefa voltou para "A fazer" na Manutenção.':i.chave.startsWith('coz:')?'Recebido. Lance a entrada (nota) na Cozinha.':'Recebido. Entrada lançada no estoque.'):status==='pedido'?'Marcado como pedido.':'Voltou para pendente.'); }
+    catch(e){ toast(e.message,'erro'); } }
+  if (!d) return html`<div class="loading"><span class="spin"></span>Carregando…</div>`;
+  const itens=d.itens.filter(i=>!mod||i.modulo===mod);
+  const chave=i=>por==='modulo'?(d.modulos[i.modulo]||i.modulo):i.fornecedor;
+  const grupos={}; itens.forEach(i=>{ (grupos[chave(i)]=grupos[chave(i)]||[]).push(i); });
+  const cont=s=>d.itens.filter(i=>i.status===s).length;
+  return html`<div>
+    <div class="pagehead"><span class="ph-ic">${I('compras')}</span><div class="grow"><h1>Central de Compras</h1><p class="sub">Tudo que está abaixo do mínimo nos sistemas e o material que a Manutenção está esperando.</p></div></div>
+    <div class="kpis" style="margin-bottom:16px"><${Kpi} l="Pendentes" v=${cont('pendente')} cls=${cont('pendente')?'bad':''}/><${Kpi} l="Pedidos feitos" v=${cont('pedido')}/><${Kpi} l="Itens na lista" v=${d.itens.length}/></div>
+    <div class="bar-filtros">
+      <div class="seg" role="group" aria-label="Agrupar"><button class=${por==='modulo'?'on':''} onClick=${()=>{ setPor('modulo'); lsSet('nm-cp-por','modulo'); }}>Por módulo</button><button class=${por==='fornecedor'?'on':''} onClick=${()=>{ setPor('fornecedor'); lsSet('nm-cp-por','fornecedor'); }}>Por fornecedor</button></div>
+      <select class="inline-input" aria-label="Módulo" value=${mod} onChange=${e=>setMod(e.target.value)}><option value="">Todos os módulos</option>${Object.entries(d.modulos).map(([k,v])=>html`<option value=${k}>${v}</option>`)}</select>
+    </div>
+    ${!itens.length?html`<${Empty} t="Nada para comprar agora."/>`:Object.keys(grupos).sort((a,b)=>a.localeCompare(b,'pt')).map(g=>html`
+      <h3 class="grupo-h">${g} <span class="muted">(${grupos[g].length})</span></h3>
+      <div class="lst">${grupos[g].map(i=>{ const s=CP_ST[i.status]||[i.status,''];
+        return html`<div class="lin cp">
+          <div class="grow"><b>${i.nome}</b>
+            <div class="sub">${por==='modulo'?i.fornecedor:(d.modulos[i.modulo]||i.modulo)}${i.minimo!=null?' · tem '+qtdF2(i.estoque)+' '+(i.unidade||'')+', mínimo '+qtdF2(i.minimo):''}${i.sugerido?' · comprar ~'+qtdF2(i.sugerido)+' '+(i.unidade||''):''}${i.detalhe?' · '+i.detalhe:''}</div>
+            ${i.status!=='pendente'&&i.pedido_em?html`<div class="sub">${s[0]} em ${fData(i.pedido_em)}${i.pedido_qtd?' · '+qtdF2(i.pedido_qtd)+' '+(i.unidade||''):''}</div>`:null}</div>
+          ${Pill(s[0],s[1])}
+          <div class="row gap6 wrap cp-acts">
+            ${i.status==='pendente'?html`<button class="btn sm" onClick=${()=>mudar(i,'pedido',i.sugerido)}>Marcar pedido</button>`:null}
+            ${i.status!=='recebido'?html`<button class="btn sm pri" onClick=${()=>i.minimo!=null&&i.chave.startsWith('est:')?setRec({i, qtd:i.pedido_qtd||i.sugerido||''}):mudar(i,'recebido')}>Recebido</button>`:null}
+            ${i.status!=='pendente'?html`<button class="btn sm" onClick=${()=>mudar(i,'pendente')}>Desfazer</button>`:null}
+          </div></div>`; })}</div>`)}
+    ${rec?html`<${Modal} title=${'Recebido: '+rec.i.nome} onClose=${()=>setRec(null)}>
+      <form class="stack gap12" onSubmit=${e=>{ e.preventDefault(); mudar(rec.i,'recebido',+String(rec.qtd).replace(',','.')); }}>
+        <${Fld} label=${'Quantidade recebida ('+(rec.i.unidade||'un')+')'} hint="Entra no estoque na hora."><input inputmode="decimal" required value=${rec.qtd} onInput=${e=>setRec({...rec, qtd:e.target.value})}/><//>
+        <div class="row"><button class="btn pri right">Lançar entrada</button></div>
+      </form><//>`:null}
+  </div>`;
+}
+
+function PainelDirecao({ir}){
+  const [p,setP]=useState(null);
+  useEffect(()=>{ api('portal/painel',{}).then(setP, ()=>setP(false)); },[]);
+  if (p===false) return null;
+  if (!p) return html`<div class="loading"><span class="spin"></span>Carregando painel…</div>`;
+  const C=({ic, t, v, d, nivel, href, onClick})=>html`<a class=${'pd-c '+(nivel||'')} href=${href} onClick=${onClick?(e=>{ e.preventDefault(); onClick(); }):undefined}><span class="bola-p">${I(ic,'ic sm')}</span><div class="grow"><div class="pd-t">${t}</div><div class="pd-v">${v}</div>${d?html`<div class="sub">${d}</div>`:null}</div></a>`;
+  const ck=p.checkin;
+  return html`<div class="pd">
+    <${C} ic="limpeza" t="Limpeza hoje" v=${p.limpeza.feitas+' feitas · '+p.limpeza.pendentes+' pendentes'} d=${p.limpeza.atrasadas?p.limpeza.atrasadas+' atrasada(s)':'Nada atrasado'} nivel=${p.limpeza.atrasadas?'bad':p.limpeza.pendentes?'warn':'ok'} href="/limpeza/"/>
+    <${C} ic="manutencao" t="Manutenção" v=${p.manutencao.urgentes+' urgente(s)'} d=${p.manutencao.atrasadas+' atrasada(s)'} nivel=${p.manutencao.urgentes||p.manutencao.atrasadas?'bad':'ok'} href="/manutencao/"/>
+    <${C} ic="compras" t="Abaixo do mínimo" v=${p.abaixo_minimo+' item(ns)'} d="Ver Central de Compras" nivel=${p.abaixo_minimo?'warn':'ok'} onClick=${()=>ir('compras')}/>
+    <${C} ic="cozinha" t="Produtos vencendo" v=${p.vencendo+' lote(s)'} d="Cozinha" nivel=${p.vencendo?'warn':'ok'} href="/cozinha/"/>
+    <${C} ic="checklist" t="Check-in da cozinha" v=${(ck.abertura?'Abertura feita':'Abertura pendente')} d=${ck.fechamento?'Fechamento feito':'Fechamento pendente'} nivel=${ck.abertura?'ok':'warn'} href="/cozinha/"/>
+    <${C} ic="candidato" t="Candidatos novos" v=${p.candidatos+' sem ler'} d="Currículos" nivel=${p.candidatos?'warn':'ok'} href="/curriculos/"/>
+    <${C} ic="aviso" t="Avisos sem leitura" v=${p.avisos_sem_leitura.avisos+' aviso(s)'} d=${p.avisos_sem_leitura.pessoas+' pessoa(s) ainda não leram'} nivel=${p.avisos_sem_leitura.avisos?'warn':'ok'} onClick=${()=>ir('avisos')}/>
+  </div>`;
+}
+
 /* ================= Portal: Configurações da Direção e Auditoria =================
    Prioridades (nome, cor, SLA) usadas em todos os sistemas, destinatários de alertas, atalhos para os cadastros de cada sistema
    e a auditoria (quem, quando, o quê: antes → depois) com filtros e CSV. */
@@ -1155,7 +1476,7 @@ const CADASTROS = [
 ];
 function ConfigDirecao(){
   const [c,setC]=useState(null); const [f,setF]=useState(null); const [busy,setBusy]=useState(false);
-  useEffect(()=>{ api('portal/config',{}).then(r=>{ setC(r); setF({prioridades:r.prioridades.map(p=>({...p})), alertas:Object.fromEntries(r.alertas.map(a=>[a.tipo,a.emails]))}); }, e=>toast(e.message,'erro')); },[]);
+  useEffect(()=>{ api('portal/config',{}).then(r=>{ setC(r); setF({prioridades:r.prioridades.map(p=>({...p})), alertas:Object.fromEntries(r.alertas.map(a=>[a.tipo,a.emails])), avisos_categorias:[...r.avisos_categorias], alunos_situacoes:r.alunos_situacoes.map(x=>({...x}))}); }, e=>toast(e.message,'erro')); },[]);
   if (!c) return html`<div class="loading"><span class="spin"></span>Carregando…</div>`;
   const upP=(i,k,v)=>setF(x=>({...x, prioridades:x.prioridades.map((p,j)=>j===i?{...p,[k]:v}:p)}));
   async function salvar(e){ e.preventDefault(); setBusy(true); try{ const r=await api('portal/config_salvar',f); setC(r); toast('Configurações salvas. Valem para todos os sistemas.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
@@ -1177,8 +1498,28 @@ function ConfigDirecao(){
         <h3 class="sec-t">Quem recebe cada alerta</h3><p class="small muted" style="margin:0 0 12px">E-mails separados por vírgula. Os alertas também aparecem em "O que fazer hoje" de quem tem acesso.</p>
         <div class="stack gap12">${c.alertas.map(a=>html`<${Fld} label=${a.nome}><input type="text" inputmode="email" placeholder="ex.: direcao@colegionovameta.com.br" value=${f.alertas[a.tipo]||''} onInput=${e=>setF(x=>({...x, alertas:{...x.alertas,[a.tipo]:e.target.value}}))}/><//>`)}</div>
       </section>
+      <section class="card pad">
+        <h3 class="sec-t">Categorias de aviso</h3><p class="small muted" style="margin:0 0 12px">Usadas para organizar e filtrar os avisos.</p>
+        <${ListaEd} itens=${f.avisos_categorias} set=${l=>setF(x=>({...x, avisos_categorias:l}))} nome=${c=>c} novo=${n=>n} rotulo="Categoria"/>
+      </section>
+      <section class="card pad">
+        <h3 class="sec-t">Situações do aluno</h3><p class="small muted" style="margin:0 0 12px">"Ativo" não sai da lista. Uma situação com alunos só sai depois de mudar esses alunos.</p>
+        <${ListaEd} itens=${f.alunos_situacoes} set=${l=>setF(x=>({...x, alunos_situacoes:l}))} nome=${s=>s.nome} muda=${(s,n)=>({...s, nome:n})} novo=${n=>({k:'', nome:n})} fixo=${s=>s.k==='ativo'} rotulo="Situação"/>
+      </section>
       <div class="row"><button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Salvar configurações'}</button></div>
     </form>
+  </div>`;
+}
+
+/** Lista editável simples (renomear, remover, adicionar). */
+function ListaEd({itens, set, nome, muda, novo, fixo, rotulo}){
+  const [n,setN]=useState('');
+  const ren=(i,v)=>set(itens.map((x,j)=>j===i?(muda?muda(x,v):v):x));
+  function add(){ const t=n.trim(); if(!t) return; set([...itens, novo(t)]); setN(''); }
+  return html`<div class="stack gap6">
+    ${itens.map((x,i)=>html`<div class="row gap8"><input class="grow" aria-label=${rotulo} maxlength="40" value=${nome(x)} onInput=${e=>ren(i,e.target.value)}/>
+      ${fixo&&fixo(x)?html`<span class="small muted" style="width:36px;text-align:center">${I('cadeado','ic sm')}</span>`:html`<button type="button" class="icon-btn" aria-label=${'Remover '+nome(x)} onClick=${()=>set(itens.filter((_,j)=>j!==i))}>${I('trash','ic sm')}</button>`}</div>`)}
+    <div class="row gap8"><input class="grow" aria-label=${'Nova '+rotulo.toLowerCase()} maxlength="40" placeholder=${'Nova '+rotulo.toLowerCase()} value=${n} onInput=${e=>setN(e.target.value)} onKeyDown=${e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } }}/><button type="button" class="btn" onClick=${add}>${I('plus')} Adicionar</button></div>
   </div>`;
 }
 
@@ -1226,7 +1567,7 @@ const SISTEMAS = [
   {bu:'curriculos', url:'/curriculos/', icon:'curriculos', t:'Currículos', d:'Banco de talentos: candidatos por área e cargo'},
   {icon:'cursos', t:'Cursos extras', d:'Em breve'},
 ];
-const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza', curriculos:'Currículos'};
+const BU_NOME = {avisos:'Avisos', passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza', curriculos:'Currículos'};
 
 /** Destino pedido por um sistema (?volta=/manutencao/): só caminho do próprio site. */
 function voltaValida(){
@@ -1297,60 +1638,20 @@ function CriarSenha({pronto}){
 }
 
 /* ---------- início ---------- */
-function Inicio({eu, hoje}){
+function Inicio({eu, hoje, ir}){
   const bus=eu.bus||[];
+  const icoBu=bu=>bu==='avisos'?'aviso':(SISTEMAS.find(x=>x.bu===bu)||{}).icon||'alerta';
   return html`<div>
     <div class="pagehead"><span class="ph-ic">${I('brilho')}</span><div><h1>Olá, ${primeiroNome(eu.profile.nome)||'bem-vindo(a)'}</h1><p class="sub">${fDataLonga(dayKey(new Date()))} · escolha o sistema.</p></div></div>
     <div class="sis">${SISTEMAS.map(s=>{ const tem=s.bu&&bus.includes(s.bu);
       return html`<a class=${tem?'':'off'} href=${tem?s.url:undefined} aria-disabled=${tem?null:'true'}><span class="bola">${I(s.icon)}</span>${tem?I('right','ic seta'):null}<b>${s.t}</b><span>${!s.bu?s.d:tem?s.d:'Sem acesso: peça ao administrador do Portal'}</span></a>`; })}</div>
+    ${eu.admin?html`<div class="grupo-h">Painel da Direção</div><${PainelDirecao} ir=${ir}/>`:null}
     <div class="grupo-h">O que fazer hoje</div>
     ${!hoje ? html`<div class="loading"><span class="spin"></span>Carregando…</div>`
       : hoje.erro ? html`<${Aviso} erro=${hoje.erro}/>`
       : !hoje.itens.length ? html`<${Empty} t="Nada pendente hoje."/>`
-      : html`<div class="lst hoje">${hoje.itens.map(i=>html`<a class=${'lin '+i.nivel} href=${'/'+String(i.link).replace(/^\//,'')}>
-          <span class="bola-p">${I((SISTEMAS.find(x=>x.bu===i.bu)||{}).icon||'alerta','ic sm')}</span><div class="grow"><b>${i.titulo}</b><div class="sub">${i.detalhe}</div></div><span class="bu">${BU_NOME[i.bu]||''} ›</span></a>`)}</div>`}
-  </div>`;
-}
-
-/* ---------- ficha do aluno ---------- */
-const RESP={sim:['Vai','ok'],nao:['Não vai','bad'],pendente:['Sem resposta','warn']};
-const COB={pago:['Pago','ok'],emitido:['A vencer',''],nao_emitido:['A emitir',''],isento:['Isento',''],cancelado:['Cancelado',''],reembolsado:['Reembolsado','']};
-const ITEM={chegou:'pronto p/ retirada',aguardando:'aguardando confecção',cancelado:'cancelado',trocado:'trocado',devolvido:'devolvido'};
-
-function Ficha(){
-  const [q,setQ]=useState(''); const [res,setRes]=useState(null); const [f,setF]=useState(null); const [erro,setErro]=useState('');
-  const t=useRef(null);
-  useEffect(()=>{ clearTimeout(t.current); const b=q.trim();
-    if (b.length<2){ setRes(null); return; }
-    t.current=setTimeout(async()=>{ try{ setRes((await api('portal/buscar_aluno',{q:b})).alunos); setErro(''); }catch(e){ setErro(e.message); } },250);
-  },[q]);
-  async function abrir(id){ setRes(null); setF('carregando'); try{ setF(await api('portal/ficha',{id})); setErro(''); }catch(e){ setF(null); setErro(e.message); } }
-  const h=hoje();
-  return html`<div>
-    <div class="pagehead"><div><h1>Ficha do aluno</h1><p class="sub">Eventos e uniformes do aluno num lugar só.</p></div></div>
-    <div class="bar-filtros"><${SearchBox} value=${q} onInput=${setQ} placeholder="Nome do aluno, do responsável ou matrícula"/></div>
-    <${Aviso} erro=${erro}/>
-    ${res?html`<div class="res-al">${res.length?res.map(a=>html`<button class="lin" style="text-align:left;cursor:pointer;font:inherit;color:inherit" onClick=${()=>abrir(a.id)}>
-        <div class="grow"><b>${a.nome}</b><div class="sub">${a.turma||'sem turma'}${a.responsavel?' · '+a.responsavel:''}</div></div>${I('right')}</button>`)
-      : html`<${Empty} t="Nenhum aluno encontrado."/>`}</div>`:null}
-    ${f==='carregando'?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:f?html`<div class="card pad ficha" style="margin-top:12px">
-      <h2 style="font-family:var(--f-display);font-size:22px">${f.aluno.nome}</h2>
-      <p class="small ink2">${f.aluno.turma||'sem turma'} · matrícula ${f.aluno.matricula}${(f.aluno.ativo==1)?'':' · inativo'}</p>
-      <p class="small ink2">Responsável: ${f.aluno.responsavel||'não informado'}${f.aluno.telefone?' · '+f.aluno.telefone:''}${f.aluno.email?' · '+f.aluno.email:''}</p>
-      ${f.eventos?html`<h5>Eventos</h5>${f.eventos.length?html`<div class="lst">${f.eventos.map(e=>{
-          let c=e.cobranca?(COB[e.cobranca]||[e.cobranca,'']):null;
-          if (e.cobranca==='emitido'&&e.vencimento&&e.vencimento<h) c=['Vencido','bad'];
-          const val=e.cobranca==='pago'? brl(e.valor_pago??e.valor)+' em '+fData(e.pago_em) : (e.valor!=null? brl(e.valor)+(e.vencimento?' · vence '+fData(e.vencimento):'') : '');
-          const r=RESP[e.resposta]||[e.resposta,''];
-          return html`<div class="lin"><div class="grow"><a href=${'/passeios/passeios/'+e.passeio_id}><b>${e.nome}</b></a><div class="sub">${fData(e.data)}${val&&e.resposta==='sim'?' · '+val:''}</div></div>
-            <div class="row gap6 wrap">${Pill(r[0],r[1])}${c&&e.resposta==='sim'?Pill(c[0],c[1]):null}</div></div>`; })}</div>`
-        : html`<p class="small ink2">Nenhum evento.</p>`}`:null}
-      ${f.uniforme?html`<h5>Uniformes</h5>${f.uniforme.length?html`<div class="lst">${f.uniforme.map(v=>html`<div class="lin">
-          <div class="grow"><b>${v.numero?'Venda nº '+v.numero+' · ':''}${fData(v.data)}</b>
-            <div class="sub">${v.itens.map(i=>i.nome+' '+i.tamanho+(i.qtd>1?' ×'+i.qtd:'')+(ITEM[i.status]?' ('+ITEM[i.status]+')':'')).join('; ')}</div></div>
-          ${v.cancelada?Pill('Cancelada'):v.saldo>0?Pill('Falta '+brl(v.saldo),'bad'):Pill('Pago','ok')}</div>`)}</div>`
-        : html`<p class="small ink2">Nenhuma compra de uniforme.</p>`}`:null}
-    </div>`:null}
+      : html`<div class="lst hoje">${hoje.itens.map(i=>html`<a class=${'lin '+i.nivel} href=${'/'+String(i.link).replace(/^\//,'')} onClick=${e=>{ const m=String(i.link).match(/^\??v=(\w+)$/); if(m){ e.preventDefault(); ir(m[1]); } }}>
+          <span class="bola-p">${I(icoBu(i.bu),'ic sm')}</span><div class="grow"><b>${i.titulo}</b><div class="sub">${i.detalhe}</div></div><span class="bu">${BU_NOME[i.bu]||''} ›</span></a>`)}</div>`}
   </div>`;
 }
 
@@ -1448,21 +1749,29 @@ function ExcluirUsuario({u, fechar, feito}){
 
 /* ---------- app ---------- */
 function Painel({eu}){
-  const [view,setView]=useState(lsGet('nm-portal-view')||'inicio');
+  const [view,setView]=useState(()=>{ const q=new URLSearchParams(location.search).get('v'); if(q){ history.replaceState(null,'','/'); return q; } return lsGet('nm-portal-view')||'inicio'; });
   const [hj,setHj]=useState(null);
   useEffect(()=>{ api('portal/hoje',{}).then(setHj, e=>setHj({erro:e.message, itens:[]})); },[]);
+  const naoLidos=n=>setHj(x=>x&&!x.erro?{...x, avisos_nao_lidos:n, itens:x.itens.filter(i=>i.bu!=='avisos'||n>0)}:x);
   const nav=[{items:[
     {id:'inicio', label:'Início', icon:'home', bdg:hj&&hj.itens&&hj.itens.length||null, bk:'warn'},
-    ...(hj&&hj.ficha?[{id:'ficha', label:'Ficha do aluno', icon:'alunos'}]:[]),
+    {id:'avisos', label:'Avisos', icon:'aviso', bdg:hj&&hj.avisos_nao_lidos||null, bk:'bad'},
+    ...(hj&&hj.ficha?[{id:'alunos', label:'Alunos', icon:'alunos'}]:[]),
   ]}, ...(eu.admin?[{t:'Direção', items:[
+    {id:'compras', label:'Central de Compras', icon:'compras'},
     {id:'usuarios', label:'Usuários e acessos', icon:'usuarios'},
     {id:'config', label:'Configurações', icon:'config'},
     {id:'auditoria', label:'Auditoria', icon:'escudo'},
   ]}]:[])];
-  const ir=v=>{ setView(v); lsSet('nm-portal-view',v); };
-  let v=view; if (['usuarios','config','auditoria'].includes(v)&&!eu.admin) v='inicio'; if (v==='ficha'&&hj&&!hj.ficha) v='inicio';
+  const [tick,setTick]=useState(0);
+  const ir=v=>{ setView(v); setTick(t=>t+1); lsSet('nm-portal-view',v); window.scrollTo(0,0); };
+  let v=view==='ficha'?'alunos':view;
+  if (['usuarios','config','auditoria','compras'].includes(v)&&!eu.admin) v='inicio';
+  if (v==='alunos'&&hj&&!hj.ficha) v='inicio';
+  if (!['inicio','avisos','alunos','compras','usuarios','config','auditoria'].includes(v)) v='inicio';
   return html`<${Shell} portal nav=${nav} atual=${v} ir=${ir} quem=${eu.profile.nome} papel=${eu.admin?'Administrador':''}>
-    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='config'?html`<${ConfigDirecao}/>`:v==='auditoria'?html`<${Auditoria}/>`:v==='ficha'?html`<${Ficha}/>`:html`<${Inicio} eu=${eu} hoje=${hj}/>`}
+    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='config'?html`<${ConfigDirecao}/>`:v==='auditoria'?html`<${Auditoria}/>`:v==='alunos'?html`<${Alunos} key=${tick}/>`
+      :v==='avisos'?html`<${Avisos} eu=${eu} mudou=${naoLidos}/>`:v==='compras'?html`<${Compras}/>`:html`<${Inicio} eu=${eu} hoje=${hj} ir=${ir}/>`}
   <//>`;
 }
 

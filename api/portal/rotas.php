@@ -5,6 +5,9 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/uniforme/alunos.php';
 require_once __DIR__ . '/usuarios.php';
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/avisos.php';
+require_once __DIR__ . '/alunos.php';
+require_once __DIR__ . '/compras.php';
 
 const PUBLICOS_FIN = ['sim', 'emitidos_nao_pagos', 'vencidos'];
 
@@ -13,8 +16,41 @@ function rotas_portal(string $acao, string $metodo): never
     $u = exigir_login();
     if ($acao === 'auditoria_csv') { exigir_admin_portal($u); portal_auditoria_csv($_GET); }
     if ($acao === 'prioridades') responder(['prioridades' => prioridades()]);
+    $pas = papeis($u, 'passeios');
+    $uni = papeis($u, 'uniforme');
+    $verAlunos = fn () => (portal_perfis($pas, $uni)['eventos'] || portal_perfis($pas, $uni)['uni_ver'] || admin_portal($u)) ?: throw new ErroApi('Seu acesso não permite ver alunos.', 403);
+    if ($acao === 'alunos_csv') { $verAlunos(); alunos_csv($_GET); }
     if ($metodo !== 'POST') throw new ErroApi('Use POST.', 405);
     $d = entrada();
+    // Avisos: todo usuário logado lê os seus; só o administrador cria, edita e vê o relatório de leitura.
+    if (str_starts_with($acao, 'aviso')) {
+        if (in_array($acao, ['aviso_salvar', 'aviso_excluir', 'aviso_leituras'], true)) exigir_admin_portal($u);
+        responder(match ($acao) {
+            'avisos' => avisos_listar($u, $d),
+            'aviso_ler' => aviso_ler($u, (string) ($d['id'] ?? '')),
+            'aviso_salvar' => aviso_salvar($u, (array) ($d['aviso'] ?? [])),
+            'aviso_excluir' => aviso_excluir($u, (string) ($d['id'] ?? '')),
+            'aviso_leituras' => aviso_leituras((string) ($d['id'] ?? '')),
+            default => throw new ErroApi('Rota não encontrada.', 404),
+        });
+    }
+    if (in_array($acao, ['alunos', 'aluno_situacao', 'aluno_anotar'], true)) {
+        $verAlunos();
+        if ($acao !== 'alunos' && !aluno_edita($u, $pas, $uni)) throw new ErroApi('Seu acesso não permite mudar a ficha do aluno.', 403);
+        responder(match ($acao) {
+            'alunos' => alunos_lista($d) + ['pode_editar' => aluno_edita($u, $pas, $uni)],
+            'aluno_situacao' => aluno_situacao($u, $d),
+            'aluno_anotar' => aluno_anotar($u, $d),
+        });
+    }
+    if (in_array($acao, ['compras', 'compra_status', 'painel'], true)) {
+        exigir_admin_portal($u);
+        responder(match ($acao) {
+            'compras' => compras_lista(),
+            'compra_status' => compra_status($u, $d),
+            'painel' => painel_direcao($u),
+        });
+    }
     if (in_array($acao, ['config', 'config_salvar', 'auditoria'], true)) {
         exigir_admin_portal($u);
         responder(match ($acao) {
@@ -23,8 +59,6 @@ function rotas_portal(string $acao, string $metodo): never
             'auditoria' => portal_auditoria($d),
         });
     }
-    $pas = papeis($u, 'passeios');
-    $uni = papeis($u, 'uniforme');
     if (str_starts_with($acao, 'usuarios')) {
         exigir_admin_portal($u);
         responder(match ($acao) {
@@ -179,7 +213,10 @@ function portal_hoje(array $u, array $pas, array $uni): array
 
     $ordem = ['urgente' => 0, 'atencao' => 1, 'info' => 2];
     usort($itens, static fn($a, $b) => $ordem[$a['nivel']] <=> $ordem[$b['nivel']]);
-    return ['hoje' => $hoje, 'itens' => $itens, 'ficha' => $p['eventos'] || $p['uni_ver']];
+    $nl = avisos_nao_lidos($u);
+    if ($nl) array_unshift($itens, ['bu' => 'avisos', 'nivel' => 'atencao', 'titulo' => "$nl aviso(s) novo(s) para ler", 'detalhe' => 'Avisos do colégio', 'link' => '?v=avisos']);
+    return ['hoje' => $hoje, 'itens' => $itens, 'ficha' => $p['eventos'] || $p['uni_ver'] || admin_portal($u), 'avisos_nao_lidos' => $nl,
+        'alunos_editar' => aluno_edita($u, $pas, $uni)];
 }
 
 function dias_entre(string $de, string $ate): int
@@ -205,7 +242,7 @@ function venda_saldo(array $v): float
 function portal_buscar_aluno(string $busca, array $pas, array $uni): array
 {
     $p = portal_perfis($pas, $uni);
-    if (!$p['eventos'] && !$p['uni_ver']) throw new ErroApi('Seu acesso não permite ver fichas de alunos.', 403);
+    if (!$p['eventos'] && !$p['uni_ver'] && !admin_portal(exigir_login())) throw new ErroApi('Seu acesso não permite ver fichas de alunos.', 403);
     $busca = trim($busca);
     if (mb_strlen($busca) < 2) return ['alunos' => []];
     $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $busca) . '%';
@@ -217,10 +254,11 @@ function portal_buscar_aluno(string $busca, array $pas, array $uni): array
 function portal_ficha(string $id, array $pas, array $uni): array
 {
     $p = portal_perfis($pas, $uni);
-    if (!$p['eventos'] && !$p['uni_ver']) throw new ErroApi('Seu acesso não permite ver fichas de alunos.', 403);
-    $a = q('SELECT a.id, a.nome, a.matricula, a.responsavel, a.telefone, a.email, a.ativo, t.nome turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id WHERE a.id = ?', [$id])->fetch();
+    if (!$p['eventos'] && !$p['uni_ver'] && !admin_portal(exigir_login())) throw new ErroApi('Seu acesso não permite ver fichas de alunos.', 403);
+    $a = q('SELECT a.id, a.nome, a.matricula, a.responsavel, a.telefone, a.email, a.ativo, a.situacao, a.ano_entrada, a.ano_saida, a.criado_em, t.nome turma FROM alunos a LEFT JOIN turmas t ON t.id = a.turma_id WHERE a.id = ?', [$id])->fetch();
     if (!$a) throw new ErroApi('Aluno não encontrado.', 404);
-    $out = ['aluno' => $a, 'eventos' => null, 'uniforme' => null];
+    $out = ['aluno' => $a, 'eventos' => null, 'uniforme' => null, 'historico' => aluno_historico($id), 'situacoes' => aluno_situacoes(), 'tipos' => ALUNO_EVENTOS,
+        'pode_editar' => aluno_edita(exigir_login(), $pas, $uni)];
 
     if ($p['eventos']) {
         $out['eventos'] = q("SELECT p.id passeio_id, p.nome, p.data, p.status status_evento, pt.resposta,

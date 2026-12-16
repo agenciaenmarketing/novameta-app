@@ -9,7 +9,7 @@ const CADASTROS = [
 ];
 function ConfigDirecao(){
   const [c,setC]=useState(null); const [f,setF]=useState(null); const [busy,setBusy]=useState(false);
-  useEffect(()=>{ api('portal/config',{}).then(r=>{ setC(r); setF({prioridades:r.prioridades.map(p=>({...p})), alertas:Object.fromEntries(r.alertas.map(a=>[a.tipo,a.emails]))}); }, e=>toast(e.message,'erro')); },[]);
+  useEffect(()=>{ api('portal/config',{}).then(r=>{ setC(r); setF({prioridades:r.prioridades.map(p=>({...p})), alertas:Object.fromEntries(r.alertas.map(a=>[a.tipo,a.emails])), avisos_categorias:[...r.avisos_categorias], alunos_situacoes:r.alunos_situacoes.map(x=>({...x}))}); }, e=>toast(e.message,'erro')); },[]);
   if (!c) return html`<div class="loading"><span class="spin"></span>Carregando…</div>`;
   const upP=(i,k,v)=>setF(x=>({...x, prioridades:x.prioridades.map((p,j)=>j===i?{...p,[k]:v}:p)}));
   async function salvar(e){ e.preventDefault(); setBusy(true); try{ const r=await api('portal/config_salvar',f); setC(r); toast('Configurações salvas. Valem para todos os sistemas.'); }catch(er){ toast(er.message,'erro'); } setBusy(false); }
@@ -31,8 +31,28 @@ function ConfigDirecao(){
         <h3 class="sec-t">Quem recebe cada alerta</h3><p class="small muted" style="margin:0 0 12px">E-mails separados por vírgula. Os alertas também aparecem em "O que fazer hoje" de quem tem acesso.</p>
         <div class="stack gap12">${c.alertas.map(a=>html`<${Fld} label=${a.nome}><input type="text" inputmode="email" placeholder="ex.: direcao@colegionovameta.com.br" value=${f.alertas[a.tipo]||''} onInput=${e=>setF(x=>({...x, alertas:{...x.alertas,[a.tipo]:e.target.value}}))}/><//>`)}</div>
       </section>
+      <section class="card pad">
+        <h3 class="sec-t">Categorias de aviso</h3><p class="small muted" style="margin:0 0 12px">Usadas para organizar e filtrar os avisos.</p>
+        <${ListaEd} itens=${f.avisos_categorias} set=${l=>setF(x=>({...x, avisos_categorias:l}))} nome=${c=>c} novo=${n=>n} rotulo="Categoria"/>
+      </section>
+      <section class="card pad">
+        <h3 class="sec-t">Situações do aluno</h3><p class="small muted" style="margin:0 0 12px">"Ativo" não sai da lista. Uma situação com alunos só sai depois de mudar esses alunos.</p>
+        <${ListaEd} itens=${f.alunos_situacoes} set=${l=>setF(x=>({...x, alunos_situacoes:l}))} nome=${s=>s.nome} muda=${(s,n)=>({...s, nome:n})} novo=${n=>({k:'', nome:n})} fixo=${s=>s.k==='ativo'} rotulo="Situação"/>
+      </section>
       <div class="row"><button class="btn pri right" disabled=${busy}>${busy?'Salvando…':'Salvar configurações'}</button></div>
     </form>
+  </div>`;
+}
+
+/** Lista editável simples (renomear, remover, adicionar). */
+function ListaEd({itens, set, nome, muda, novo, fixo, rotulo}){
+  const [n,setN]=useState('');
+  const ren=(i,v)=>set(itens.map((x,j)=>j===i?(muda?muda(x,v):v):x));
+  function add(){ const t=n.trim(); if(!t) return; set([...itens, novo(t)]); setN(''); }
+  return html`<div class="stack gap6">
+    ${itens.map((x,i)=>html`<div class="row gap8"><input class="grow" aria-label=${rotulo} maxlength="40" value=${nome(x)} onInput=${e=>ren(i,e.target.value)}/>
+      ${fixo&&fixo(x)?html`<span class="small muted" style="width:36px;text-align:center">${I('cadeado','ic sm')}</span>`:html`<button type="button" class="icon-btn" aria-label=${'Remover '+nome(x)} onClick=${()=>set(itens.filter((_,j)=>j!==i))}>${I('trash','ic sm')}</button>`}</div>`)}
+    <div class="row gap8"><input class="grow" aria-label=${'Nova '+rotulo.toLowerCase()} maxlength="40" placeholder=${'Nova '+rotulo.toLowerCase()} value=${n} onInput=${e=>setN(e.target.value)} onKeyDown=${e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } }}/><button type="button" class="btn" onClick=${add}>${I('plus')} Adicionar</button></div>
   </div>`;
 }
 

@@ -11,7 +11,7 @@ const SISTEMAS = [
   {bu:'curriculos', url:'/curriculos/', icon:'curriculos', t:'Currículos', d:'Banco de talentos: candidatos por área e cargo'},
   {icon:'cursos', t:'Cursos extras', d:'Em breve'},
 ];
-const BU_NOME = {passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza', curriculos:'Currículos'};
+const BU_NOME = {avisos:'Avisos', passeios:'Eventos', uniforme:'Uniformes', manutencao:'Manutenção', cozinha:'Cozinha', limpeza:'Limpeza', curriculos:'Currículos'};
 
 /** Destino pedido por um sistema (?volta=/manutencao/): só caminho do próprio site. */
 function voltaValida(){
@@ -82,60 +82,20 @@ function CriarSenha({pronto}){
 }
 
 /* ---------- início ---------- */
-function Inicio({eu, hoje}){
+function Inicio({eu, hoje, ir}){
   const bus=eu.bus||[];
+  const icoBu=bu=>bu==='avisos'?'aviso':(SISTEMAS.find(x=>x.bu===bu)||{}).icon||'alerta';
   return html`<div>
     <div class="pagehead"><span class="ph-ic">${I('brilho')}</span><div><h1>Olá, ${primeiroNome(eu.profile.nome)||'bem-vindo(a)'}</h1><p class="sub">${fDataLonga(dayKey(new Date()))} · escolha o sistema.</p></div></div>
     <div class="sis">${SISTEMAS.map(s=>{ const tem=s.bu&&bus.includes(s.bu);
       return html`<a class=${tem?'':'off'} href=${tem?s.url:undefined} aria-disabled=${tem?null:'true'}><span class="bola">${I(s.icon)}</span>${tem?I('right','ic seta'):null}<b>${s.t}</b><span>${!s.bu?s.d:tem?s.d:'Sem acesso: peça ao administrador do Portal'}</span></a>`; })}</div>
+    ${eu.admin?html`<div class="grupo-h">Painel da Direção</div><${PainelDirecao} ir=${ir}/>`:null}
     <div class="grupo-h">O que fazer hoje</div>
     ${!hoje ? html`<div class="loading"><span class="spin"></span>Carregando…</div>`
       : hoje.erro ? html`<${Aviso} erro=${hoje.erro}/>`
       : !hoje.itens.length ? html`<${Empty} t="Nada pendente hoje."/>`
-      : html`<div class="lst hoje">${hoje.itens.map(i=>html`<a class=${'lin '+i.nivel} href=${'/'+String(i.link).replace(/^\//,'')}>
-          <span class="bola-p">${I((SISTEMAS.find(x=>x.bu===i.bu)||{}).icon||'alerta','ic sm')}</span><div class="grow"><b>${i.titulo}</b><div class="sub">${i.detalhe}</div></div><span class="bu">${BU_NOME[i.bu]||''} ›</span></a>`)}</div>`}
-  </div>`;
-}
-
-/* ---------- ficha do aluno ---------- */
-const RESP={sim:['Vai','ok'],nao:['Não vai','bad'],pendente:['Sem resposta','warn']};
-const COB={pago:['Pago','ok'],emitido:['A vencer',''],nao_emitido:['A emitir',''],isento:['Isento',''],cancelado:['Cancelado',''],reembolsado:['Reembolsado','']};
-const ITEM={chegou:'pronto p/ retirada',aguardando:'aguardando confecção',cancelado:'cancelado',trocado:'trocado',devolvido:'devolvido'};
-
-function Ficha(){
-  const [q,setQ]=useState(''); const [res,setRes]=useState(null); const [f,setF]=useState(null); const [erro,setErro]=useState('');
-  const t=useRef(null);
-  useEffect(()=>{ clearTimeout(t.current); const b=q.trim();
-    if (b.length<2){ setRes(null); return; }
-    t.current=setTimeout(async()=>{ try{ setRes((await api('portal/buscar_aluno',{q:b})).alunos); setErro(''); }catch(e){ setErro(e.message); } },250);
-  },[q]);
-  async function abrir(id){ setRes(null); setF('carregando'); try{ setF(await api('portal/ficha',{id})); setErro(''); }catch(e){ setF(null); setErro(e.message); } }
-  const h=hoje();
-  return html`<div>
-    <div class="pagehead"><div><h1>Ficha do aluno</h1><p class="sub">Eventos e uniformes do aluno num lugar só.</p></div></div>
-    <div class="bar-filtros"><${SearchBox} value=${q} onInput=${setQ} placeholder="Nome do aluno, do responsável ou matrícula"/></div>
-    <${Aviso} erro=${erro}/>
-    ${res?html`<div class="res-al">${res.length?res.map(a=>html`<button class="lin" style="text-align:left;cursor:pointer;font:inherit;color:inherit" onClick=${()=>abrir(a.id)}>
-        <div class="grow"><b>${a.nome}</b><div class="sub">${a.turma||'sem turma'}${a.responsavel?' · '+a.responsavel:''}</div></div>${I('right')}</button>`)
-      : html`<${Empty} t="Nenhum aluno encontrado."/>`}</div>`:null}
-    ${f==='carregando'?html`<div class="loading"><span class="spin"></span>Carregando…</div>`:f?html`<div class="card pad ficha" style="margin-top:12px">
-      <h2 style="font-family:var(--f-display);font-size:22px">${f.aluno.nome}</h2>
-      <p class="small ink2">${f.aluno.turma||'sem turma'} · matrícula ${f.aluno.matricula}${(f.aluno.ativo==1)?'':' · inativo'}</p>
-      <p class="small ink2">Responsável: ${f.aluno.responsavel||'não informado'}${f.aluno.telefone?' · '+f.aluno.telefone:''}${f.aluno.email?' · '+f.aluno.email:''}</p>
-      ${f.eventos?html`<h5>Eventos</h5>${f.eventos.length?html`<div class="lst">${f.eventos.map(e=>{
-          let c=e.cobranca?(COB[e.cobranca]||[e.cobranca,'']):null;
-          if (e.cobranca==='emitido'&&e.vencimento&&e.vencimento<h) c=['Vencido','bad'];
-          const val=e.cobranca==='pago'? brl(e.valor_pago??e.valor)+' em '+fData(e.pago_em) : (e.valor!=null? brl(e.valor)+(e.vencimento?' · vence '+fData(e.vencimento):'') : '');
-          const r=RESP[e.resposta]||[e.resposta,''];
-          return html`<div class="lin"><div class="grow"><a href=${'/passeios/passeios/'+e.passeio_id}><b>${e.nome}</b></a><div class="sub">${fData(e.data)}${val&&e.resposta==='sim'?' · '+val:''}</div></div>
-            <div class="row gap6 wrap">${Pill(r[0],r[1])}${c&&e.resposta==='sim'?Pill(c[0],c[1]):null}</div></div>`; })}</div>`
-        : html`<p class="small ink2">Nenhum evento.</p>`}`:null}
-      ${f.uniforme?html`<h5>Uniformes</h5>${f.uniforme.length?html`<div class="lst">${f.uniforme.map(v=>html`<div class="lin">
-          <div class="grow"><b>${v.numero?'Venda nº '+v.numero+' · ':''}${fData(v.data)}</b>
-            <div class="sub">${v.itens.map(i=>i.nome+' '+i.tamanho+(i.qtd>1?' ×'+i.qtd:'')+(ITEM[i.status]?' ('+ITEM[i.status]+')':'')).join('; ')}</div></div>
-          ${v.cancelada?Pill('Cancelada'):v.saldo>0?Pill('Falta '+brl(v.saldo),'bad'):Pill('Pago','ok')}</div>`)}</div>`
-        : html`<p class="small ink2">Nenhuma compra de uniforme.</p>`}`:null}
-    </div>`:null}
+      : html`<div class="lst hoje">${hoje.itens.map(i=>html`<a class=${'lin '+i.nivel} href=${'/'+String(i.link).replace(/^\//,'')} onClick=${e=>{ const m=String(i.link).match(/^\??v=(\w+)$/); if(m){ e.preventDefault(); ir(m[1]); } }}>
+          <span class="bola-p">${I(icoBu(i.bu),'ic sm')}</span><div class="grow"><b>${i.titulo}</b><div class="sub">${i.detalhe}</div></div><span class="bu">${BU_NOME[i.bu]||''} ›</span></a>`)}</div>`}
   </div>`;
 }
 
@@ -233,21 +193,29 @@ function ExcluirUsuario({u, fechar, feito}){
 
 /* ---------- app ---------- */
 function Painel({eu}){
-  const [view,setView]=useState(lsGet('nm-portal-view')||'inicio');
+  const [view,setView]=useState(()=>{ const q=new URLSearchParams(location.search).get('v'); if(q){ history.replaceState(null,'','/'); return q; } return lsGet('nm-portal-view')||'inicio'; });
   const [hj,setHj]=useState(null);
   useEffect(()=>{ api('portal/hoje',{}).then(setHj, e=>setHj({erro:e.message, itens:[]})); },[]);
+  const naoLidos=n=>setHj(x=>x&&!x.erro?{...x, avisos_nao_lidos:n, itens:x.itens.filter(i=>i.bu!=='avisos'||n>0)}:x);
   const nav=[{items:[
     {id:'inicio', label:'Início', icon:'home', bdg:hj&&hj.itens&&hj.itens.length||null, bk:'warn'},
-    ...(hj&&hj.ficha?[{id:'ficha', label:'Ficha do aluno', icon:'alunos'}]:[]),
+    {id:'avisos', label:'Avisos', icon:'aviso', bdg:hj&&hj.avisos_nao_lidos||null, bk:'bad'},
+    ...(hj&&hj.ficha?[{id:'alunos', label:'Alunos', icon:'alunos'}]:[]),
   ]}, ...(eu.admin?[{t:'Direção', items:[
+    {id:'compras', label:'Central de Compras', icon:'compras'},
     {id:'usuarios', label:'Usuários e acessos', icon:'usuarios'},
     {id:'config', label:'Configurações', icon:'config'},
     {id:'auditoria', label:'Auditoria', icon:'escudo'},
   ]}]:[])];
-  const ir=v=>{ setView(v); lsSet('nm-portal-view',v); };
-  let v=view; if (['usuarios','config','auditoria'].includes(v)&&!eu.admin) v='inicio'; if (v==='ficha'&&hj&&!hj.ficha) v='inicio';
+  const [tick,setTick]=useState(0);
+  const ir=v=>{ setView(v); setTick(t=>t+1); lsSet('nm-portal-view',v); window.scrollTo(0,0); };
+  let v=view==='ficha'?'alunos':view;
+  if (['usuarios','config','auditoria','compras'].includes(v)&&!eu.admin) v='inicio';
+  if (v==='alunos'&&hj&&!hj.ficha) v='inicio';
+  if (!['inicio','avisos','alunos','compras','usuarios','config','auditoria'].includes(v)) v='inicio';
   return html`<${Shell} portal nav=${nav} atual=${v} ir=${ir} quem=${eu.profile.nome} papel=${eu.admin?'Administrador':''}>
-    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='config'?html`<${ConfigDirecao}/>`:v==='auditoria'?html`<${Auditoria}/>`:v==='ficha'?html`<${Ficha}/>`:html`<${Inicio} eu=${eu} hoje=${hj}/>`}
+    ${v==='usuarios'?html`<${Usuarios} eu=${eu}/>`:v==='config'?html`<${ConfigDirecao}/>`:v==='auditoria'?html`<${Auditoria}/>`:v==='alunos'?html`<${Alunos} key=${tick}/>`
+      :v==='avisos'?html`<${Avisos} eu=${eu} mudou=${naoLidos}/>`:v==='compras'?html`<${Compras}/>`:html`<${Inicio} eu=${eu} hoje=${hj} ir=${ir}/>`}
   <//>`;
 }
 

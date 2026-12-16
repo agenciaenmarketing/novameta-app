@@ -10,7 +10,7 @@ Faz parte do Business Plan de 5–10 anos do colégio. Toda a produção dos sis
 
 | Pasta | BU | Situação |
 |---|---|---|
-| `/` (index.html) | Portal: login único, atalhos dos sistemas, "O que fazer hoje" (pendências de todas as BUs por perfil), ficha única do aluno e **gestão de usuários de todos os sistemas** (só o administrador do Portal) (`/api/portal/*`) | Preact; fonte em `portal/src/`, montado por `comum/montar.py portal` |
+| `/` (index.html) | Portal: login único, atalhos dos sistemas, "O que fazer hoje" (pendências de todas as BUs por perfil), Avisos (público-alvo, agenda, leitura), Alunos (situação, filtros, CSV, linha do tempo, eventos e uniformes), e para o administrador: Painel da Direção, Central de Compras, Configurações, Auditoria e **gestão de usuários de todos os sistemas** (`/api/portal/*`) | Preact; fonte em `portal/src/`, montado por `comum/montar.py portal` |
 | `uniforme/` | Vendas, encomendas, estoque, compras às confecções, trocas, cupons, DRE | front v4 ligado à API (`/api/uniforme`, login único); modo demonstração só sem API. Falta publicar. `uniforme/versao-vite-supabase/` = versão React/Supabase anterior, só referência |
 | `passeios/` | Nova Meta Eventos: adesão, cobrança, precificação, fechamento, comunicados, avaliação por sala | React + Vite + TS rodando na API PHP + MySQL (`npm run build:hostinger`); Vercel + Supabase antigos ainda no ar até a importação |
 | `api/` | API PHP comum: login único, usuários, papéis por BU, turmas, alunos, auditoria, e as rotas de cada BU | pronta para Passeios e Uniforme; ver `api/README.md` |
