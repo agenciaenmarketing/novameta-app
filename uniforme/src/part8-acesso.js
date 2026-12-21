@@ -8,6 +8,7 @@ function TelaAcesso({children, sub}){
   </div></div>`;
 }
 
+function irParaPortal(){ if (location.pathname==='/'||location.pathname==='/index.html') return; location.href='/?volta='+encodeURIComponent(location.pathname+location.search); }
 function Login(){
   const [modo,setModo]=useState('entrar'); // entrar | esqueci | primeiro
   const [f,setF]=useState({nome:'',email:'',senha:''}); const [busy,setBusy]=useState(false);
@@ -61,34 +62,12 @@ function CriarSenha(){
 }
 
 /* Usuários do Uniforme (Direção): convite por e-mail, papel e desativação. */
+// Usuários e acessos são geridos só no Portal (novameta.app → Usuários).
 function ViewUsuarios(){
-  const [lista,setLista]=useState(null); const [novo,setNovo]=useState(null); const [link,setLink]=useState(null); const [conf,setConf]=useState(null);
-  const carregar=()=>api('uniforme/usuarios',{}).then(r=>setLista(r.usuarios)).catch(e=>toast(e.message,'erro'));
-  useEffect(()=>{ carregar(); },[]);
-  if (!CTX.admin || S.mode!=='api') return html`<${Empty} t="Área da direção"><//>`;
-  async function papel(u,p){ if (await salvar(()=>api('uniforme/definir_papel',{user_id:u.id,papel:p}),p?'Acesso alterado':'Acesso ao Uniforme removido')) carregar(); }
-  async function ativar(u,at){ if (await salvar(()=>api('uniforme/ativar',{user_id:u.id,ativo:at}),at?'Usuário reativado':'Usuário desativado')) { setConf(null); carregar(); } }
   return html`<div>
-    <div class="pagehead"><div><h1>Usuários</h1><p class="sub">Login único do novameta.app: a mesma pessoa usa um e-mail e uma senha em todos os sistemas do colégio.</p></div>
-      <div class="acts"><button class="btn pri" onClick=${()=>setNovo({nome:'',email:'',papel:'secretaria'})}>${I('plus')} Convidar</button></div></div>
-    ${!lista ? html`<div class="loading"><span class="spin"></span>Carregando…</div>` : html`<div class="tblwrap"><table class="tbl"><thead><tr><th>Nome</th><th>E-mail</th><th>Acesso</th><th>Situação</th><th></th></tr></thead><tbody>
-      ${lista.map(u=>html`<tr key=${u.id} class=${u.ativo?'':'muted'}>
-        <td><b>${u.nome}</b>${u.id===S.me.id?html` <span class="small muted">(você)</span>`:null}</td><td class="small">${u.email}</td>
-        <td><select aria-label=${'Acesso de '+u.nome} value=${u.papel} disabled=${u.id===S.me.id} onChange=${e=>papel(u,e.target.value)}>
-          ${Object.entries(PAPEIS_UNI).map(([k,v])=>html`<option value=${k}>${v}</option>`)}<option value="">Sem acesso ao Uniforme</option></select></td>
-        <td>${!u.ativo?html`<span class="pill bad">Desativado</span>`:u.pendente?html`<span class="pill warn">Convite pendente</span>`:html`<span class="pill ok">Ativo</span>`}</td>
-        <td class="acts">${u.id===S.me.id?null: conf===u.id ? html`<span class="row gap4"><button class="btn sm" onClick=${()=>setConf(null)}>Voltar</button><button class="btn sm dangerfill" onClick=${()=>ativar(u,false)}>Desativar em todos os sistemas</button></span>`
-          : u.ativo ? html`<button class="btn sm danger" onClick=${()=>setConf(u.id)}>Desativar</button>` : html`<button class="btn sm" onClick=${()=>ativar(u,true)}>Reativar</button>`}</td>
-      </tr>`)}</tbody></table></div>`}
-    <div class="card pad stack gap8" style="margin-top:16px"><b>O que cada acesso faz</b>
-      <p class="small ink2"><b>Direção:</b> tudo, mais painel, financeiro e DRE, preços, cupons, cadastros, contagem de estoque, exclusões e usuários.</p>
-      <p class="small ink2"><b>Secretaria:</b> vendas, encomendas, chegada de peças, entregas, trocas, conferências, estoque (sem contagem), alunos, professores e compras.</p>
-      <p class="small ink2"><b>Consulta:</b> encomendas em aberto e compras por aluno, sem valores e sem registrar nada.</p></div>
-    ${novo ? html`<${ConviteModal} f=${novo} onClose=${()=>setNovo(null)} onFeito=${r=>{ setNovo(null); carregar(); if (r.link && !r.email_enviado) setLink(r.link); else toast(r.link?'Convite enviado por e-mail':'Acesso liberado (a pessoa já tinha senha)'); }}/>` : null}
-    ${link ? html`<${Modal} title="Convite criado" onClose=${()=>setLink(null)} footer=${html`<button class="btn pri" onClick=${()=>setLink(null)}>Pronto</button>`}>
-      <div class="stack gap8"><p>O e-mail não saiu. Envie este link para a pessoa pelo WhatsApp (vale por 7 dias):</p>
-      <input readonly value=${link} onFocus=${e=>e.target.select()}/>
-      <button class="btn" onClick=${()=>navigator.clipboard?.writeText(link).then(()=>toast('Link copiado'))}>Copiar link</button></div><//>` : null}
+    <div class="pagehead"><div><h1>Usuários</h1><p class="sub">Convites, acessos e senhas de todos os sistemas do colégio ficam num lugar só: o Portal.</p></div></div>
+    <div class="card pad stack gap12" style="max-width:560px"><b>Usuários ficam no Portal</b><p class="small ink2">Para convidar alguém, mudar o acesso ao Uniforme (Direção, Secretaria ou Consulta) ou desativar uma conta, abra o Portal e vá em Usuários.</p>
+      <div><a class="btn pri" href="/">${I('home','ic sm')} Abrir o Portal</a></div></div>
   </div>`;
 }
 function ConviteModal({f:ini, onClose, onFeito}){

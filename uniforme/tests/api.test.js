@@ -17,7 +17,9 @@ const route = r => { const u = r.request().url(); for (const k in files) if (u.i
   const nova = async (vp) => { const c = await b.newContext({ viewport: vp, acceptDownloads: true }); await c.route('**/*', route); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('dialog ' + d.message()); d.dismiss(); }); return p; };
 
   const dir = await nova({ width: 1366, height: 900 });
-  await dir.goto(BASE + '/uniforme/');
+  // Sem sessão o Uniforme manda para o Portal; ?entrar mantém o login local (primeiro acesso / testes).
+  await step(dir, 'sem sessão vai para o Portal', async () => { await dir.goto(BASE + '/uniforme/'); await dir.waitForURL(/\/\?volta=%2Funiforme/); });
+  await dir.goto(BASE + '/uniforme/?entrar');
   await step(dir, 'primeiro acesso da Direção', async () => {
     await dir.click('text=Primeiro acesso');
     await dir.fill('#lg-nome', 'Diretora'); await dir.fill('#lg-email', 'dono@teste.com'); await dir.fill('#lg-senha', 'senha-teste-123');
@@ -28,12 +30,12 @@ const route = r => { const u = r.request().url(); for (const k in files) if (u.i
     await dir.click('.navb >> text=Estoque'); await dir.waitForSelector('text=Camiseta Baby Look');
   });
   let link = '';
-  await step(dir, 'convida secretaria', async () => {
-    await dir.click('.navb >> text=Usuários'); await dir.click('text=Convidar');
-    await dir.fill('#cv-nome', 'Ana Secretaria'); await dir.fill('#cv-email', 'ana@teste.com'); await dir.click('text=Enviar convite');
-    await dir.waitForSelector('td:has-text("ana@teste.com")'); await dir.screenshot({ path: T + '/shots/api-usuarios.png' });
-    const linhas = fs.readFileSync(process.env.EMAILS, 'utf8').trim().split('\n');
-    link = JSON.parse(linhas.pop()).texto.match(/https?:\S+/)[0];
+  await step(dir, 'tela Usuários aponta para o Portal', async () => {
+    await dir.click('.navb >> text=Usuários'); await dir.waitForSelector('text=Usuários ficam no Portal');
+  });
+  await step(dir, 'convida secretaria (pelo Portal)', async () => {
+    const r = await dir.evaluate(async () => (await fetch('/api/portal/usuarios_convidar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'novameta' }, body: JSON.stringify({ nome: 'Ana Secretaria', email: 'ana@teste.com', papeis: { uniforme: ['secretaria'] } }) })).json());
+    if (!r.link) throw new Error(JSON.stringify(r)); link = r.link.replace(/^(https?:\/\/[^/]+)\/(?:\?|#)/, (m, h) => h + '/uniforme/' + m.slice(h.length + 1));
   });
 
   const sec = await nova({ width: 390, height: 844 });
@@ -59,9 +61,9 @@ const route = r => { const u = r.request().url(); for (const k in files) if (u.i
   await step(dir, 'recarregar mantém tudo (banco)', async () => {
     await dir.reload(); await dir.click('.navb span:text-is("Histórico")'); await dir.waitForSelector('text=Lia Rocha');
   });
-  await step(dir, 'sair volta ao login', async () => { await dir.click('button.swap:has-text("Sair")'); await dir.waitForSelector('#lg-email'); });
+  await step(dir, 'sair com ?entrar volta ao login local', async () => { await dir.click('button.swap:has-text("Sair")'); await dir.waitForSelector('#lg-email'); });
   await step(sec, 'login com senha errada mostra erro', async () => {
-    await sec.click('.menu-btn'); await sec.click('button.swap:has-text("Sair")'); await sec.fill('#lg-email', 'ana@teste.com'); await sec.fill('#lg-senha', 'errada');
+    await sec.click('.menu-btn'); await sec.click('button.swap:has-text("Sair")'); await sec.waitForURL(/\/\?volta=%2Funiforme/); await sec.goto(BASE + '/uniforme/?entrar'); await sec.fill('#lg-email', 'ana@teste.com'); await sec.fill('#lg-senha', 'errada');
     await sec.click('button:has-text("Entrar")'); await sec.waitForSelector('text=E-mail ou senha incorretos'); await semRolagem(sec);
     await sec.screenshot({ path: T + '/shots/api-login-cel.png' });
   });

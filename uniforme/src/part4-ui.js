@@ -820,7 +820,8 @@ function App(){
   const toastsEl=html`<${Toasts} list=${toasts} set=${setToasts}/>`;
   const carregando = S.mode==='init' || (S.mode==='db' && !(S.loaded.produtos && S.loaded.vendas && S.loaded.config));
   if (carregando) return html`<div class="gate"><div class="loading"><span class="spin"></span>Carregando uniformes…</div></div>`;
-  if (S.mode==='api' && !S.sessao) return html`<${Login} key=${S.ver}/>${toastsEl}`;
+  if (S.mode==='api' && !S.sessao && !S.criarSenha && !/[?&]entrar\b/.test(location.search)){ irParaPortal(); return html`<div class="gate"><div class="loading"><span class="spin"></span>Abrindo o login do Portal…</div></div>`; }
+  if (S.mode==='api' && !S.sessao && !S.criarSenha) return html`<${Login} key=${S.ver}/>${toastsEl}`;
   if (S.mode==='api' && S.criarSenha) return html`<${CriarSenha}/>${toastsEl}`;
   if (!pf) return html`<${EscolhaPerfil} onPick=${p=>{ setPerfil(p); lsSet('nm-uniformes-perfil',p); const first=p==='direcao'?'painel':p==='consulta'?'consulta':'venda'; setView(first); lsSet('nm-uniformes-view',first); }}/>${toastsEl}`;
   const nav=navDe(pf,calc); const ids=nav.flatMap(g=>g.items.map(i=>i.id)); const cur=ids.includes(view)?view:ids[0]; const V=VIEWS[cur];

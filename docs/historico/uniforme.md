@@ -65,7 +65,13 @@ Controle de uniformes em papel e planilha. Usado diariamente por cerca de 4 pess
 - Importação de alunos nunca apaga ninguém; casa por matrícula ou nome (sem duplicar quem entrou sem matrícula). Opção de marcar como inativos os que não vieram na lista. O servidor recusa excluir aluno também pelos Passeios.
 - Portal novameta.app com login único (entrar, esqueci a senha, sair) mostrando os sistemas de cada pessoa; favicon e ícone de tela inicial no portal e no Uniforme.
 
+## Estoque mínimo, usuários no Portal — 21/12/2026
+- Estoque mínimo por peça e tamanho (`produtos.minimos = {P:10, EG:2}`), com ordem tamanho → mínimo da peça → padrão geral (`minDe(p,cfg,tam)`). Grade editável em Estoque → "Estoque mínimo" (coluna Todos preenche a linha) e no cadastro do produto.
+- Usuários: a tela do Uniforme só aponta para o Portal (rotas uniforme/convidar, definir_papel e ativar respondem 403).
+- Sem sessão, o Uniforme manda para o login do Portal (`/?volta=/uniforme/`). `/uniforme/?entrar` mantém o login local (primeiro acesso e testes).
+- Celular: `.shell{align-content:start}` tira o espaço vazio no topo.
+
 ## Pendências
-- Melhorias de diagramação pedidas pela Direção: aguardando a lista de telas/pontos.
+- Migrar o Uniforme de uni_docs (JSON) para tabelas relacionais com validação no servidor: decidido para janeiro/2027, depois do pico de vendas.
 - Consulta: o servidor ainda manda os valores das vendas (a tela esconde).
 
