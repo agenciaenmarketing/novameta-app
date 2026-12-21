@@ -199,7 +199,7 @@ function ViewPrecificacao(){
 
 /* ================= PRODUTO (variações) ================= */
 function ProdutoModal({p, onClose}){
-  const {data}=CTX; const [f,setF]=useState(()=>({nome:'',categoria:'',fornecedorId:'',minimo:'',ativo:true,...clone(p||{}),minimo:p?.minimo??'',variacoes:clone(p?.variacoes||[{id:'v1',label:'',tams:[],preco:null,custo:{conf:0,maraba:0,bordado:0}}]).map(v=>({...v,tamsTxt:(v.tams||[]).join(', ')}))}));
+  const {data}=CTX; const [f,setF]=useState(()=>({nome:'',categoria:'',fornecedorId:'',minimo:'',ativo:true,...clone(p||{}),minimo:p?.minimo??'',minimos:Object.fromEntries(Object.entries(p?.minimos||{}).map(([k,v])=>[k,vazio(v)?'':String(v)])),variacoes:clone(p?.variacoes||[{id:'v1',label:'',tams:[],preco:null,custo:{conf:0,maraba:0,bordado:0}}]).map(v=>({...v,tamsTxt:(v.tams||[]).join(', ')}))}));
   const [busy,setBusy]=useState(false); const up=x=>setF(o=>({...o,...x})); const cats=[...new Set(data.produtos.map(x=>x.categoria).filter(Boolean))];
   const upV=(id,patch)=>up({variacoes:f.variacoes.map(v=>v.id===id?{...v,...patch}:v)});
   async function ok(){
@@ -207,19 +207,21 @@ function ProdutoModal({p, onClose}){
     const variacoes=f.variacoes.map(v=>({id:v.id,label:(v.label||v.tamsTxt).trim(),tams:v.tamsTxt.split(/[,;/]+/).map(x=>x.trim().toUpperCase()).filter(Boolean),preco:v.preco===''||v.preco===null?null:r2(parseNum(v.preco)),custo:Object.fromEntries((data.config.colunasCusto||CFG_PADRAO.colunasCusto).map(c=>[c.id,r2(parseNum(v.custo?.[c.id]))]))})).filter(v=>v.tams.length);
     if(!variacoes.length) return toast('Informe ao menos uma faixa de tamanhos.','erro');
     setBusy(true); const id=f.id||uid();
-    const r=await salvar(()=>dbSet('produtos',id,{nome:f.nome.trim(),categoria:f.categoria.trim(),fornecedorId:f.fornecedorId||null,variacoes,minimo:f.minimo===''?null:parseInt(f.minimo),ativo:f.ativo!==false,atualizadoEm:agoraISO()}),'Produto salvo');
+    const r=await salvar(()=>dbSet('produtos',id,{nome:f.nome.trim(),categoria:f.categoria.trim(),fornecedorId:f.fornecedorId||null,variacoes,minimo:f.minimo===''?null:parseInt(f.minimo),minimos:Object.fromEntries(variacoes.flatMap(v=>v.tams).filter(t=>f.minimos?.[t]!==''&&f.minimos?.[t]!=null&&!isNaN(parseInt(f.minimos[t]))).map(t=>[t,Math.max(0,parseInt(f.minimos[t]))])),ativo:f.ativo!==false,atualizadoEm:agoraISO()}),'Produto salvo');
     setBusy(false); if(r) onClose();
   }
   return html`<${Modal} wide title=${f.id?'Editar produto':'Novo produto'} onClose=${onClose} footer=${html`<label class="check small" style="margin-right:auto"><input type="checkbox" checked=${f.ativo!==false} onChange=${e=>up({ativo:e.target.checked})}/> À venda</label><button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy} onClick=${ok}>Salvar</button>`}>
     <div class="frow"><div class="fld"><label for="pr-nome">Nome</label><input id="pr-nome" value=${f.nome} onInput=${e=>up({nome:e.target.value})}/></div>
       <div class="fld"><label for="pr-cat">Categoria</label><input id="pr-cat" list="dl-cats" value=${f.categoria} onInput=${e=>up({categoria:e.target.value})}/><datalist id="dl-cats">${cats.map(c=>html`<option value=${c}/>`)}</datalist></div>
       <div class="fld"><label for="pr-forn">Confecção</label><select id="pr-forn" value=${f.fornecedorId||''} onChange=${e=>up({fornecedorId:e.target.value})}><option value="">Sem fornecedor</option>${data.fornecedores.map(x=>html`<option value=${x.id}>${x.nome}</option>`)}</select></div>
-      <div class="fld"><label for="pr-min">Estoque mínimo por tamanho</label><input id="pr-min" type="number" min="0" placeholder=${'padrão: '+data.config.estoqueMinimo} value=${f.minimo} onInput=${e=>up({minimo:e.target.value})}/></div></div>
+      <div class="fld"><label for="pr-min">Estoque mínimo da peça</label><input id="pr-min" type="number" min="0" placeholder=${'padrão: '+data.config.estoqueMinimo} value=${f.minimo} onInput=${e=>up({minimo:e.target.value})}/></div></div>
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Nome da faixa</th><th>Tamanhos (separe por vírgula)</th><th class="n">Preço</th>${(data.config.colunasCusto||CFG_PADRAO.colunasCusto).map(c=>html`<th class="n">${c.label}</th>`)}<th></th></tr></thead>
       <tbody>${f.variacoes.map(v=>html`<tr key=${v.id}><td><input class="sm" style="width:110px" value=${v.label} placeholder="2 a 8" onInput=${e=>upV(v.id,{label:e.target.value})}/></td><td><input class="sm" style="width:150px" value=${v.tamsTxt} placeholder="2, 4, 6, 8" onInput=${e=>upV(v.id,{tamsTxt:e.target.value})}/></td>
         ${['preco'].map(()=>html`<td class="n"><input class="sm num" style="width:84px" inputmode="decimal" value=${fmtIn(v.preco??'')} placeholder="não vende" onInput=${e=>upV(v.id,{preco:e.target.value})}/></td>`)}
         ${(data.config.colunasCusto||CFG_PADRAO.colunasCusto).map(c=>c.id).map(k=>html`<td class="n"><input class="sm num" style="width:76px" inputmode="decimal" value=${fmtIn(v.custo?.[k]??'')} onInput=${e=>upV(v.id,{custo:{...v.custo,[k]:e.target.value}})}/></td>`)}
         <td><button class="icon-btn" aria-label="Remover faixa" onClick=${()=>up({variacoes:f.variacoes.filter(x=>x.id!==v.id)})}>${I('trash','ic sm')}</button></td></tr>`)}</tbody></table></div>
+    ${(()=>{ const ts=[...new Set(f.variacoes.flatMap(v=>(v.tamsTxt||'').split(/[,;/]+/).map(x=>x.trim().toUpperCase()).filter(Boolean)))]; return ts.length? html`<div class="stack gap6"><b class="small">Estoque mínimo por tamanho <span class="muted">(em branco usa o mínimo da peça: ${f.minimo===''?data.config.estoqueMinimo:f.minimo})</span></b>
+      <div class="row gap8 wrap">${ts.map(t=>html`<label class="minbox"><span>${tamLabel(t)}</span><input type="number" min="0" class="minin" aria-label=${'Mínimo tamanho '+tamLabel(t)} value=${f.minimos?.[t]??''} placeholder=${String(f.minimo===''?data.config.estoqueMinimo:f.minimo)} onInput=${e=>up({minimos:{...f.minimos,[t]:e.target.value}})}/></label>`)}</div></div>` : null; })()}
     <div><button class="btn sm" onClick=${()=>up({variacoes:[...f.variacoes,{id:'v'+uid().slice(-5),label:'',tamsTxt:'',preco:'',custo:{conf:0,maraba:0,bordado:0}}]})}>${I('plus','ic sm')} Adicionar faixa de tamanhos</button></div>
   <//>`;
 }
@@ -227,8 +229,8 @@ function ProdutoModal({p, onClose}){
 /* ================= SITUAÇÃO DO ESTOQUE ================= */
 function situacoesEstoque(){
   const {data, calc}=CTX; const cfg=data.config; const out={urgente:[],pedido:[],minimo:[],ok:[]};
-  for (const p of data.produtos){ if(p.ativo===false) continue; const min=minDe(p,cfg);
-    for (const t of tamanhosDe(p)){ const k=sku(p.id,t.tam); const o=calc.est.get(k)||ZERO; const r={p,tam:t.tam,k,o,min,faltaPedir:Math.max(0,o.agu-Math.max(0,o.livre)-o.cam)};
+  for (const p of data.produtos){ if(p.ativo===false) continue; 
+    for (const t of tamanhosDe(p)){ const min=minDe(p,cfg,t.tam); const k=sku(p.id,t.tam); const o=calc.est.get(k)||ZERO; const r={p,tam:t.tam,k,o,min,faltaPedir:Math.max(0,o.agu-Math.max(0,o.livre)-o.cam)};
       if (r.faltaPedir>0) out.urgente.push(r); else if (o.agu>0) out.pedido.push(r); else if (o.livre<min) out.minimo.push(r); else out.ok.push(r); } }
   return out;
 }

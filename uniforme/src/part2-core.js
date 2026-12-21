@@ -299,13 +299,16 @@ function calcGiro(d, dias=30){
   for (const v of d.vendas){ if (v.cancelada || dayKey(v.data)<desde) continue; for (const it of ativos(v)){ const k=sku(it.produtoId,it.tamanho); m.set(k,(m.get(k)||0)+(+it.qtd||0)); } }
   return m;
 }
-function minDe(p, cfg){ return (p.minimo===null||p.minimo===undefined||p.minimo==='') ? (+cfg.estoqueMinimo||0) : +p.minimo; }
+// Mínimo: tamanho → produto → padrão geral.
+function vazio(x){ return x===null||x===undefined||x===''||Number.isNaN(+x); }
+function minDe(p, cfg, tam){ const t=tam!=null&&p.minimos? p.minimos[tam] : undefined; if(!vazio(t)) return +t; return vazio(p.minimo) ? (+cfg.estoqueMinimo||0) : +p.minimo; }
+function temMinTam(p){ return !!p.minimos && Object.values(p.minimos).some(v=>!vazio(v)); }
 function recomendacao(d, est, giro){
   const cfg=d.config; const grupos=new Map();
   for (const p of d.produtos){
     if (p.ativo===false) continue;
     for (const t of tamanhosDe(p)){
-      const k=sku(p.id,t.tam); const o=est.get(k)||ZERO; const min=minDe(p,cfg); const gi=giro.get(k)||0;
+      const k=sku(p.id,t.tam); const o=est.get(k)||ZERO; const min=minDe(p,cfg,t.tam); const gi=giro.get(k)||0;
       const alvo=Math.max(min, Math.ceil(gi*(+cfg.coberturaDias||30)/30));
       const sug=Math.max(0, o.agu + alvo - o.livre - o.cam);
       if (sug>0){ const fk=p.fornecedorId||'_'; if(!grupos.has(fk)) grupos.set(fk,[]); grupos.get(fk).push({p, tam:t.tam, custo:t.custo, k, livre:o.livre, min, agu:o.agu, cam:o.cam, giro:gi, alvo, sug}); }
@@ -373,7 +376,7 @@ function computeAll(d){
   const est=calcEstoque(d); const giro=calcGiro(d,30); const sug=recomendacao(d,est,giro); const prz=calcPrazos(d,null);
   const prodMap=new Map(d.produtos.map(p=>[p.id,p])); const fornMap=new Map(d.fornecedores.map(f=>[f.id,f])); const alunoMap=new Map(d.alunos.map(a=>[a.id,a]));
   let abaixoMin=0;
-  for (const p of d.produtos){ if(p.ativo===false) continue; const min=minDe(p,d.config); for (const t of tamanhosDe(p)){ const o=est.get(sku(p.id,t.tam))||ZERO; if (o.livre<min) abaixoMin++; } }
+  for (const p of d.produtos){ if(p.ativo===false) continue; for (const t of tamanhosDe(p)){ const o=est.get(sku(p.id,t.tam))||ZERO; if (o.livre<minDe(p,d.config,t.tam)) abaixoMin++; } }
   const aReceber=r2(soma(d.vendas,v=>saldoV(v)));
   const H=hoje();
   const contasVencidas=d.financeiro.filter(l=>!l.pago && l.vencimento && l.vencimento<H);
