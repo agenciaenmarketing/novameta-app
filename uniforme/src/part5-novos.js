@@ -229,7 +229,7 @@ function ProdutoModal({p, onClose}){
 /* ================= SITUAÇÃO DO ESTOQUE ================= */
 function situacoesEstoque(){
   const {data, calc}=CTX; const cfg=data.config; const out={urgente:[],pedido:[],minimo:[],ok:[]};
-  for (const p of data.produtos){ if(p.ativo===false) continue; 
+  for (const p of data.produtos){ if(p.ativo===false && !tamanhosDe(p).some(t=>(calc.est.get(sku(p.id,t.tam))||ZERO).agu>0)) continue; 
     for (const t of tamanhosDe(p)){ const min=minDe(p,cfg,t.tam); const k=sku(p.id,t.tam); const o=calc.est.get(k)||ZERO; const r={p,tam:t.tam,k,o,min,faltaPedir:Math.max(0,o.agu-Math.max(0,o.livre)-o.cam)};
       if (r.faltaPedir>0) out.urgente.push(r); else if (o.agu>0) out.pedido.push(r); else if (o.livre<min) out.minimo.push(r); else out.ok.push(r); } }
   return out;

@@ -254,8 +254,9 @@ function ViewVenda(){
     if (!aluno || !(aluno.nome||'').trim()) return toast('Escolha o aluno antes de registrar.','erro');
     if (!cart.length) return toast('Adicione pelo menos um produto.','erro');
     if (agora>0 && !pag.forma) return toast('Escolha a forma de pagamento.','erro');
+    const cOk=cupom? validarCupom(cupom.codigo) : null; if (cOk?.erro){ setCupom(null); return toast('Cupom retirado: '+cOk.erro,'erro'); }
     setBusy(true);
-    const numero=await proximoNumero('venda'); const now=agoraISO(); const id=uid();
+    let numero; try{ numero=await proximoNumero('venda'); }catch(e){ setBusy(false); return toast(msgErro(e),'erro'); } const now=agoraISO(); const id=uid();
     const v={numero, data:now, alunoId:aluno.id||null, aluno:{nome:aluno.nome.trim(),serie:aluno.serie||'',turma:aluno.turma||'',responsavel:aluno.responsavel||'',telefone:aluno.telefone||''}, canal, vendedorId:S.me.id||null, cupom: cupom? {id:cupom.id,codigo:cupom.codigo,desconto:descCupom,banca:cupom.banca||''} : null, envio: CANAL_DIGITAL(canal)? {enviado:false} : null, sophia:{lancado:false,titulo:''},
       itens:cart.map(l=>({id:l.id,produtoId:l.produtoId,nome:l.nome,categoria:l.categoria,tamanho:l.tamanho,qtd:l.qtd,preco:l.preco,custo:l.custo??null,tipo:l.tipo,status:l.tipo==='pronta'?'entregue':'aguardando',chegouEm:null,entregueEm:l.tipo==='pronta'?now:null})),
       desconto:descN, pagamentos: agora>0?[{id:uid(),valor:agora,forma:pag.forma,parcelas:pag.forma==='Cartão de crédito'?(+pag.parcelas||1):1,data:hoje(),em:now,por:S.me.id||null}]:[],

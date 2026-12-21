@@ -28,7 +28,9 @@ function ViewTrocas(){
       if (a.tipo==='trocar'){ const jaLevou=it.status==='entregue'; it.status='trocado'; it.trocadoEm=now; const tem=a.novo.tipo==='pronta';
         // Peça já entregue: a nova sai na hora (se tem estoque). Encomenda ainda não retirada: a nova fica separada para retirada ou vira encomenda.
         novos.push({id:uid(),...a.novo,tipo:jaLevou&&tem?'pronta':'encomenda',qtd:it.qtd,status:tem?(jaLevou?'entregue':'chegou'):'aguardando',chegouEm:tem&&!jaLevou?now:null,entregueEm:tem&&jaLevou?now:null,trocaDe:it.id}); } }
-    nv={...v,itens:[...itens,...novos]}; nv.desconto=Math.min(+v.desconto||0, subV(nv)); dif=r2(totV(nv)-pagoV(v)); }
+    nv={...v,itens:[...itens,...novos]}; nv.desconto=Math.min(+v.desconto||0, subV(nv)); const raw=r2(totV(nv)-pagoV(v)), delta=r2(totV(nv)-totV(v));
+    // Devolve só o que já foi pago a mais; cobra só o aumento da troca, e só se a venda estava quitada (senão vira saldo em aberto).
+    dif = raw<0 ? raw : (saldoV(v)>0.005 ? 0 : Math.min(raw, Math.max(0,delta))); }
   const nAc=Object.keys(acoes).length; const temEntregue=v? Object.keys(acoes).some(iid=>v.itens.find(i=>i.id===iid)?.status==='entregue') : false;
   async function confirmar(){
     if (!nAc) return toast('Escolha ao menos um item para trocar ou devolver.','erro'); if (temEntregue && !cond) return toast('Confirme que as peças estão sem lavar e sem uso.','erro');

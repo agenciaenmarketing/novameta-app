@@ -8,7 +8,7 @@ function VendaEditor({v, onClose}){
   const upIt=(id,p)=>setF(x=>({...x,itens:x.itens.map(i=>i.id===id?{...i,...p}:i)}));
   const upPg=(id,p)=>setF(x=>({...x,pagamentos:x.pagamentos.map(i=>i.id===id?{...i,...p}:i)}));
   const prods=data.produtos.slice().sort(byNome);
-  const norm2=x=>({...x, desconto:r2(parseNum(x.desconto)), itens:x.itens.map(i=>({...i,qtd:Math.max(1,parseInt(i.qtd)||1),preco:r2(parseNum(i.preco))})), pagamentos:x.pagamentos.map(p=>({...p,valor:r2(parseNum(p.valor))})).filter(p=>p.valor>0)});
+  const norm2=x=>({...x, desconto:r2(parseNum(x.desconto)), itens:x.itens.map(i=>({...i,qtd:Math.max(1,parseInt(i.qtd)||1),preco:r2(parseNum(i.preco))})), pagamentos:x.pagamentos.map(p=>({...p,valor:r2(parseNum(p.valor))})).filter(p=>p.valor>0||(p.estorno&&p.valor<0))});
   const nf=norm2(f);
   const neg=useMemo(()=>{ const m=new Map(); const add=(it,s)=>{ if(consome(it)){ const k=sku(it.produtoId,it.tamanho); m.set(k,(m.get(k)||0)+s*it.qtd); } };
     if(!v.cancelada) (v.itens||[]).forEach(it=>add(it,1)); if(!nf.cancelada) nf.itens.forEach(it=>add(it,-1));
@@ -362,7 +362,7 @@ function Composer({draft, setDraft, onSaved}){
     if (!d.fornecedorId) return toast('Escolha o fornecedor.','erro');
     const itens=poPrev.itens.filter(i=>i.qtd>0); if(!itens.length) return toast('Adicione itens ao pedido.','erro');
     if (old) for (const it of old.itens||[]){ const rec=recebidoItem(old,it.id); const n=itens.find(i=>i.id===it.id); if(rec>0 && (!n || n.qtd<rec)) return toast(`${it.nome} ${tamLabel(it.tamanho)} já teve ${rec} peças recebidas. A quantidade não pode ser menor.`,'erro'); }
-    setBusy(true); const id=d.id||uid(); const now=agoraISO(); const numero=old?.numero||await proximoNumero('pedido');
+    setBusy(true); const id=d.id||uid(); const now=agoraISO(); let numero=old?.numero; if(!numero){ try{ numero=await proximoNumero('pedido'); }catch(e){ setBusy(false); return toast(msgErro(e),'erro'); } }
     const status = old && old.status!=='rascunho' ? old.status : (enviar?'enviado':'rascunho');
     const body={...(old||{}), numero, fornecedorId:d.fornecedorId, itens:itens.map(i=>({id:i.id,produtoId:i.produtoId,nome:i.nome,tamanho:i.tamanho,qtd:i.qtd,custo:i.custo})), previsao:d.previsao||null, enviadoEm: status==='rascunho'?null:(d.enviadoEm||hoje()), obs:d.obs||'', status, entregas:old?.entregas||[], criadoEm:old?.criadoEm||now, atualizadoEm:now,
       log:[...(old?.log||[]),{em:now,por:S.me.id||null,acao: !old? (enviar?'Pedido criado e marcado como enviado':'Rascunho criado') : (old.status==='rascunho'&&enviar?'Pedido marcado como enviado':'Pedido editado')}]};

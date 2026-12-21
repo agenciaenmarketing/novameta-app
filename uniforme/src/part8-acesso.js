@@ -70,23 +70,6 @@ function ViewUsuarios(){
       <div><a class="btn pri" href="/">${I('home','ic sm')} Abrir o Portal</a></div></div>
   </div>`;
 }
-function ConviteModal({f:ini, onClose, onFeito}){
-  const [f,setF]=useState(ini); const [busy,setBusy]=useState(false); const [erro,setErro]=useState('');
-  async function enviar(){
-    setBusy(true); setErro('');
-    try{ onFeito(await api('uniforme/convidar',{...f, retorno:location.origin+location.pathname})); }catch(e){ setErro(e.message); }
-    setBusy(false);
-  }
-  return html`<${Modal} title="Convidar para o Uniforme" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy||!f.email} onClick=${enviar}>${busy?'Enviando…':'Enviar convite'}</button>`}>
-    <div class="stack gap12">
-      <div class="fld"><label for="cv-nome">Nome</label><input id="cv-nome" value=${f.nome} onInput=${e=>setF({...f,nome:e.target.value})}/></div>
-      <div class="fld"><label for="cv-email">E-mail</label><input id="cv-email" type="email" value=${f.email} onInput=${e=>setF({...f,email:e.target.value})}/><span class="hint">Se a pessoa já usa outro sistema do colégio, ela só ganha o acesso aqui, com a mesma senha.</span></div>
-      <div class="fld"><label for="cv-papel">Acesso</label><select id="cv-papel" value=${f.papel} onChange=${e=>setF({...f,papel:e.target.value})}>${Object.entries(PAPEIS_UNI).map(([k,v])=>html`<option value=${k}>${v}</option>`)}</select></div>
-      ${erro ? html`<div class="banner warn" role="alert">${I('alerta')}<span>${erro}</span></div>` : null}
-    </div><//>`;
-}
-
-/* Banco novo: a Direção começa pelo catálogo 2027 (produtos, variações e as duas confecções), tudo editável depois. */
 function CatalogoInicial(){
   const [busy,setBusy]=useState(false);
   if (S.mode!=='api' || !CTX.admin || CTX.data.produtos.length) return null;

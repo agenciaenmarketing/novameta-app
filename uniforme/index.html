@@ -519,7 +519,7 @@ const nf0 = new Intl.NumberFormat('pt-BR');
 const num = n => nf0.format(Math.round(+n||0));
 const pct = (a,b) => b>0 ? Math.round(a/b*100)+'%' : '—';
 function brlK(n){ n=+n||0; if (Math.abs(n)>=1000) return 'R$ '+(n/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil'; return 'R$ '+Math.round(n); }
-function parseNum(s){ if (typeof s==='number') return s; s=String(s??'').trim().replace(/\s|R\$/g,''); if(!s) return 0; if (s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); const v=parseFloat(s); return isFinite(v)?v:0; }
+function parseNum(s){ if (typeof s==='number') return s; s=String(s??'').trim().replace(/\s|R\$/g,''); if(!s) return 0; if (s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,''); const v=parseFloat(s); return isFinite(v)?v:0; }
 const fmtIn = n => (n===null||n===undefined||n==='') ? '' : String(n).replace('.',',');
 const norm = s => (s??'').toString().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 function dayKey(x){ if(!x) return ''; if (typeof x==='string' && /^\d{4}-\d{2}-\d{2}$/.test(x)) return x; const d=new Date(x); if(isNaN(d)) return ''; return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -720,6 +720,7 @@ const saldoV = v => v.cancelada ? 0 : r2(Math.max(0, totV(v)-pagoV(v)));
 function pagInfo(v){
   if (v.cancelada) return ['Cancelada','muted'];
   const t=totV(v), p=pagoV(v);
+  if (p > t+0.005) return ['Crédito '+brl(p-t),'info'];
   if (p >= t-0.005) return ['Pago','ok'];
   if (p>0) return ['Falta '+brl(t-p),'warn'];
   return ['A pagar '+brl(t),'bad'];
@@ -780,7 +781,8 @@ function temMinTam(p){ return !!p.minimos && Object.values(p.minimos).some(v=>!v
 function recomendacao(d, est, giro){
   const cfg=d.config; const grupos=new Map();
   for (const p of d.produtos){
-    if (p.ativo===false) continue;
+    // Peça fora de venda só entra se ainda tem encomenda de aluno esperando.
+    if (p.ativo===false && !tamanhosDe(p).some(t=>(est.get(sku(p.id,t.tam))||ZERO).agu>0)) continue;
     for (const t of tamanhosDe(p)){
       const k=sku(p.id,t.tam); const o=est.get(k)||ZERO; const min=minDe(p,cfg,t.tam); const gi=giro.get(k)||0;
       const alvo=Math.max(min, Math.ceil(gi*(+cfg.coberturaDias||30)/30));
@@ -1503,8 +1505,9 @@ function ViewVenda(){
     if (!aluno || !(aluno.nome||'').trim()) return toast('Escolha o aluno antes de registrar.','erro');
     if (!cart.length) return toast('Adicione pelo menos um produto.','erro');
     if (agora>0 && !pag.forma) return toast('Escolha a forma de pagamento.','erro');
+    const cOk=cupom? validarCupom(cupom.codigo) : null; if (cOk?.erro){ setCupom(null); return toast('Cupom retirado: '+cOk.erro,'erro'); }
     setBusy(true);
-    const numero=await proximoNumero('venda'); const now=agoraISO(); const id=uid();
+    let numero; try{ numero=await proximoNumero('venda'); }catch(e){ setBusy(false); return toast(msgErro(e),'erro'); } const now=agoraISO(); const id=uid();
     const v={numero, data:now, alunoId:aluno.id||null, aluno:{nome:aluno.nome.trim(),serie:aluno.serie||'',turma:aluno.turma||'',responsavel:aluno.responsavel||'',telefone:aluno.telefone||''}, canal, vendedorId:S.me.id||null, cupom: cupom? {id:cupom.id,codigo:cupom.codigo,desconto:descCupom,banca:cupom.banca||''} : null, envio: CANAL_DIGITAL(canal)? {enviado:false} : null, sophia:{lancado:false,titulo:''},
       itens:cart.map(l=>({id:l.id,produtoId:l.produtoId,nome:l.nome,categoria:l.categoria,tamanho:l.tamanho,qtd:l.qtd,preco:l.preco,custo:l.custo??null,tipo:l.tipo,status:l.tipo==='pronta'?'entregue':'aguardando',chegouEm:null,entregueEm:l.tipo==='pronta'?now:null})),
       desconto:descN, pagamentos: agora>0?[{id:uid(),valor:agora,forma:pag.forma,parcelas:pag.forma==='Cartão de crédito'?(+pag.parcelas||1):1,data:hoje(),em:now,por:S.me.id||null}]:[],
@@ -2037,7 +2040,7 @@ function ProdutoModal({p, onClose}){
 /* ================= SITUAÇÃO DO ESTOQUE ================= */
 function situacoesEstoque(){
   const {data, calc}=CTX; const cfg=data.config; const out={urgente:[],pedido:[],minimo:[],ok:[]};
-  for (const p of data.produtos){ if(p.ativo===false) continue; 
+  for (const p of data.produtos){ if(p.ativo===false && !tamanhosDe(p).some(t=>(calc.est.get(sku(p.id,t.tam))||ZERO).agu>0)) continue; 
     for (const t of tamanhosDe(p)){ const min=minDe(p,cfg,t.tam); const k=sku(p.id,t.tam); const o=calc.est.get(k)||ZERO; const r={p,tam:t.tam,k,o,min,faltaPedir:Math.max(0,o.agu-Math.max(0,o.livre)-o.cam)};
       if (r.faltaPedir>0) out.urgente.push(r); else if (o.agu>0) out.pedido.push(r); else if (o.livre<min) out.minimo.push(r); else out.ok.push(r); } }
   return out;
@@ -2112,7 +2115,9 @@ function ViewTrocas(){
       if (a.tipo==='trocar'){ const jaLevou=it.status==='entregue'; it.status='trocado'; it.trocadoEm=now; const tem=a.novo.tipo==='pronta';
         // Peça já entregue: a nova sai na hora (se tem estoque). Encomenda ainda não retirada: a nova fica separada para retirada ou vira encomenda.
         novos.push({id:uid(),...a.novo,tipo:jaLevou&&tem?'pronta':'encomenda',qtd:it.qtd,status:tem?(jaLevou?'entregue':'chegou'):'aguardando',chegouEm:tem&&!jaLevou?now:null,entregueEm:tem&&jaLevou?now:null,trocaDe:it.id}); } }
-    nv={...v,itens:[...itens,...novos]}; nv.desconto=Math.min(+v.desconto||0, subV(nv)); dif=r2(totV(nv)-pagoV(v)); }
+    nv={...v,itens:[...itens,...novos]}; nv.desconto=Math.min(+v.desconto||0, subV(nv)); const raw=r2(totV(nv)-pagoV(v)), delta=r2(totV(nv)-totV(v));
+    // Devolve só o que já foi pago a mais; cobra só o aumento da troca, e só se a venda estava quitada (senão vira saldo em aberto).
+    dif = raw<0 ? raw : (saldoV(v)>0.005 ? 0 : Math.min(raw, Math.max(0,delta))); }
   const nAc=Object.keys(acoes).length; const temEntregue=v? Object.keys(acoes).some(iid=>v.itens.find(i=>i.id===iid)?.status==='entregue') : false;
   async function confirmar(){
     if (!nAc) return toast('Escolha ao menos um item para trocar ou devolver.','erro'); if (temEntregue && !cond) return toast('Confirme que as peças estão sem lavar e sem uso.','erro');
@@ -2326,23 +2331,6 @@ function ViewUsuarios(){
       <div><a class="btn pri" href="/">${I('home','ic sm')} Abrir o Portal</a></div></div>
   </div>`;
 }
-function ConviteModal({f:ini, onClose, onFeito}){
-  const [f,setF]=useState(ini); const [busy,setBusy]=useState(false); const [erro,setErro]=useState('');
-  async function enviar(){
-    setBusy(true); setErro('');
-    try{ onFeito(await api('uniforme/convidar',{...f, retorno:location.origin+location.pathname})); }catch(e){ setErro(e.message); }
-    setBusy(false);
-  }
-  return html`<${Modal} title="Convidar para o Uniforme" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Cancelar</button><button class="btn pri" disabled=${busy||!f.email} onClick=${enviar}>${busy?'Enviando…':'Enviar convite'}</button>`}>
-    <div class="stack gap12">
-      <div class="fld"><label for="cv-nome">Nome</label><input id="cv-nome" value=${f.nome} onInput=${e=>setF({...f,nome:e.target.value})}/></div>
-      <div class="fld"><label for="cv-email">E-mail</label><input id="cv-email" type="email" value=${f.email} onInput=${e=>setF({...f,email:e.target.value})}/><span class="hint">Se a pessoa já usa outro sistema do colégio, ela só ganha o acesso aqui, com a mesma senha.</span></div>
-      <div class="fld"><label for="cv-papel">Acesso</label><select id="cv-papel" value=${f.papel} onChange=${e=>setF({...f,papel:e.target.value})}>${Object.entries(PAPEIS_UNI).map(([k,v])=>html`<option value=${k}>${v}</option>`)}</select></div>
-      ${erro ? html`<div class="banner warn" role="alert">${I('alerta')}<span>${erro}</span></div>` : null}
-    </div><//>`;
-}
-
-/* Banco novo: a Direção começa pelo catálogo 2027 (produtos, variações e as duas confecções), tudo editável depois. */
 function CatalogoInicial(){
   const [busy,setBusy]=useState(false);
   if (S.mode!=='api' || !CTX.admin || CTX.data.produtos.length) return null;
@@ -2486,7 +2474,7 @@ function VendaEditor({v, onClose}){
   const upIt=(id,p)=>setF(x=>({...x,itens:x.itens.map(i=>i.id===id?{...i,...p}:i)}));
   const upPg=(id,p)=>setF(x=>({...x,pagamentos:x.pagamentos.map(i=>i.id===id?{...i,...p}:i)}));
   const prods=data.produtos.slice().sort(byNome);
-  const norm2=x=>({...x, desconto:r2(parseNum(x.desconto)), itens:x.itens.map(i=>({...i,qtd:Math.max(1,parseInt(i.qtd)||1),preco:r2(parseNum(i.preco))})), pagamentos:x.pagamentos.map(p=>({...p,valor:r2(parseNum(p.valor))})).filter(p=>p.valor>0)});
+  const norm2=x=>({...x, desconto:r2(parseNum(x.desconto)), itens:x.itens.map(i=>({...i,qtd:Math.max(1,parseInt(i.qtd)||1),preco:r2(parseNum(i.preco))})), pagamentos:x.pagamentos.map(p=>({...p,valor:r2(parseNum(p.valor))})).filter(p=>p.valor>0||(p.estorno&&p.valor<0))});
   const nf=norm2(f);
   const neg=useMemo(()=>{ const m=new Map(); const add=(it,s)=>{ if(consome(it)){ const k=sku(it.produtoId,it.tamanho); m.set(k,(m.get(k)||0)+s*it.qtd); } };
     if(!v.cancelada) (v.itens||[]).forEach(it=>add(it,1)); if(!nf.cancelada) nf.itens.forEach(it=>add(it,-1));
@@ -2840,7 +2828,7 @@ function Composer({draft, setDraft, onSaved}){
     if (!d.fornecedorId) return toast('Escolha o fornecedor.','erro');
     const itens=poPrev.itens.filter(i=>i.qtd>0); if(!itens.length) return toast('Adicione itens ao pedido.','erro');
     if (old) for (const it of old.itens||[]){ const rec=recebidoItem(old,it.id); const n=itens.find(i=>i.id===it.id); if(rec>0 && (!n || n.qtd<rec)) return toast(`${it.nome} ${tamLabel(it.tamanho)} já teve ${rec} peças recebidas. A quantidade não pode ser menor.`,'erro'); }
-    setBusy(true); const id=d.id||uid(); const now=agoraISO(); const numero=old?.numero||await proximoNumero('pedido');
+    setBusy(true); const id=d.id||uid(); const now=agoraISO(); let numero=old?.numero; if(!numero){ try{ numero=await proximoNumero('pedido'); }catch(e){ setBusy(false); return toast(msgErro(e),'erro'); } }
     const status = old && old.status!=='rascunho' ? old.status : (enviar?'enviado':'rascunho');
     const body={...(old||{}), numero, fornecedorId:d.fornecedorId, itens:itens.map(i=>({id:i.id,produtoId:i.produtoId,nome:i.nome,tamanho:i.tamanho,qtd:i.qtd,custo:i.custo})), previsao:d.previsao||null, enviadoEm: status==='rascunho'?null:(d.enviadoEm||hoje()), obs:d.obs||'', status, entregas:old?.entregas||[], criadoEm:old?.criadoEm||now, atualizadoEm:now,
       log:[...(old?.log||[]),{em:now,por:S.me.id||null,acao: !old? (enviar?'Pedido criado e marcado como enviado':'Rascunho criado') : (old.status==='rascunho'&&enviar?'Pedido marcado como enviado':'Pedido editado')}]};

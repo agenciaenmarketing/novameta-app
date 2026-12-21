@@ -45,7 +45,7 @@ const nf0 = new Intl.NumberFormat('pt-BR');
 const num = n => nf0.format(Math.round(+n||0));
 const pct = (a,b) => b>0 ? Math.round(a/b*100)+'%' : '—';
 function brlK(n){ n=+n||0; if (Math.abs(n)>=1000) return 'R$ '+(n/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil'; return 'R$ '+Math.round(n); }
-function parseNum(s){ if (typeof s==='number') return s; s=String(s??'').trim().replace(/\s|R\$/g,''); if(!s) return 0; if (s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); const v=parseFloat(s); return isFinite(v)?v:0; }
+function parseNum(s){ if (typeof s==='number') return s; s=String(s??'').trim().replace(/\s|R\$/g,''); if(!s) return 0; if (s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,''); const v=parseFloat(s); return isFinite(v)?v:0; }
 const fmtIn = n => (n===null||n===undefined||n==='') ? '' : String(n).replace('.',',');
 const norm = s => (s??'').toString().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 function dayKey(x){ if(!x) return ''; if (typeof x==='string' && /^\d{4}-\d{2}-\d{2}$/.test(x)) return x; const d=new Date(x); if(isNaN(d)) return ''; return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -246,6 +246,7 @@ const saldoV = v => v.cancelada ? 0 : r2(Math.max(0, totV(v)-pagoV(v)));
 function pagInfo(v){
   if (v.cancelada) return ['Cancelada','muted'];
   const t=totV(v), p=pagoV(v);
+  if (p > t+0.005) return ['Crédito '+brl(p-t),'info'];
   if (p >= t-0.005) return ['Pago','ok'];
   if (p>0) return ['Falta '+brl(t-p),'warn'];
   return ['A pagar '+brl(t),'bad'];
@@ -306,7 +307,8 @@ function temMinTam(p){ return !!p.minimos && Object.values(p.minimos).some(v=>!v
 function recomendacao(d, est, giro){
   const cfg=d.config; const grupos=new Map();
   for (const p of d.produtos){
-    if (p.ativo===false) continue;
+    // Peça fora de venda só entra se ainda tem encomenda de aluno esperando.
+    if (p.ativo===false && !tamanhosDe(p).some(t=>(est.get(sku(p.id,t.tam))||ZERO).agu>0)) continue;
     for (const t of tamanhosDe(p)){
       const k=sku(p.id,t.tam); const o=est.get(k)||ZERO; const min=minDe(p,cfg,t.tam); const gi=giro.get(k)||0;
       const alvo=Math.max(min, Math.ceil(gi*(+cfg.coberturaDias||30)/30));
